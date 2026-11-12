@@ -6,7 +6,9 @@ from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
+
+from studypilot.core.refs import SourceRef
 
 
 class AiPolicy(StrEnum):
@@ -38,6 +40,21 @@ class ResultSource(StrEnum):
     manual = "manual"
     graded_exam = "graded_exam"
     import_ = "import"
+
+
+class OutlineStatus(StrEnum):
+    received = "received"
+    extracting = "extracting"
+    extracted = "extracted"
+    failed = "failed"
+    confirmed = "confirmed"
+    rejected = "rejected"
+
+
+class TopicSource(StrEnum):
+    outline = "outline"
+    headings = "headings"
+    manual = "manual"
 
 
 class NeedStatus(StrEnum):
@@ -283,3 +300,62 @@ class ProjectionOut(BaseModel):
     projected_letter: str | None
     letters: list[LetterNeed]
     target: TargetNeed | None
+
+
+# Outlines (API.md 4.2). The drafts are both the model's output and what the review form edits.
+class ComponentDraft(BaseModel):
+    name: str = Field(max_length=100)
+    kind: ComponentKind
+    weight_pct: Decimal = Field(ge=0, le=100)
+    item_count: int = Field(default=1, ge=1, le=100)
+    drop_lowest: int = Field(default=0, ge=0, le=99)
+    is_bonus: bool = False
+    notes: str | None = Field(default=None, max_length=1000)
+    source: SourceRef
+
+
+class TopicDraft(BaseModel):
+    name: str = Field(max_length=200)
+    week: int | None = Field(default=None, ge=1, le=30)
+    description: str | None = Field(default=None, max_length=1000)
+    objectives: list[str] = []
+
+
+class OutlineEventOut(BaseModel):
+    """A dated assessment from the outline, in UTC (code converted the model's wall times)."""
+
+    type: str
+    title: str
+    start_at: AwareDatetime | None
+    end_at: AwareDatetime | None
+    due_at: AwareDatetime | None
+    all_day: bool
+    timezone: str
+    location: str | None
+    weight_pct: Decimal | None
+    ambiguity: str | None
+    source: SourceRef
+
+
+class OutlineReview(BaseModel):
+    course_code: str | None
+    course_title: str | None
+    term: str | None
+    components: list[ComponentDraft]
+    events: list[OutlineEventOut]
+    topics: list[TopicDraft]
+    ai_policy_level: AiPolicy
+    ai_policy_text: str | None
+    letter_cutoffs: list[LetterCutoff] | None
+    allowed_aids: str | None
+    warnings: list[str]
+
+
+class OutlineOut(BaseModel):
+    id: UUID
+    course_id: UUID
+    status: OutlineStatus
+    page_count: int
+    error: str | None  # a reason code when failed
+    created_at: datetime
+    review: OutlineReview | None  # once extracted

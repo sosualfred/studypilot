@@ -424,7 +424,7 @@ class ResourceScore(BaseModel):
 5. Insert candidates and emit `DeadlineCaptured`, or emit `CaptureFailed` with a reason code.
 
 ### 7.2 Outline extraction (MVP)
-Run Docling on the outline. Send the Markdown plus images of pages that contain tables to `outline_extractor`. Check that weights sum to 100 (excluding bonus) and that every component is cited. Show the review form. On confirm, write components, topics and policy, then emit `OutlineConfirmed` and `GradingSchemeSet`.
+Run Docling on the outline. Send the Markdown plus images of pages that contain tables to `outline_extractor`. Implementation (M-02): no Docling yet. Every page goes as an image plus its PDF text layer, as for captures. Outlines are short, Sonnet reads their tables from the images, and Docling would bring PyTorch and layout models to a small VPS. PDF only; DOCX waits for Docling, which is decided at M-05, where long materials need it. Check that weights sum to 100 (excluding bonus) and that every component is cited. Show the review form. On confirm, write components, topics and policy, then emit `OutlineConfirmed` and `GradingSchemeSet`.
 
 ### 7.3 Ingestion (MVP)
 Docling parse, then flag pages with low text density (under 200 characters) or formula items for `page_transcriber`. Chunk 300 to 800 tokens per heading or slide, keeping code blocks whole. Tag with `topic_tagger` in batches of 20. Embed locally in batches of 64. Upsert chunks in one transaction, then emit `MaterialIndexed`. Details: `INTEGRATIONS.md` section 6.

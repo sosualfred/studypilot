@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { ArchiveCourseData, ArchiveCourseErrors, ArchiveCourseResponses, CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, CancelAcademicEventData, CancelAcademicEventErrors, CancelAcademicEventResponses, ConfirmCaptureData, ConfirmCaptureErrors, ConfirmCaptureResponses, CreateAcademicEventData, CreateAcademicEventErrors, CreateAcademicEventResponses, CreateCaptureData, CreateCaptureErrors, CreateCaptureResponses, CreateCourseData, CreateCourseErrors, CreateCourseResponses, DeleteResultData, DeleteResultErrors, DeleteResultResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCaptureData, GetCaptureErrors, GetCaptureFileData, GetCaptureFileErrors, GetCaptureFileResponses, GetCapturePageData, GetCapturePageErrors, GetCapturePageResponses, GetCaptureResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetGradingSchemeData, GetGradingSchemeErrors, GetGradingSchemeResponses, GetMeData, GetMeErrors, GetMeResponses, GetProjectionData, GetProjectionErrors, GetProjectionResponses, GetSemesterOverviewData, GetSemesterOverviewErrors, GetSemesterOverviewResponses, GetUsageData, GetUsageErrors, GetUsageResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, ListAcademicEventsData, ListAcademicEventsErrors, ListAcademicEventsResponses, ListCapturesData, ListCapturesErrors, ListCapturesResponses, ListCoursesData, ListCoursesErrors, ListCoursesResponses, ListResultsData, ListResultsErrors, ListResultsResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, RecordResultData, RecordResultErrors, RecordResultResponses, RetryCaptureData, RetryCaptureErrors, RetryCaptureResponses, SetGradingSchemeData, SetGradingSchemeErrors, SetGradingSchemeResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponses, UpdateAcademicEventData, UpdateAcademicEventErrors, UpdateAcademicEventResponses, UpdateCourseData, UpdateCourseErrors, UpdateCourseResponses, UpdateResultData, UpdateResultErrors, UpdateResultResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses } from './types.gen';
+import type { ArchiveCourseData, ArchiveCourseErrors, ArchiveCourseResponses, CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, CancelAcademicEventData, CancelAcademicEventErrors, CancelAcademicEventResponses, ConfirmCaptureData, ConfirmCaptureErrors, ConfirmCaptureResponses, CreateAcademicEventData, CreateAcademicEventErrors, CreateAcademicEventResponses, CreateCaptureData, CreateCaptureErrors, CreateCaptureResponses, CreateCourseData, CreateCourseErrors, CreateCourseResponses, DeleteResultData, DeleteResultErrors, DeleteResultResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCaptureData, GetCaptureErrors, GetCaptureFileData, GetCaptureFileErrors, GetCaptureFileResponses, GetCapturePageData, GetCapturePageErrors, GetCapturePageResponses, GetCaptureResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetGradingSchemeData, GetGradingSchemeErrors, GetGradingSchemeResponses, GetMeData, GetMeErrors, GetMeResponses, GetOutlineData, GetOutlineErrors, GetOutlineResponses, GetProjectionData, GetProjectionErrors, GetProjectionResponses, GetSemesterOverviewData, GetSemesterOverviewErrors, GetSemesterOverviewResponses, GetUsageData, GetUsageErrors, GetUsageResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, ListAcademicEventsData, ListAcademicEventsErrors, ListAcademicEventsResponses, ListCapturesData, ListCapturesErrors, ListCapturesResponses, ListCoursesData, ListCoursesErrors, ListCoursesResponses, ListResultsData, ListResultsErrors, ListResultsResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, RecordResultData, RecordResultErrors, RecordResultResponses, RetryCaptureData, RetryCaptureErrors, RetryCaptureResponses, SetGradingSchemeData, SetGradingSchemeErrors, SetGradingSchemeResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponses, UpdateAcademicEventData, UpdateAcademicEventErrors, UpdateAcademicEventResponses, UpdateCourseData, UpdateCourseErrors, UpdateCourseResponses, UpdateResultData, UpdateResultErrors, UpdateResultResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses, UploadOutlineData, UploadOutlineErrors, UploadOutlineResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -195,6 +195,29 @@ export const updateResult = <ThrowOnError extends boolean = false>(options: Opti
  * default); the per-component need is on `component_id`, else the final.
  */
 export const getProjection = <ThrowOnError extends boolean = false>(options: Options<GetProjectionData, ThrowOnError>): RequestResult<GetProjectionResponses, GetProjectionErrors, ThrowOnError> => (options.client ?? client).get<GetProjectionResponses, GetProjectionErrors, ThrowOnError>({ url: '/api/courses/{course_id}/projection', ...options });
+
+/**
+ * Upload Outline
+ *
+ * A PDF outline. Extraction runs in the background; GET the outline to review it.
+ */
+export const uploadOutline = <ThrowOnError extends boolean = false>(options: Options<UploadOutlineData, ThrowOnError>): RequestResult<UploadOutlineResponses, UploadOutlineErrors, ThrowOnError> => (options.client ?? client).post<UploadOutlineResponses, UploadOutlineErrors, ThrowOnError>({
+    ...formDataBodySerializer,
+    url: '/api/courses/{course_id}/outline',
+    ...options,
+    headers: {
+        'Content-Type': null,
+        ...options.headers
+    }
+});
+
+/**
+ * Get Outline
+ *
+ * Status, and once extracted, the review: components, dated events in UTC, topics, policy,
+ * cutoffs, aids and warnings.
+ */
+export const getOutline = <ThrowOnError extends boolean = false>(options: Options<GetOutlineData, ThrowOnError>): RequestResult<GetOutlineResponses, GetOutlineErrors, ThrowOnError> => (options.client ?? client).get<GetOutlineResponses, GetOutlineErrors, ThrowOnError>({ url: '/api/outline-extractions/{outline_id}', ...options });
 
 /**
  * List Captures

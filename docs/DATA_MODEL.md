@@ -218,11 +218,12 @@ convention_notes -- MVP
 outline_extractions -- MVP
   id uuid pk
   user_id uuid fk users
-  course_id uuid fk courses
+  course_id uuid fk courses on delete cascade
   storage_key text not null
+  page_count int not null
   status text not null check (status in ('received','extracting','extracted','failed','confirmed','rejected'))
-  result jsonb                                                -- OutlineExtraction
-  error text
+  result jsonb                                                -- OutlineExtraction as returned, plus code's warnings
+  error text                                                  -- a reason code, as for captures
   created_at, updated_at
 
 instructor_notes -- V1

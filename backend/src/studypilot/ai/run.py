@@ -8,7 +8,7 @@ from uuid import UUID
 from dbos import DBOS
 from opentelemetry import trace
 from pydantic_ai import Agent
-from pydantic_ai.exceptions import UnexpectedModelBehavior
+from pydantic_ai.exceptions import AgentRunError, ModelAPIError, UnexpectedModelBehavior, UserError
 from pydantic_ai.messages import UserContent
 from pydantic_ai.models.anthropic import AnthropicModelSettings
 from pydantic_ai.settings import ModelSettings
@@ -134,3 +134,20 @@ async def run_unmetered[DepsT, OutputT](
         model_settings=_model_settings(spec, model),
     )
     return result.output
+
+
+def failure_reason(error: Exception) -> str:
+    """The reason code a failed extraction stores and emits (CaptureFailed, OutlineFailed)."""
+    if isinstance(error, BudgetExhausted):
+        return "budget_exhausted"
+    if isinstance(error, ModelAPIError):
+        return "model_unavailable"
+    if isinstance(error, AgentRunError):
+        return "invalid_output"
+    return "error"
+
+
+def failure_detail(error: Exception) -> str | None:
+    """For logs: the provider's status and error body, or a setup hint. Never the prompt or the
+    output, which can quote the user's documents."""
+    return str(error)[:500] if isinstance(error, ModelAPIError | UserError) else None

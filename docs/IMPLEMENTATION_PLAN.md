@@ -731,6 +731,30 @@ Scope: outline upload, the Docling parse, `outline_extractor`, the review form (
 
 Acceptance: on 3 to 5 real outlines, every weighted component is found (eval suite `outline_extraction`) and nothing is saved before confirm.
 
+Progress (part 1: upload and extraction)
+- No Docling. Every page is sent as an image plus its PDF text layer, through the same renderer and prompt builder as captures, and only PDFs are accepted.
+  - Docling would add PyTorch and layout models to a small VPS, and outlines are short; Sonnet read the SOEN 6431 grading table from its page images during the P0-15 demo.
+  - DOCX and Docling are decided at M-05, where long materials need them. `AI.md` section 7.2 and `INTEGRATIONS.md` section 4 are updated.
+- Migration `0004`:
+  - `outline_extractions` gains `page_count`; `error` holds a reason code.
+  - `topics` has a unique index on `(course_id, lower(name))`.
+  - `learning_objectives` is created.
+- `outline_extractor` (role `strong`, `courses/prompts/outline_extractor.v1.md`) returns an `OutlineExtraction`.
+  - `ComponentDraft` and `TopicDraft` live in `courses/schemas.py`, because the review API returns them too.
+  - Events reuse the capture candidate, with wall times. Undated events are left out by the prompt and dropped by code.
+- The workflow `courses.extract_outline` (queue `llm`) runs on `OutlineSubmitted`:
+  1. claim the outline
+  2. render and store pages
+  3. extract
+  4. run code's checks (non-bonus weights add up to 100, every component cited), stored as warnings
+  5. save and emit `OutlineExtracted`, or on failure emit the new `OutlineFailed`
+- `GET` converts events to UTC at read time with the capture conversion, in the course's institution timezone.
+- Shared helpers moved for reuse: the byte-capped upload reader to `core/uploads.py`, and the failure reason and detail mapping to `ai/run.py`.
+- Tests in `tests/integration/test_outlines.py`:
+  - extraction, warnings, UTC conversion and the prompt's page images
+  - a model failure
+  - 415, 413, 422, scoping and CSRF
+
 ### M-03 Credit balances and usage page (2 h)
 - [ ] Done
 

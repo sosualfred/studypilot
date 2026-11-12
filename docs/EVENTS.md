@@ -144,7 +144,8 @@ Phase is when the event first exists. Consumers listed as "UI" only drive SSE in
 | CourseCreated | courses | UI | course_id, code, term | Ph0 |
 | CourseUpdated | courses | practice (policy cache), planning, UI | course_id, changed_fields | MVP |
 | OutlineSubmitted | courses | courses.extract_outline | extraction_id, course_id | MVP |
-| OutlineExtracted | courses workflow | UI | extraction_id, counts | MVP |
+| OutlineExtracted | courses workflow | UI | extraction_id, course_id, components, events, topics (counts) | MVP |
+| OutlineFailed | courses workflow | UI | extraction_id, course_id, reason (a reason code, as for CaptureFailed) | MVP |
 | OutlineConfirmed | courses | capture.create_events_from_outline | extraction_id, course_id, events (validated AcademicEvent fields) | MVP |
 | GradingSchemeSet | courses | planning (priority inputs), UI | course_id, components (id, kind, weight_pct, item_count, drop_lowest, is_bonus) | MVP |
 | TopicsUpdated | courses | materials.retag_new_topics, UI | course_id, added, removed, renamed | MVP |

@@ -3,8 +3,18 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import CheckConstraint, ForeignKey, Numeric, UniqueConstraint, false, func, text
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Numeric,
+    UniqueConstraint,
+    false,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import CITEXT
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -23,10 +33,12 @@ from studypilot.courses.schemas import (
     ComponentKind,
     GradeStep,
     LetterCutoff,
+    OutlineStatus,
     ResultSource,
     RoundingRule,
     TermInfo,
     TimeMgmtProfile,
+    TopicSource,
 )
 
 
@@ -132,3 +144,52 @@ class AssessmentResult(Base):
     recorded_at: Mapped[datetime] = mapped_column(server_default=func.now())
     created_at: Mapped[CreatedAt]
     updated_at: Mapped[UpdatedAt]
+
+
+class OutlineRecord(Base):
+    """An uploaded outline and its extraction (M-02). `result` is the model's OutlineExtraction,
+    kept as returned, plus code's warnings; nothing reaches the course until confirm."""
+
+    __tablename__ = "outline_extractions"
+    __table_args__ = (enum_check("status", OutlineStatus),)
+
+    id: Mapped[PK]
+    user_id: Mapped[UserId]
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
+    storage_key: Mapped[str]
+    page_count: Mapped[int]
+    status: Mapped[OutlineStatus] = mapped_column(StrEnumType(OutlineStatus))
+    result: Mapped[dict[str, Any] | None]
+    error: Mapped[str | None]  # a reason code, as for captures
+    created_at: Mapped[CreatedAt]
+    updated_at: Mapped[UpdatedAt]
+
+
+class Topic(Base):
+    __tablename__ = "topics"
+    __table_args__ = (
+        enum_check("source", TopicSource),
+        Index("uq_topics_course_id_lower_name", "course_id", func.lower(text("name")), unique=True),
+    )
+
+    id: Mapped[PK]
+    user_id: Mapped[UserId]
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("topics.id", ondelete="CASCADE"))
+    name: Mapped[str]
+    description: Mapped[str | None]
+    week: Mapped[int | None]
+    position: Mapped[int] = mapped_column(server_default="0")
+    source: Mapped[TopicSource] = mapped_column(StrEnumType(TopicSource))
+    created_at: Mapped[CreatedAt]
+    updated_at: Mapped[UpdatedAt]
+
+
+class LearningObjective(Base):
+    __tablename__ = "learning_objectives"
+
+    id: Mapped[PK]
+    user_id: Mapped[UserId]
+    topic_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("topics.id", ondelete="CASCADE"))
+    text: Mapped[str]
+    position: Mapped[int] = mapped_column(server_default="0")

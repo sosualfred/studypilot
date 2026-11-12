@@ -83,6 +83,7 @@
 ## 4. Course outline extraction (MVP)
 
 - Docling converts the outline (PDF or DOCX) to Markdown with tables. Pages that contain tables are also rendered to images, so the model can read complex grading tables.
+  - Implementation (M-02): no Docling yet. Every page goes as an image plus its PDF text layer, as for captures, and only PDFs are accepted. See `AI.md` section 7.2.
 - `outline_extractor` returns an `OutlineExtraction`. The review form shows components (weights must sum to 100 excluding bonus), dates, topics, the AI policy statement, letter cutoffs and allowed aids, each with its source.
 - Confirm writes courses data and emits `OutlineConfirmed`. The capture module then creates the confirmed AcademicEvents.
 

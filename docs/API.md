@@ -282,6 +282,30 @@ Results
 - 409 when the course has no grading scheme.
 - 422 errors: `target` is not a cutoff letter, `assume_pct` is missing for `custom`, or `component_id` is unknown or has nothing left to grade.
 
+### 4.2 Outlines (M-02)
+
+Operation IDs: `uploadOutline` and `getOutline`. Confirm arrives in M-02 part 2.
+
+`POST /api/courses/{id}/outline`
+- Takes multipart `file`: a PDF up to 10 MB and 20 pages. DOCX waits for Docling (M-05), so save a Word outline as PDF first.
+- Returns 202 with the outline, `status: received`, and emits `OutlineSubmitted`. Extraction runs in the background.
+- Errors:
+  - 415: the file is not a PDF.
+  - 413: the file is over 10 MB or 20 pages. The body is read under a byte cap.
+  - 422: no file.
+  - 404: another user's course.
+
+`GET /api/outline-extractions/{id}` returns `{id, course_id, status, page_count, error, created_at, review}`.
+- `status` is `received`, `extracting`, `extracted`, `failed`, `confirmed` or `rejected`.
+- `error` is a reason code, as for captures: `invalid_output`, `model_unavailable`, `budget_exhausted` or `error`.
+- `review` is null until the outline is extracted. Then it holds:
+  - `course_code`, `course_title` and `term`
+  - `components`: name, kind, weight_pct, item_count, drop_lowest, is_bonus, notes and source
+  - `events`: dated events only, in UTC, converted by code from the model's wall times, with `timezone` and `ambiguity`
+  - `topics`: name, week, description and objectives
+  - `ai_policy_level`, `ai_policy_text`, `letter_cutoffs` and `allowed_aids`
+  - `warnings`: the model's, plus code's checks ("Weights add up to 95%, not 100%.", "No source quote for Final exam.")
+
 ## 5. V1 endpoints
 
 | Area | Method and path | Notes and events |
@@ -338,7 +362,7 @@ Invalidation map (`web/src/lib/sse.ts`):
 | DeadlineConfirmed, DeadlineChanged, DeadlineCancelled | `['academic-events']`, `['semester-overview']`, `['dashboard']` |
 | CalendarConnected, CalendarDisconnected | `['me']`, `['calendar-status']` |
 | CourseCreated, CourseUpdated | `['courses']` |
-| OutlineExtracted | `['outline-extractions', aggregate_id]` |
+| OutlineExtracted, OutlineFailed | `['outline-extractions', aggregate_id]` |
 | GradingSchemeSet, ResultRecorded, ResultDeleted | `['courses', course_id, 'grading']`, `['courses', course_id, 'projection']`, `['dashboard']` |
 | TopicsUpdated | `['courses', course_id, 'topics']` |
 | MaterialIndexed, MaterialFailed | `['courses', course_id, 'materials']` |

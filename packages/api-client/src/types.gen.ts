@@ -129,6 +129,11 @@ export type AcademicEventOut = {
 };
 
 /**
+ * AiPolicy
+ */
+export type AiPolicy = 'allowed' | 'limited' | 'prohibited' | 'unknown';
+
+/**
  * Assumption
  *
  * How the other remaining work is assumed to go (ALGORITHMS.md 2).
@@ -349,6 +354,38 @@ export type CapturePage = {
  * CaptureStatus
  */
 export type CaptureStatus = 'received' | 'extracting' | 'extracted' | 'failed';
+
+/**
+ * ComponentDraft
+ */
+export type ComponentDraft = {
+    /**
+     * Name
+     */
+    name: string;
+    kind: ComponentKind;
+    /**
+     * Weight Pct
+     */
+    weight_pct: string;
+    /**
+     * Item Count
+     */
+    item_count?: number;
+    /**
+     * Drop Lowest
+     */
+    drop_lowest?: number;
+    /**
+     * Is Bonus
+     */
+    is_bonus?: boolean;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+    source: SourceRef;
+};
 
 /**
  * ComponentIn
@@ -776,6 +813,135 @@ export type Merged = {
  * NeedStatus
  */
 export type NeedStatus = 'secured' | 'reachable' | 'not_reachable';
+
+/**
+ * OutlineEventOut
+ *
+ * A dated assessment from the outline, in UTC (code converted the model's wall times).
+ */
+export type OutlineEventOut = {
+    /**
+     * Type
+     */
+    type: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Start At
+     */
+    start_at: string | null;
+    /**
+     * End At
+     */
+    end_at: string | null;
+    /**
+     * Due At
+     */
+    due_at: string | null;
+    /**
+     * All Day
+     */
+    all_day: boolean;
+    /**
+     * Timezone
+     */
+    timezone: string;
+    /**
+     * Location
+     */
+    location: string | null;
+    /**
+     * Weight Pct
+     */
+    weight_pct: string | null;
+    /**
+     * Ambiguity
+     */
+    ambiguity: string | null;
+    source: SourceRef;
+};
+
+/**
+ * OutlineOut
+ */
+export type OutlineOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Course Id
+     */
+    course_id: string;
+    status: OutlineStatus;
+    /**
+     * Page Count
+     */
+    page_count: number;
+    /**
+     * Error
+     */
+    error: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    review: OutlineReview | null;
+};
+
+/**
+ * OutlineReview
+ */
+export type OutlineReview = {
+    /**
+     * Course Code
+     */
+    course_code: string | null;
+    /**
+     * Course Title
+     */
+    course_title: string | null;
+    /**
+     * Term
+     */
+    term: string | null;
+    /**
+     * Components
+     */
+    components: Array<ComponentDraft>;
+    /**
+     * Events
+     */
+    events: Array<OutlineEventOut>;
+    /**
+     * Topics
+     */
+    topics: Array<TopicDraft>;
+    ai_policy_level: AiPolicy;
+    /**
+     * Ai Policy Text
+     */
+    ai_policy_text: string | null;
+    /**
+     * Letter Cutoffs
+     */
+    letter_cutoffs: Array<LetterCutoff> | null;
+    /**
+     * Allowed Aids
+     */
+    allowed_aids: string | null;
+    /**
+     * Warnings
+     */
+    warnings: Array<string>;
+};
+
+/**
+ * OutlineStatus
+ */
+export type OutlineStatus = 'received' | 'extracting' | 'extracted' | 'failed' | 'confirmed' | 'rejected';
 
 /**
  * OverviewCourse
@@ -1313,6 +1479,28 @@ export type TargetNeed = {
      * Formula
      */
     formula: string | null;
+};
+
+/**
+ * TopicDraft
+ */
+export type TopicDraft = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Week
+     */
+    week?: number | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Objectives
+     */
+    objectives?: Array<string>;
 };
 
 /**
@@ -2068,6 +2256,68 @@ export type GetProjectionResponses = {
 };
 
 export type GetProjectionResponse = GetProjectionResponses[keyof GetProjectionResponses];
+
+export type UploadOutlineData = {
+    body: {
+        file: Blob | File;
+    };
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/courses/{course_id}/outline';
+};
+
+export type UploadOutlineErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type UploadOutlineError = UploadOutlineErrors[keyof UploadOutlineErrors];
+
+export type UploadOutlineResponses = {
+    /**
+     * Successful Response
+     */
+    202: OutlineOut;
+};
+
+export type UploadOutlineResponse = UploadOutlineResponses[keyof UploadOutlineResponses];
+
+export type GetOutlineData = {
+    body?: never;
+    path: {
+        /**
+         * Outline Id
+         */
+        outline_id: string;
+    };
+    query?: never;
+    url: '/api/outline-extractions/{outline_id}';
+};
+
+export type GetOutlineErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetOutlineError = GetOutlineErrors[keyof GetOutlineErrors];
+
+export type GetOutlineResponses = {
+    /**
+     * Successful Response
+     */
+    200: OutlineOut;
+};
+
+export type GetOutlineResponse = GetOutlineResponses[keyof GetOutlineResponses];
 
 export type ListCapturesData = {
     body?: never;

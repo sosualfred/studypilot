@@ -22,6 +22,7 @@ TABLES = {
     "user_settings", "institution_profiles", "courses", "captures", "academic_events",
     "calendar_links", "ai_runs", "budgets", "events",
     "grade_components", "assessment_results",  # M-01
+    "outline_extractions", "topics", "learning_objectives",  # M-02
 }  # fmt: skip
 
 pytestmark = pytest.mark.usefixtures("database_url")

@@ -1001,6 +1001,113 @@
         }
       }
     },
+    "/api/courses/{course_id}/outline": {
+      "post": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Upload Outline",
+        "description": "A PDF outline. Extraction runs in the background; GET the outline to review it.",
+        "operationId": "upload_outline",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutlineOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/outline-extractions/{outline_id}": {
+      "get": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Get Outline",
+        "description": "Status, and once extracted, the review: components, dated events in UTC, topics, policy,\ncutoffs, aids and warnings.",
+        "operationId": "get_outline",
+        "parameters": [
+          {
+            "name": "outline_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Outline Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutlineOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/captures": {
       "post": {
         "tags": [
@@ -2044,6 +2151,16 @@
         ],
         "title": "AcademicEventOut"
       },
+      "AiPolicy": {
+        "type": "string",
+        "enum": [
+          "allowed",
+          "limited",
+          "prohibited",
+          "unknown"
+        ],
+        "title": "AiPolicy"
+      },
       "Assumption": {
         "type": "string",
         "enum": [
@@ -2552,6 +2669,64 @@
           "failed"
         ],
         "title": "CaptureStatus"
+      },
+      "ComponentDraft": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ComponentKind"
+          },
+          "weight_pct": {
+            "type": "string",
+            "title": "Weight Pct"
+          },
+          "item_count": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Item Count",
+            "default": 1
+          },
+          "drop_lowest": {
+            "type": "integer",
+            "maximum": 99.0,
+            "minimum": 0.0,
+            "title": "Drop Lowest",
+            "default": 0
+          },
+          "is_bonus": {
+            "type": "boolean",
+            "title": "Is Bonus",
+            "default": false
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "weight_pct",
+          "source"
+        ],
+        "title": "ComponentDraft"
       },
       "ComponentIn": {
         "properties": {
@@ -3401,6 +3576,303 @@
           "not_reachable"
         ],
         "title": "NeedStatus"
+      },
+      "OutlineEventOut": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "start_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start At"
+          },
+          "end_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End At"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "all_day": {
+            "type": "boolean",
+            "title": "All Day"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "weight_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Pct"
+          },
+          "ambiguity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ambiguity"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "start_at",
+          "end_at",
+          "due_at",
+          "all_day",
+          "timezone",
+          "location",
+          "weight_pct",
+          "ambiguity",
+          "source"
+        ],
+        "title": "OutlineEventOut",
+        "description": "A dated assessment from the outline, in UTC (code converted the model's wall times)."
+      },
+      "OutlineOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Course Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OutlineStatus"
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutlineReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "course_id",
+          "status",
+          "page_count",
+          "error",
+          "created_at",
+          "review"
+        ],
+        "title": "OutlineOut"
+      },
+      "OutlineReview": {
+        "properties": {
+          "course_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Code"
+          },
+          "course_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Title"
+          },
+          "term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Term"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/ComponentDraft"
+            },
+            "type": "array",
+            "title": "Components"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/OutlineEventOut"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicDraft"
+            },
+            "type": "array",
+            "title": "Topics"
+          },
+          "ai_policy_level": {
+            "$ref": "#/components/schemas/AiPolicy"
+          },
+          "ai_policy_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Policy Text"
+          },
+          "letter_cutoffs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LetterCutoff"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Letter Cutoffs"
+          },
+          "allowed_aids": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Aids"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "course_code",
+          "course_title",
+          "term",
+          "components",
+          "events",
+          "topics",
+          "ai_policy_level",
+          "ai_policy_text",
+          "letter_cutoffs",
+          "allowed_aids",
+          "warnings"
+        ],
+        "title": "OutlineReview"
+      },
+      "OutlineStatus": {
+        "type": "string",
+        "enum": [
+          "received",
+          "extracting",
+          "extracted",
+          "failed",
+          "confirmed",
+          "rejected"
+        ],
+        "title": "OutlineStatus"
       },
       "OverviewCourse": {
         "properties": {
@@ -4443,6 +4915,53 @@
         ],
         "title": "TargetNeed",
         "description": "The average needed on one component for the target, the rest at the assumed averages."
+      },
+      "TopicDraft": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Name"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 30.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "objectives": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Objectives",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "TopicDraft"
       },
       "UsageOut": {
         "properties": {

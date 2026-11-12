@@ -5,11 +5,10 @@ from uuid import UUID
 
 import structlog
 from dbos import DBOS
-from pydantic_ai.exceptions import AgentRunError, ModelAPIError, UserError
 from pydantic_ai.messages import UserContent
 from sqlalchemy import select
 
-from studypilot.ai.run import run_structured
+from studypilot.ai.run import failure_detail, failure_reason, run_structured
 from studypilot.auth import service as auth_service
 from studypilot.capture import service
 from studypilot.capture.agents import deadline_extractor
@@ -24,7 +23,6 @@ from studypilot.capture.inputs import (
 )
 from studypilot.capture.models import Capture, CaptureKind, CaptureStatus
 from studypilot.core.db import transaction
-from studypilot.core.errors import BudgetExhausted
 from studypilot.core.time import utc_now
 from studypilot.courses import service as courses
 from studypilot.events import consumer, load_event
@@ -131,16 +129,6 @@ async def fail_capture(job: Job, reason_code: str) -> None:
     await service.fail_extraction(job.user_id, job.capture_id, reason_code)
 
 
-def _reason(error: Exception) -> str:
-    if isinstance(error, BudgetExhausted):
-        return "budget_exhausted"
-    if isinstance(error, ModelAPIError):
-        return "model_unavailable"
-    if isinstance(error, AgentRunError):
-        return "invalid_output"
-    return "error"
-
-
 @consumer("CaptureReceived", name="capture.extract_deadlines", queue="llm")
 @DBOS.workflow()
 async def extract_deadlines(event_id: str) -> None:
@@ -163,7 +151,6 @@ async def extract_deadlines(event_id: str) -> None:
             "capture_failed",
             capture_id=str(job.capture_id),
             error=type(e).__name__,
-            # The provider's status and error body, or a setup hint; never the prompt or output.
-            detail=str(e)[:500] if isinstance(e, ModelAPIError | UserError) else None,
+            detail=failure_detail(e),
         )
-        await fail_capture(job, _reason(e))
+        await fail_capture(job, failure_reason(e))

@@ -4,10 +4,13 @@ from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Query, Request, Response
+from starlette.datastructures import UploadFile
 
 from studypilot.auth.deps import DB, CurrentUser
-from studypilot.courses import service
+from studypilot.core.errors import FieldError, ValidationFailed
+from studypilot.core.uploads import capped_request
+from studypilot.courses import outlines, service
 from studypilot.courses.models import GradeComponent
 from studypilot.courses.schemas import (
     Assumption,
@@ -17,6 +20,7 @@ from studypilot.courses.schemas import (
     CoursePatch,
     GradingSchemeIn,
     GradingSchemeOut,
+    OutlineOut,
     ProjectionOut,
     ResultIn,
     ResultOut,
@@ -115,3 +119,46 @@ async def get_projection(
         assume_pct=assume_pct,
         component_id=component_id,
     )
+
+
+OUTLINE_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "multipart/form-data": {
+                "schema": {
+                    "type": "object",
+                    "properties": {"file": {"type": "string", "format": "binary"}},
+                    "required": ["file"],
+                }
+            }
+        },
+    }
+}
+
+
+@router.post("/courses/{course_id}/outline", status_code=202, openapi_extra=OUTLINE_BODY)
+async def upload_outline(
+    request: Request, auth: CurrentUser, course_id: UUID, db: DB
+) -> OutlineOut:
+    """A PDF outline. Extraction runs in the background; GET the outline to review it."""
+    limit = outlines.OUTLINE_MAX_BYTES + 64 * 1024  # the file plus multipart overhead
+    capped = capped_request(request, limit, "Outlines can be up to 10 MB.")
+    async with capped.form(max_files=1, max_fields=1) as form:
+        file = form.get("file")
+        if not isinstance(file, UploadFile):
+            raise ValidationFailed(errors=[FieldError(field="file", message="is required")])
+        data, filename = await file.read(), file.filename
+    row = await outlines.submit_outline(db, auth.user.id, course_id, data, filename)
+    async with db.begin():
+        return await outlines.outline_out(db, row)
+
+
+@router.get("/outline-extractions/{outline_id}")
+async def get_outline(auth: CurrentUser, outline_id: UUID, db: DB) -> OutlineOut:
+    """Status, and once extracted, the review: components, dated events in UTC, topics, policy,
+    cutoffs, aids and warnings."""
+    async with db.begin():
+        return await outlines.outline_out(
+            db, await outlines.get_outline(db, auth.user.id, outline_id)
+        )

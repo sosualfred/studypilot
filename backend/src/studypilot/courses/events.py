@@ -49,3 +49,25 @@ class ResultDeleted(BaseModel):
     result_id: UUID
     course_id: UUID
     component_id: UUID
+
+
+@event_payload("OutlineSubmitted", aggregate="outline_extraction")
+class OutlineSubmitted(BaseModel):
+    extraction_id: UUID
+    course_id: UUID
+
+
+@event_payload("OutlineExtracted", aggregate="outline_extraction")
+class OutlineExtracted(BaseModel):
+    extraction_id: UUID
+    course_id: UUID
+    components: int
+    events: int
+    topics: int
+
+
+@event_payload("OutlineFailed", aggregate="outline_extraction")
+class OutlineFailed(BaseModel):
+    extraction_id: UUID
+    course_id: UUID
+    reason: str  # a reason code, as for CaptureFailed

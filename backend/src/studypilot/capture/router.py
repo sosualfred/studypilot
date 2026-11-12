@@ -10,7 +10,6 @@ from fastapi import APIRouter, Header, Path, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import AwareDatetime
 from starlette.datastructures import UploadFile
-from starlette.types import Message, Receive
 
 from studypilot.auth.deps import DB, CurrentUser
 from studypilot.capture import academic_events, service
@@ -29,7 +28,8 @@ from studypilot.capture.schemas import (
 )
 from studypilot.capture.uploads import REQUEST_MAX_BYTES, TEXT_MAX_CHARS, check_file
 from studypilot.core import ratelimit
-from studypilot.core.errors import FieldError, NotFound, PayloadTooLarge, ValidationFailed
+from studypilot.core.errors import FieldError, NotFound, ValidationFailed
+from studypilot.core.uploads import capped_request
 from studypilot.courses import service as courses
 from studypilot.storage import base as storage
 
@@ -58,21 +58,6 @@ UPLOAD_BODY = {
 }
 
 
-def _capped(receive: Receive, limit: int) -> Receive:
-    seen = 0
-
-    async def wrapped() -> Message:
-        nonlocal seen
-        message = await receive()
-        if message["type"] == "http.request":
-            seen += len(message.get("body", b""))
-            if seen > limit:
-                raise PayloadTooLarge("Uploads can be up to 25 MB.")
-        return message
-
-    return wrapped
-
-
 def _invalid(field: str, message: str) -> ValidationFailed:
     return ValidationFailed(errors=[FieldError(field=field, message=message)])
 
@@ -91,9 +76,7 @@ async def create_capture(
         if existing is not None:
             return CaptureOut.model_validate(existing)
     ratelimit.hit(ratelimit.CAPTURES, "captures", str(auth.user.id))  # replays above are free
-    if int(request.headers.get("content-length") or 0) > REQUEST_MAX_BYTES:
-        raise PayloadTooLarge("Uploads can be up to 25 MB.")
-    capped = Request(request.scope, _capped(request.receive, REQUEST_MAX_BYTES))
+    capped = capped_request(request, REQUEST_MAX_BYTES, "Uploads can be up to 25 MB.")
     async with capped.form(max_files=1, max_fields=2) as form:
         file, text, course = form.get("file"), form.get("text"), form.get("course_id")
         if isinstance(file, UploadFile) == isinstance(text, str):
