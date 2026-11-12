@@ -98,7 +98,24 @@ Acceptance
 - Error responses match the problem+json example in `API.md`.
 
 ### P0-03 Database baseline (2 h)
-- [ ] Done
+- [x] Done
+
+Notes
+- Models live in each owning module. `studypilot/models.py` imports them all, because SQLAlchemy resolves foreign-key targets (`users.id`) at flush time. The API, worker, Alembic and tests import it.
+- Enumerations are `text` columns with a CHECK constraint (`enum_check`), read back as `StrEnum` (`StrEnumType`). JSONB columns use `PydanticJSON(<named type>)`, so value objects are validated on write and read.
+- `migrations/env.py` renders app column types as plain `Text` and `JSONB`, so migrations never import app code. Tests pass the database URL through `config.attributes` and switch off Alembic's logging config.
+- Two revisions: `0001` (extensions and Phase 0 tables, reviewed by hand after autogenerate) and `0002` (data: idempotent upsert of the Concordia profile from `config/institutions/concordia.yaml`).
+- `DATA_MODEL.md` updated with these schema changes:
+  - added `captures.nothing_found_reason` plus `academic_events.possible_duplicate_of` and `ambiguity` (all three appear in `API.md` payloads), and a 0 to 100 check on `weight_pct`
+  - nullable `user_id` columns (`oauth_states`, `audit_log`, `institution_profiles`, `events`) also cascade from `users`
+  - `unique nulls not distinct (user_id, key)` on `institution_profiles`, so the built-in seed can upsert
+  - course, capture and self references on captures and events use `on delete set null`
+  - columns tagged for later phases are not created yet: `academic_events.grade_component_id` (MVP) and `calendar_links.sync_token` (V1)
+- CHECK constraints exist only where `DATA_MODEL.md` shows them, plus `weight_pct`. `audit_log.kind` and `ai_runs.feature` stay free text.
+- Concordia's graduate scale was checked against the Graduate Calendar (A+ 4.30, A 4.00, A- 3.70, B+ 3.30, B 3.00, B- 2.70, C 2.00, F 0). The percentage cutoffs are placeholders and `terms` is empty until term dates are confirmed.
+- `pyyaml` is now a direct dependency. It was already installed through dbos, and the YAML config files in the docs need it; `types-pyyaml` added for pyright.
+- pytest-asyncio uses one session-wide event loop, so cached engines and pools are reused across tests.
+- Acceptance: `just migrate` built the dev schema from scratch. `test_downgrade_to_base_and_back` runs `downgrade base` and upgrades again on a fresh database (runs in CI). `test_every_user_owned_table_cascades_from_users` checks the catalog, and `test_models_match_migrations` diffs the models against the migrated database. The `/api/ready` 200 test from P0-02 is here too.
 
 Read: `DATA_MODEL.md` sections 1, 2, 4, 10 and 11.
 

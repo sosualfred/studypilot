@@ -2,6 +2,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from studypilot.api.app import create_app
 from studypilot.core.errors import AttemptRequired
@@ -74,7 +75,11 @@ def test_security_headers_on_api_responses(client: TestClient) -> None:
     assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
 
 
-def test_ready_is_503_when_the_database_is_unreachable(client: TestClient) -> None:
+def test_ready_is_503_when_the_database_is_unreachable(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    unreachable = create_async_engine("postgresql+asyncpg://sp:sp@127.0.0.1:1/unused")
+    monkeypatch.setattr("studypilot.api.app.get_engine", lambda: unreachable)
     r = client.get("/api/ready")
     assert r.status_code == 503
     assert r.json() == {"status": "database_unavailable"}

@@ -1,0 +1,60 @@
+# Built-in institution profile, seeded by migration 20261112_0002. Changing it needs a new data
+# migration that re-runs the same upsert.
+key: concordia
+name: Concordia University
+default_timezone: America/Toronto
+
+# Graduate grade points, checked against the Graduate Calendar on 2026-11-11.
+grading_scale:
+  - { letter: A+, gpa: "4.30" }
+  - { letter: A, gpa: "4.00" }
+  - { letter: A-, gpa: "3.70" }
+  - { letter: B+, gpa: "3.30" }
+  - { letter: B, gpa: "3.00" }
+  - { letter: B-, gpa: "2.70" }
+  - { letter: C, gpa: "2.00" }
+  - { letter: F, gpa: "0.00" }
+
+# Placeholder percentage cutoffs. Concordia publishes none centrally (instructors set them in the
+# outline), so the UI always labels these "assumed".
+default_cutoffs:
+  - { letter: A+, min_pct: "90" }
+  - { letter: A, min_pct: "85" }
+  - { letter: A-, min_pct: "80" }
+  - { letter: B+, min_pct: "77" }
+  - { letter: B, min_pct: "73" }
+  - { letter: B-, min_pct: "70" }
+  - { letter: C, min_pct: "60" }
+  - { letter: F, min_pct: "0" }
+
+# Student Success Centre resources (PRD 11). Link, never copy.
+time_management:
+  hub_url: https://www.concordia.ca/students/success/learning-support/resources.html
+  links:
+    - feature: semester_overview
+      resource: Term planner, end-of-term planner, exam-period planner
+      url: https://www.concordia.ca/students/success/learning-support/resources.html
+    - feature: weekly_planner
+      resource: Finding time to study
+      url: https://www.concordia.ca/students/success/learning-support/resources.html
+    - feature: milestones
+      resource: Assignment Planner and Breaking down tasks
+      url: https://www.concordia.ca/students/success/learning-support/resources.html
+    - feature: focus_sessions
+      resource: Schedule breaks to recharge
+      url: https://www.concordia.ca/students/success/learning-support/resources/time-management/five-tips-for-success.html
+    - feature: daily_todo
+      resource: Make a daily to-do list
+      url: https://www.concordia.ca/students/success/learning-support/resources/time-management/five-tips-for-success.html
+    - feature: time_audit
+      resource: "Time management module: assess how you use your time"
+      url: https://www.concordia.ca/students/success/learning-support/resources.html
+    - feature: duration_estimates
+      resource: Writing assignment calculator
+      url: https://www.concordia.ca/students/success/learning-support/resources.html
+    - feature: learning_support
+      resource: Learning inventory and learning specialists
+      url: https://www.concordia.ca/students/success/learning-support/resources.html
+
+# Known term dates ({key, starts_on, ends_on, exams_from, exams_to}); empty until confirmed.
+terms: []

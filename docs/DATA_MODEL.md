@@ -5,7 +5,7 @@ PostgreSQL 17 with extensions `vector`, `citext`, `pg_trgm`. SQLAlchemy 2 typed 
 ## 1. Conventions
 
 - Primary keys: `id uuid` holding UUIDv7, generated in the app by `core.ids.new_id()`.
-- Every user-owned table has `user_id uuid not null references users(id) on delete cascade`, and composite indexes start with `user_id`. Repositories always filter by `user_id`. In V2, row-level security policies use `current_setting('app.user_id')`.
+- Every user-owned table has `user_id uuid not null references users(id) on delete cascade`, and composite indexes start with `user_id`. Tables where `user_id` may be null (`oauth_states`, `audit_log`, `institution_profiles`, `events`) keep the same foreign key with cascade, so deleting a user removes all of their rows. Repositories always filter by `user_id`. In V2, row-level security policies use `current_setting('app.user_id')`.
 - Timestamps: `created_at timestamptz not null default now()`, `updated_at timestamptz not null default now()` (updated by the ORM). Wall-clock context is stored separately as an IANA `timezone text`.
 - Enumerations: `text` with a `CHECK` constraint, mapped to Python `StrEnum`. Values are listed inline below.
 - JSONB columns hold value objects validated by a named Pydantic model. Never store free-form dicts.
@@ -54,7 +54,7 @@ oauth_states -- Ph0, short-lived login and connect handshakes
   nonce text not null
   code_verifier text not null                                 -- PKCE
   browser_binding_hash bytea not null                         -- sha256 of the __Host-sp_oauth cookie
-  user_id uuid null                                           -- set for 'calendar'
+  user_id uuid null fk users                                  -- set for 'calendar'
   next_path text not null default '/'
   created_at timestamptz not null
   expires_at timestamptz not null                             -- created + 10 minutes
@@ -98,7 +98,7 @@ ext_tokens -- V1
 
 audit_log -- Ph0
   id uuid pk
-  user_id uuid null
+  user_id uuid null fk users
   kind text not null      -- 'sign_in','sign_in_denied','sign_out','sign_out_all','calendar_connected',
                           -- 'calendar_disconnected','ext_token_issued','ext_token_revoked','export','delete'
   ip inet, user_agent text
@@ -123,7 +123,7 @@ user_settings -- Ph0 (fields grow by phase)
 ```sql
 institution_profiles -- Ph0 seed 'concordia'; reference data
   id uuid pk
-  user_id uuid null                                           -- null = built-in profile
+  user_id uuid null fk users                                  -- null = built-in profile
   key text not null                                           -- 'concordia'
   name text not null
   grading_scale jsonb not null        -- GradingScale: [{letter:'A+', gpa:4.30}, ...]
@@ -131,7 +131,7 @@ institution_profiles -- Ph0 seed 'concordia'; reference data
   time_management jsonb not null      -- TimeMgmtProfile: links and templates per feature
   default_timezone text not null
   terms jsonb not null default '[]'   -- optional [{key:'2027-winter', starts_on, ends_on, exams_from, exams_to}]
-  unique (user_id, key)
+  unique nulls not distinct (user_id, key)                    -- one built-in row per key
 
 courses -- Ph0 basic, MVP full
   id uuid pk
@@ -254,7 +254,7 @@ graded_exam_extractions -- V1
 captures -- Ph0
   id uuid pk
   user_id uuid fk users
-  course_id uuid null fk courses
+  course_id uuid null fk courses on delete set null
   kind text not null check (kind in ('image','pdf','text','ext_selection','ext_page','ext_screenshot'))
   storage_key text                                            -- null for text-only
   mime text
@@ -264,6 +264,7 @@ captures -- Ph0
   source_url text
   status text not null check (status in ('received','extracting','extracted','failed'))
   error_code text
+  nothing_found_reason text                                   -- set when extraction finds no events
   idempotency_key text
   created_at, updated_at
   unique (user_id, idempotency_key)                           -- where idempotency_key is not null
@@ -271,8 +272,8 @@ captures -- Ph0
 academic_events -- Ph0
   id uuid pk
   user_id uuid fk users
-  course_id uuid null fk courses
-  capture_id uuid null fk captures
+  course_id uuid null fk courses on delete set null
+  capture_id uuid null fk captures on delete set null
   ics_feed_id uuid null
   grade_component_id uuid null                                -- MVP: link to grading
   type text not null check (type in ('exam','midterm','quiz','assignment','project','lab','presentation','deadline','other'))
@@ -281,13 +282,15 @@ academic_events -- Ph0
   all_day boolean not null default false
   timezone text not null
   location text
-  weight_pct numeric(5,2)
+  weight_pct numeric(5,2) check (weight_pct between 0 and 100)
   status text not null check (status in ('candidate','confirmed','rejected','cancelled'))
   version int not null default 1
-  supersedes_id uuid null fk academic_events                  -- candidate proposing a change to a confirmed event
+  supersedes_id uuid null fk academic_events on delete set null   -- candidate proposing a change to a confirmed event
+  possible_duplicate_of uuid null fk academic_events on delete set null   -- dedupe hint for the confirm UI
   fingerprint text not null
   source jsonb not null                                       -- SourceRef
   field_confidence jsonb not null default '{}'
+  ambiguity text                                              -- "time not stated", from extraction
   ics_uid text
   calendar_mirror boolean not null default true               -- false after the user deletes the Google copy
   gcal_event_id text
@@ -724,7 +727,7 @@ events -- Ph0
   global_seq bigint generated always as identity unique
   type text not null
   schema_version int not null
-  user_id uuid null
+  user_id uuid null fk users                                  -- null only for system events
   aggregate_type text not null
   aggregate_id uuid not null
   occurred_at timestamptz not null

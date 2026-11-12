@@ -21,6 +21,7 @@ dependencies = [
     "pydantic-settings>=2.16.2",
     "pypdfium2>=5.15.2",
     "python-multipart>=0.0.33",
+    "pyyaml>=6.0.3",
     "sqlalchemy[asyncio]>=2.1.8",
     "structlog>=26.1.0",
     "uuid-utils>=1.2.0",
@@ -42,6 +43,7 @@ dev = [
     "respx>=0.23.1",
     "ruff>=0.17.4",
     "testcontainers[postgres]>=4.15.0",
+    "types-pyyaml>=6.0.12.20261111",
 ]
 
 [tool.ruff]
@@ -53,6 +55,7 @@ select = ["E", "W", "F", "I", "UP", "B", "SIM", "RUF", "ASYNC", "DTZ", "S", "PT"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]
+"migrations/versions/**" = ["E501"]
 
 [tool.pyright]
 include = ["src", "tests"]
@@ -64,7 +67,9 @@ venv = ".venv"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "function"
+# One event loop for the session, so cached engines and pools are reused across tests.
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
 addopts = "-ra --strict-markers"
 
 [tool.importlinter]

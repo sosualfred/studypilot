@@ -12,6 +12,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy import Connection
 
+import studypilot.models  # noqa: F401  # pyright: ignore[reportUnusedImport]  # full metadata
 from studypilot.api.errors import install_error_handlers
 from studypilot.api.middleware import RequestContextMiddleware
 from studypilot.core.config import get_settings

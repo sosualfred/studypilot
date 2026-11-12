@@ -4,6 +4,7 @@ import threading
 
 from dbos import DBOS
 
+import studypilot.models  # noqa: F401  # pyright: ignore[reportUnusedImport]  # full metadata
 from studypilot.core.config import get_settings
 from studypilot.core.logging import configure_logging
 
