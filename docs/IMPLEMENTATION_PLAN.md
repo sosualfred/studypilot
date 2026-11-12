@@ -488,7 +488,7 @@ Acceptance (respx)
 - No calendar connection means the consumer exits cleanly with a logged warning.
 
 ### P0-14 Server-sent events (1.5 h)
-- [ ] Done
+- [x] Done
 
 Read: `EVENTS.md` section 8, `API.md` section 6.
 
@@ -498,6 +498,13 @@ Acceptance
 - A connected client receives an emitted event within 1 second.
 - Another user's events are never delivered.
 - A reconnect with `Last-Event-ID` replays the missed events.
+
+Notes
+- `events/notifier.py` keeps one lazy asyncpg LISTEN connection per process and a bounded queue (100) per open stream, keyed by `user_id`. A full queue or a lost connection ends the stream, and the browser reconnects and replays (`EVENTS.md` section 8). No lifespan hook closes it; the connection dies with the process.
+- `api/sse.py` serves `GET /api/events/stream`. It sits in the api layer, like `/api/usage`, because it needs `CurrentUser`. It subscribes before replaying, then skips live notices already replayed. Replay is capped at 1,000 events.
+- `emit` now flushes before `pg_notify`, so the notice carries `global_seq`, the SSE `id`.
+- The stream is not CSRF-relevant: it is a GET with no side effects. The operation is in the OpenAPI document, but the web app uses `EventSource`, not the generated client.
+- Tests (`tests/integration/test_sse.py`) run a real uvicorn server on the test loop, because httpx's ASGI transport buffers the whole response. respx gets a pass-through route for 127.0.0.1, and the heartbeat is patched to 0.3 s. They cover delivery within 1 second, the ping, user isolation, `Last-Event-ID` replay and the 401.
 
 ### P0-15 Web app, Phase 0 screens (5 h)
 - [ ] Done

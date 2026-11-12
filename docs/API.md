@@ -289,7 +289,7 @@ event: domain
 data: {"event_id":"0193c...","type":"DeadlineConfirmed","aggregate_type":"academic_event","aggregate_id":"0193b3...","course_id":"0193a9..."}
 ```
 
-A heartbeat comment `: ping` goes out every 25 seconds. On reconnect, `Last-Event-ID` replays up to 24 hours of the user's events.
+A heartbeat comment `: ping` goes out every 25 seconds. On reconnect, `Last-Event-ID` replays up to 24 hours of the user's events (at most 1,000). The response sets `Cache-Control: no-store` and `X-Accel-Buffering: no`, so proxies do not buffer it. The server can end a stream (a slow reader, or a lost database listener); the browser's `EventSource` reconnects and replays.
 
 Invalidation map (`web/src/lib/sse.ts`):
 

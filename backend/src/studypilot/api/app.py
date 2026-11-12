@@ -16,6 +16,7 @@ import studypilot.models  # noqa: F401  # pyright: ignore[reportUnusedImport]  #
 from studypilot.ai.telemetry import configure_tracing
 from studypilot.api.errors import PROBLEM_RESPONSES, install_error_handlers
 from studypilot.api.middleware import RequestContextMiddleware
+from studypilot.api.sse import router as sse_router
 from studypilot.api.usage import router as usage_router
 from studypilot.auth.csrf import check_origin
 from studypilot.auth.router import router as auth_router
@@ -70,6 +71,7 @@ router.include_router(calendar_router)
 router.include_router(courses_router)
 router.include_router(capture_router)
 router.include_router(usage_router)
+router.include_router(sse_router)
 
 
 def create_app() -> FastAPI:

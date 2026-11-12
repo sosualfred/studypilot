@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { archiveCourse, calendarCallback, calendarConnect, calendarDisconnect, cancelAcademicEvent, confirmCapture, createAcademicEvent, createCapture, createCourse, getCalendarStatus, getCapture, getCaptureFile, getCapturePage, getCsrfToken, getMe, getSemesterOverview, getUsage, googleCallback, googleLogin, health, listAcademicEvents, listCaptures, listCourses, logout, logoutAll, type Options, readSettings, ready, retryCapture, updateAcademicEvent, updateCourse, updateSettings } from '../sdk.gen';
-import type { ArchiveCourseData, ArchiveCourseError, ArchiveCourseResponse, CalendarCallbackData, CalendarCallbackError, CalendarCallbackResponse, CalendarConnectData, CalendarConnectError, CalendarConnectResponse, CalendarDisconnectData, CalendarDisconnectError, CalendarDisconnectResponse, CancelAcademicEventData, CancelAcademicEventError, CancelAcademicEventResponse, ConfirmCaptureData, ConfirmCaptureError, ConfirmCaptureResponse, CreateAcademicEventData, CreateAcademicEventError, CreateAcademicEventResponse, CreateCaptureData, CreateCaptureError, CreateCaptureResponse, CreateCourseData, CreateCourseError, CreateCourseResponse, GetCalendarStatusData, GetCalendarStatusError, GetCalendarStatusResponse, GetCaptureData, GetCaptureError, GetCaptureFileData, GetCaptureFileError, GetCapturePageData, GetCapturePageError, GetCaptureResponse, GetCsrfTokenData, GetCsrfTokenError, GetCsrfTokenResponse, GetMeData, GetMeError, GetMeResponse, GetSemesterOverviewData, GetSemesterOverviewError, GetSemesterOverviewResponse, GetUsageData, GetUsageError, GetUsageResponse, GoogleCallbackData, GoogleCallbackError, GoogleCallbackResponse, GoogleLoginData, GoogleLoginError, GoogleLoginResponse, HealthData, HealthError, HealthResponse, ListAcademicEventsData, ListAcademicEventsError, ListAcademicEventsResponse, ListCapturesData, ListCapturesError, ListCapturesResponse, ListCoursesData, ListCoursesError, ListCoursesResponse, LogoutAllData, LogoutAllError, LogoutAllResponse, LogoutData, LogoutError, LogoutResponse, ReadSettingsData, ReadSettingsError, ReadSettingsResponse, ReadyData, ReadyError, RetryCaptureData, RetryCaptureError, RetryCaptureResponse, UpdateAcademicEventData, UpdateAcademicEventError, UpdateAcademicEventResponse, UpdateCourseData, UpdateCourseError, UpdateCourseResponse, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse } from '../types.gen';
+import { archiveCourse, calendarCallback, calendarConnect, calendarDisconnect, cancelAcademicEvent, confirmCapture, createAcademicEvent, createCapture, createCourse, getCalendarStatus, getCapture, getCaptureFile, getCapturePage, getCsrfToken, getMe, getSemesterOverview, getUsage, googleCallback, googleLogin, health, listAcademicEvents, listCaptures, listCourses, logout, logoutAll, type Options, readSettings, ready, retryCapture, streamEvents, updateAcademicEvent, updateCourse, updateSettings } from '../sdk.gen';
+import type { ArchiveCourseData, ArchiveCourseError, ArchiveCourseResponse, CalendarCallbackData, CalendarCallbackError, CalendarCallbackResponse, CalendarConnectData, CalendarConnectError, CalendarConnectResponse, CalendarDisconnectData, CalendarDisconnectError, CalendarDisconnectResponse, CancelAcademicEventData, CancelAcademicEventError, CancelAcademicEventResponse, ConfirmCaptureData, ConfirmCaptureError, ConfirmCaptureResponse, CreateAcademicEventData, CreateAcademicEventError, CreateAcademicEventResponse, CreateCaptureData, CreateCaptureError, CreateCaptureResponse, CreateCourseData, CreateCourseError, CreateCourseResponse, GetCalendarStatusData, GetCalendarStatusError, GetCalendarStatusResponse, GetCaptureData, GetCaptureError, GetCaptureFileData, GetCaptureFileError, GetCapturePageData, GetCapturePageError, GetCaptureResponse, GetCsrfTokenData, GetCsrfTokenError, GetCsrfTokenResponse, GetMeData, GetMeError, GetMeResponse, GetSemesterOverviewData, GetSemesterOverviewError, GetSemesterOverviewResponse, GetUsageData, GetUsageError, GetUsageResponse, GoogleCallbackData, GoogleCallbackError, GoogleCallbackResponse, GoogleLoginData, GoogleLoginError, GoogleLoginResponse, HealthData, HealthError, HealthResponse, ListAcademicEventsData, ListAcademicEventsError, ListAcademicEventsResponse, ListCapturesData, ListCapturesError, ListCapturesResponse, ListCoursesData, ListCoursesError, ListCoursesResponse, LogoutAllData, LogoutAllError, LogoutAllResponse, LogoutData, LogoutError, LogoutResponse, ReadSettingsData, ReadSettingsError, ReadSettingsResponse, ReadyData, ReadyError, RetryCaptureData, RetryCaptureError, RetryCaptureResponse, StreamEventsData, StreamEventsError, UpdateAcademicEventData, UpdateAcademicEventError, UpdateAcademicEventResponse, UpdateCourseData, UpdateCourseError, UpdateCourseResponse, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -697,4 +697,24 @@ export const getUsageOptions = (options?: Options<GetUsageData>) => queryOptions
         return data;
     },
     queryKey: getUsageQueryKey(options)
+});
+
+export const streamEventsQueryKey = (options?: Options<StreamEventsData>) => createQueryKey('streamEvents', options);
+
+/**
+ * Stream Events
+ *
+ * Live events for the signed-in user. With `Last-Event-ID`, the missed ones come first.
+ */
+export const streamEventsOptions = (options?: Options<StreamEventsData>) => queryOptions<unknown, StreamEventsError, unknown, ReturnType<typeof streamEventsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await streamEvents({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: streamEventsQueryKey(options)
 });

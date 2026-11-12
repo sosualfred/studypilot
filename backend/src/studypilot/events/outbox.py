@@ -50,23 +50,24 @@ def new_event(
 async def emit(session: AsyncSession, event: EventEnvelope) -> None:
     """Insert the event and NOTIFY. Postgres delivers the notification only on commit."""
     payload = registry.validate(event.type, event.schema_version, event.payload)
-    session.add(
-        EventRow(
-            event_id=event.event_id,
-            type=event.type,
-            schema_version=event.schema_version,
-            user_id=event.user_id,
-            aggregate_type=event.aggregate_type,
-            aggregate_id=event.aggregate_id,
-            occurred_at=event.occurred_at,
-            causation_id=event.causation_id,
-            correlation_id=event.correlation_id,
-            actor=event.actor,
-            payload=payload,
-        )
+    row = EventRow(
+        event_id=event.event_id,
+        type=event.type,
+        schema_version=event.schema_version,
+        user_id=event.user_id,
+        aggregate_type=event.aggregate_type,
+        aggregate_id=event.aggregate_id,
+        occurred_at=event.occurred_at,
+        causation_id=event.causation_id,
+        correlation_id=event.correlation_id,
+        actor=event.actor,
+        payload=payload,
     )
+    session.add(row)
+    await session.flush()  # assigns global_seq, the SSE message id
     notice = {  # IDs and type only; stays far below NOTIFY's 8000-byte limit
         "event_id": str(event.event_id),
+        "global_seq": row.global_seq,
         "type": event.type,
         "user_id": str(event.user_id) if event.user_id else None,
         "aggregate_type": event.aggregate_type,

@@ -123,6 +123,8 @@ Replay
 - Message format: `id: <global_seq>`, `event: domain`, `data: {"event_id","type","aggregate_type","aggregate_id","course_id"}`. A heartbeat comment goes out every 25 seconds.
 - On reconnect, the browser sends `Last-Event-ID`. The API replays that user's events with a greater `global_seq` from the last 24 hours, then switches to live delivery. Out-of-order commits can still be missed, so the SPA also refetches active queries on reconnect.
 - The mapping from event type to TanStack Query invalidation is in `API.md` section 6.
+- Implementation (P0-14): `events/notifier.py` opens the LISTEN connection on the first subscription. Each stream has a bounded queue of 100 notices. A stream that falls that far behind is ended, and so is every stream when the LISTEN connection drops. The browser then reconnects with `Last-Event-ID` and replays. The route lives in `api/sse.py` because it needs `CurrentUser` from auth.
+- The stream subscribes before it replays and skips live notices at or below the last replayed `global_seq`, so an event emitted during the replay is sent once. `emit` flushes before NOTIFY, so the notice carries `global_seq`.
 
 ## 9. Catalog
 
