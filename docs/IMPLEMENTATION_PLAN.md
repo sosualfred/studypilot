@@ -191,7 +191,7 @@ Notes
   - `tests/integration/test_auth.py` covers every acceptance case, plus logout-all, the session replaced on re-sign-in, a bad signature, a wrong issuer, a wrong binding cookie and settings.
   - `tests/unit/test_auth.py` checks the RFC 7636 PKCE vector and `safe_next`.
   - Mutation checks: dropping the nonce check or the binding-hash condition fails the suite.
-- A real sign-in is not verified yet. It needs a Google OAuth client (type Web application) with redirect URI `http://localhost:5173/api/auth/google/callback`, plus `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` and `SP_ALLOWED_GOOGLE_EMAILS` in `.env`.
+- A real sign-in was verified on 2026-11-12 against `just dev`. The database showed a user, a verified identity, a live session and a `sign_in` audit row. It needs a Google OAuth client (type Web application) with redirect URI `http://localhost:5173/api/auth/google/callback`, plus `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` and `SP_ALLOWED_GOOGLE_EMAILS` in `.env` (setup in `INTEGRATIONS.md` section 1).
 
 Read: `AUTH_SECURITY.md` sections 2, 3, 5, 6 and 9; `API.md` section 3.1.
 
