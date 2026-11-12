@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from pydantic_ai import Agent
+from pydantic_ai import Agent, PromptedOutput
 from pydantic_ai.durable_exec.dbos import DBOSDurability
 
 from studypilot.ai.prompts import load_prompt
@@ -44,7 +44,10 @@ def define_agent[DepsT, OutputT](
     agent = Agent(
         model.pydantic_ai_id,
         name=name,
-        output_type=output_type,
+        # Prompted, not tool or native output: Sonnet 5.5 rejects a forced tool choice, and
+        # Anthropic's strict native output rejects our schemas ("Schema is too complex") and
+        # empties dict fields. Pydantic validates the JSON and retries on a bad reply.
+        output_type=PromptedOutput(output_type),
         deps_type=deps_type,
         instructions=loaded.text,
         retries={"output": 2},

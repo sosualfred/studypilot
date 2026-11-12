@@ -562,6 +562,10 @@ Progress (part 1 done, built by a parallel agent: app shell, sign-in, auth guard
   - Tests: `review.test.tsx` (the acceptance validation cases, confirm with UTC fields and the CSRF header, confirm all, merge, the bbox box), `time.test.ts`, `sse.test.tsx`, `plan.test.tsx` and `usage.test.tsx`. Testing Library's `asyncUtilTimeout` is 5 s (set in `test-utils.ts`), because the first app render in a file can pass 1 s in a parallel run.
   - Checked by eye at desktop and phone widths against a throwaway mock API.
 - Still to do: the manual demo, which needs a real Google OAuth client and API keys in `.env` now that P0-13 mirrors deadlines.
+- Demo run, 2026-11-12 (this session; the web session had ended). Sign-in and calendar connect worked. The first captures failed twice over:
+  - `UserError`: `just dev` had started before the Anthropic key was added to `.env`, and the environment is read once at start. The worker now warns at start when the key is empty (cbb6315). After changing `.env`, restart `just dev`.
+  - `ModelRequestRejectedError`, a 400 with "Schema is too complex.": Sonnet 5.5 cannot take forced tool output, so Pydantic AI chose Anthropic's strict native output, which could not compile `DeadlineExtraction`. Agents now use `PromptedOutput` (`AI.md` section 3). A real text extraction then returned a valid result.
+  - `capture_failed` logs now carry the provider's error detail.
 
 Read: `ARCHITECTURE.md` section 10, `API.md` sections 3 and 6, `PRD.md` flows F1 and F2.
 

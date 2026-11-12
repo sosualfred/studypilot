@@ -17,8 +17,9 @@ from studypilot.core.time import utc_now
 
 
 def model_returning(output: BaseModel) -> TestModel:
-    """A TestModel whose structured output is `output`; use it with `agent.override(model=...)`."""
-    return TestModel(custom_output_args=output.model_dump(mode="json"))
+    """A TestModel whose structured output is `output`; use it with `agent.override(model=...)`.
+    Agents use prompted output, so the output is the JSON text of the reply."""
+    return TestModel(custom_output_text=output.model_dump_json())
 
 
 async def set_spend(

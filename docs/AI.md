@@ -100,6 +100,7 @@ budgets:
 
 Notes
 - Prepaid credit balances are entered in the app (`credit_balances` table) and are not set in this file. `/usage` shows remaining credit and runway (`ALGORITHMS.md` section 17).
+- Output mode: every agent uses Pydantic AI's `PromptedOutput` (`ai/agents.py`). The JSON schema goes in the instructions, and Pydantic validates the reply, retrying it up to 2 times. Tool output is out because Sonnet 5.5 rejects a forced `tool_choice`. Native output is out because Anthropic's strict mode compiles the schema to a grammar and refused `DeadlineExtraction` with "Schema is too complex" (seen live on 2026-11-12); it also forces `dict` fields to `{}`. Tests return the output as JSON text (`ai/testing.py`).
 - Claude Sonnet 5.5 always uses adaptive thinking, and thinking tokens bill as output. The optional per-agent `effort` key (`low`, `medium`, `high`, `xhigh`, `max`) becomes Pydantic AI's `anthropic_effort` and is ignored for other providers: `low` for extraction and tagging, `medium` for generation and grading. Set it as each agent is built.
 - To switch to Anthropic-only mode, change two role lines. The eval suites tell you whether quality dropped.
 - If course materials include French, change `embedder` to a multilingual 768-dimension model (for example `intfloat/multilingual-e5-base`) and re-embed.

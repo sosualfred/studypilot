@@ -5,7 +5,7 @@ from uuid import UUID
 
 import structlog
 from dbos import DBOS
-from pydantic_ai.exceptions import AgentRunError, ModelAPIError
+from pydantic_ai.exceptions import AgentRunError, ModelAPIError, UserError
 from pydantic_ai.messages import UserContent
 from sqlalchemy import select
 
@@ -159,5 +159,11 @@ async def extract_deadlines(event_id: str) -> None:
         found = await save_candidates(job, output, pages)
         log.info("capture_extracted", capture_id=str(job.capture_id), candidates=found)
     except Exception as e:  # DBOS cancellation is a BaseException and passes through
-        log.warning("capture_failed", capture_id=str(job.capture_id), error=type(e).__name__)
+        log.warning(
+            "capture_failed",
+            capture_id=str(job.capture_id),
+            error=type(e).__name__,
+            # The provider's status and error body, or a setup hint; never the prompt or output.
+            detail=str(e)[:500] if isinstance(e, ModelAPIError | UserError) else None,
+        )
         await fail_capture(job, _reason(e))
