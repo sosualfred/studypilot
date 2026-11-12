@@ -521,7 +521,7 @@ Notes
 - Tests (`tests/integration/test_sse.py`) run a real uvicorn server on the test loop, because httpx's ASGI transport buffers the whole response. respx gets a pass-through route for 127.0.0.1, and the heartbeat is patched to 0.3 s. They cover delivery within 1 second, the ping, user isolation, `Last-Event-ID` replay and the 401.
 
 ### P0-15 Web app, Phase 0 screens (5 h)
-- [ ] Done
+- [x] Done
 
 Progress (part 1 done, built by a parallel agent: app shell, sign-in, auth guard, settings)
 - Client:
@@ -566,6 +566,15 @@ Progress (part 1 done, built by a parallel agent: app shell, sign-in, auth guard
   - `UserError`: `just dev` had started before the Anthropic key was added to `.env`, and the environment is read once at start. The worker now warns at start when the key is empty (cbb6315). After changing `.env`, restart `just dev`.
   - `ModelRequestRejectedError`, a 400 with "Schema is too complex.": Sonnet 5.5 cannot take forced tool output, so Pydantic AI chose Anthropic's strict native output, which could not compile `DeadlineExtraction`. Agents now use `PromptedOutput` (`AI.md` section 3). A real text extraction then returned a valid result.
   - `capture_failed` logs now carry the provider's error detail.
+- Demo completed on 2026-11-12. The user handed over, and this session ran `just dev` and drove Chrome:
+  - The real SOEN 6431 outline, a 4-page PDF, extracted cleanly with "No dates could be read." That is correct: its schedule is by week number ("Week #6 Midterm"), and the Concordia profile has no term dates (`terms: []`), so the prompt leaves week-relative dates unresolved.
+    - Outlines are M-02. Seeding Concordia term dates would let "Week N" dates resolve.
+  - Pasted test text: 1 candidate ($0.0027). It was confirmed, then mirrored: a Google event ID was set and the event showed in the Study calendar on Nov 20, 10 to 11 a.m.
+  - The test event was then deleted with `DELETE /api/academic-events/{id}`, which cancelled it and removed the Google event (checked in Google Calendar).
+- Gaps seen in the demo:
+  - The web app has no control to delete or cancel a confirmed deadline; only the API can.
+  - The capture failure copy is generic ("Something went wrong") even for setup errors.
+  - The worker did not stop within 15 s of SIGTERM or SIGINT and had to be killed. DBOS recovers its workflows, but a deploy's `docker stop` will hit the same 10 s kill.
 
 Read: `ARCHITECTURE.md` section 10, `API.md` sections 3 and 6, `PRD.md` flows F1 and F2.
 
@@ -706,7 +715,9 @@ Notes
     - `keepPreviousData`, so the panel does not flicker while assumptions change
   - SSE: `GradingSchemeSet`, `ResultRecorded` and `ResultDeleted` refetch the scheme, results and projection.
   - Tests: `grading.test.tsx` covers the blocked 60% save then the PUT body with CSRF, server row errors, the panel against golden case A, and result validation and POST. `courses.test.tsx` now renders through the router, because course rows are links.
-- Not checked by hand yet in a browser: the dev app was in use for the P0-15 demo.
+- Checked in Chrome on 2026-11-12 with the real SOEN 6431 scheme (Assignments x4 4%, Case studies x3 6%, Report/Presentation 10%, Midterm 35%, Final exam 45%):
+  - The gap message cleared at 100, and the scheme saved.
+  - The panel showed "Nothing graded yet", the assumed-cutoffs badge, one row per letter with its formula, and the prompt to record a result first.
 
 ### M-02 Outline extraction and review (6 h)
 - [ ] Done
