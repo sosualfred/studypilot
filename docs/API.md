@@ -193,7 +193,7 @@ Response `200`: `{"confirmed": ["..."], "rejected": ["..."], "merged": [{"candid
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/usage?month=2026-11` | Budgets by feature, totals, credit runway, recent runs |
+| GET | `/api/usage?month=2026-11` | Budgets by feature, totals, credit runway (MVP, M-03), recent runs. Phase 0 returns `{month, total: {feature: "_total", limit_usd, spent_usd}, features: [same shape, every configured feature in registry order], recent_runs: [{id, created_at, feature, agent, model, status, cost_usd}]}`: the month's last 20 runs, limits to the cent, spend to the micro-dollar. `month` defaults to the current UTC month |
 | GET | `/api/events/stream` | SSE (section 6). Supports `Last-Event-ID`. |
 | GET | `/api/health` | 200 when the process is up |
 | GET | `/api/ready` | 200 when the database is reachable and migrations are current |

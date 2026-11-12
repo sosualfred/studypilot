@@ -309,6 +309,7 @@ Notes
   - `tests/integration/test_ai.py`: an `ai_runs` row with prompt version and spend; at 80%, one event and a downgrade (but not for `no_downgrade`); at 100%, non-essential runs are blocked while essential ones run until the 10% overflow.
   - The test agents come from a copy of `models.yaml` plus a temp prompt folder.
 - For P0-10: check that `agent.override(model=TestModel())` works inside a DBOS workflow on a durable agent. `DBOSDurability` rejects unregistered `Model` instances in durable runs, so tests may need `DBOSDurability(models=...)`.
+- Added after P0-13: `GET /api/usage` (`api/usage.py`, queries in `ai/usage.py`). No task owned it, and P0-15's `/usage` screen needs it. It lives in the api layer because it needs `CurrentUser` from auth, which `ai` may not import. The operationId is `getUsage`. Credit runway stays in M-03. Tested in `tests/integration/test_usage.py`.
 
 Read: `AI.md` sections 2 to 4, 11 and 12; `ALGORITHMS.md` section 17.
 

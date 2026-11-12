@@ -1258,6 +1258,57 @@
           }
         }
       }
+    },
+    "/api/usage": {
+      "get": {
+        "tags": [
+          "usage"
+        ],
+        "summary": "Get Usage",
+        "description": "Budgets by feature, the total and recent runs for `month` (YYYY-MM, default this month).",
+        "operationId": "get_usage",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1562,6 +1613,29 @@
           "confirmed_at"
         ],
         "title": "AcademicEventOut"
+      },
+      "BudgetUse": {
+        "properties": {
+          "feature": {
+            "type": "string",
+            "title": "Feature"
+          },
+          "limit_usd": {
+            "type": "string",
+            "title": "Limit Usd"
+          },
+          "spent_usd": {
+            "type": "string",
+            "title": "Spent Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feature",
+          "limit_usd",
+          "spent_usd"
+        ],
+        "title": "BudgetUse"
       },
       "CalendarStatus": {
         "properties": {
@@ -2796,6 +2870,60 @@
         ],
         "title": "QuietHours"
       },
+      "RunOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "feature": {
+            "type": "string",
+            "title": "Feature"
+          },
+          "agent": {
+            "type": "string",
+            "title": "Agent"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus"
+          },
+          "cost_usd": {
+            "type": "string",
+            "title": "Cost Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "feature",
+          "agent",
+          "model",
+          "status",
+          "cost_usd"
+        ],
+        "title": "RunOut"
+      },
+      "RunStatus": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "error",
+          "blocked_budget",
+          "validation_failed"
+        ],
+        "title": "RunStatus"
+      },
       "SemesterOverview": {
         "properties": {
           "term": {
@@ -3164,6 +3292,39 @@
           "avoid_em_dashes"
         ],
         "title": "StyleSettings"
+      },
+      "UsageOut": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "total": {
+            "$ref": "#/components/schemas/BudgetUse"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetUse"
+            },
+            "type": "array",
+            "title": "Features"
+          },
+          "recent_runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunOut"
+            },
+            "type": "array",
+            "title": "Recent Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "total",
+          "features",
+          "recent_runs"
+        ],
+        "title": "UsageOut"
       },
       "UserOut": {
         "properties": {

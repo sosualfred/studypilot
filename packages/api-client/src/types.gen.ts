@@ -129,6 +129,24 @@ export type AcademicEventOut = {
 };
 
 /**
+ * BudgetUse
+ */
+export type BudgetUse = {
+    /**
+     * Feature
+     */
+    feature: string;
+    /**
+     * Limit Usd
+     */
+    limit_usd: string;
+    /**
+     * Spent Usd
+     */
+    spent_usd: string;
+};
+
+/**
  * CalendarStatus
  */
 export type CalendarStatus = {
@@ -712,6 +730,42 @@ export type QuietHoursOutput = {
 };
 
 /**
+ * RunOut
+ */
+export type RunOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Feature
+     */
+    feature: string;
+    /**
+     * Agent
+     */
+    agent: string;
+    /**
+     * Model
+     */
+    model: string;
+    status: RunStatus;
+    /**
+     * Cost Usd
+     */
+    cost_usd: string;
+};
+
+/**
+ * RunStatus
+ */
+export type RunStatus = 'ok' | 'error' | 'blocked_budget' | 'validation_failed';
+
+/**
  * SemesterOverview
  */
 export type SemesterOverview = {
@@ -881,6 +935,25 @@ export type StyleSettingsOutput = {
      * Avoid Em Dashes
      */
     avoid_em_dashes: boolean;
+};
+
+/**
+ * UsageOut
+ */
+export type UsageOut = {
+    /**
+     * Month
+     */
+    month: string;
+    total: BudgetUse;
+    /**
+     * Features
+     */
+    features: Array<BudgetUse>;
+    /**
+     * Recent Runs
+     */
+    recent_runs: Array<RunOut>;
 };
 
 /**
@@ -1770,3 +1843,33 @@ export type GetSemesterOverviewResponses = {
 };
 
 export type GetSemesterOverviewResponse = GetSemesterOverviewResponses[keyof GetSemesterOverviewResponses];
+
+export type GetUsageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Month
+         */
+        month?: string | null;
+    };
+    url: '/api/usage';
+};
+
+export type GetUsageErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetUsageError = GetUsageErrors[keyof GetUsageErrors];
+
+export type GetUsageResponses = {
+    /**
+     * Successful Response
+     */
+    200: UsageOut;
+};
+
+export type GetUsageResponse = GetUsageResponses[keyof GetUsageResponses];
