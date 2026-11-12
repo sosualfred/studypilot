@@ -777,6 +777,21 @@ Progress (part 2: confirm)
   - 422 for weights and for an event with no date, then 409 on a second confirm.
   - Scoping and CSRF.
 
+Progress (part 3: web)
+- The course page has an outline upload (PDF, 10 MB, checked before upload) that opens `/outlines/$id`.
+- The review page polls every 3 s while the outline is read, and SSE `OutlineExtracted` and `OutlineFailed` refresh it. Off the page, those events toast with a link to the review.
+- The review shows:
+  - the warnings
+  - the components in the same editable rows as the course page (`scheme-rows.tsx`), with each source quote. Save is blocked until the weights add up to 100.
+  - include checkboxes for dated events and topics. Events are not edited here; a wrong date can be left out and added from Capture.
+  - the AI policy (an outline that says nothing about AI keeps the course's), its text, a checkbox for the outline's letter cutoffs, and the allowed aids
+- A component whose name the course already has, ignoring case, keeps that component's ID, so its results stay.
+- A server error on an event or topic names it ("Quiz 1: ...").
+- Two contract fixes from building the UI:
+  - Review events carry `type` as an event type, not a free string.
+  - On confirm, a null `ai_policy_text`, `letter_cutoffs` or `allowed_aids` keeps the course's value. Before, a second outline without cutoffs cleared them. `API.md` 4.2 is updated, with a test.
+- Tests in `outline.test.tsx`: the upload and its type check, the full edit and save body, the named error and a failed outline.
+
 ### M-03 Credit balances and usage page (2 h)
 - [ ] Done
 

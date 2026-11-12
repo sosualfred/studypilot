@@ -867,10 +867,7 @@ export type OutlineConfirmIn = {
  * A dated assessment from the outline, in UTC (code converted the model's wall times).
  */
 export type OutlineEventOut = {
-    /**
-     * Type
-     */
-    type: string;
+    type: EventType;
     /**
      * Title
      */

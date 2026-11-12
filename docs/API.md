@@ -314,7 +314,7 @@ Operation IDs: `uploadOutline`, `getOutline` and `confirmOutline`.
 - Nothing is saved before this call. It writes everything in one transaction:
   - It replaces the grading scheme, with the scheme's guards and `GradingSchemeSet`.
   - It adds the topics that are new, matched by name case-insensitively, with their objectives, and emits `TopicsUpdated`. Existing topics are left as they are.
-  - It sets the course's `ai_policy`, `ai_policy_text`, `letter_cutoffs` and `allowed_aids`, and emits `CourseUpdated` for the fields that changed.
+  - It sets the course's `ai_policy`, `ai_policy_text`, `letter_cutoffs` and `allowed_aids`, and emits `CourseUpdated` for the fields that changed. A null field keeps the course's value, so an outline without cutoffs does not clear them.
   - It marks the outline confirmed and emits `OutlineConfirmed` with the events.
 - The capture module then creates each event as a confirmed deadline, with `DeadlineConfirmed` caused by `OutlineConfirmed`, and the mirror puts it in the Study calendar. An event whose fingerprint matches a confirmed deadline is skipped.
 - Returns the outline, `status: confirmed`.

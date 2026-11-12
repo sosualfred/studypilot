@@ -8,7 +8,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 
-from studypilot.capture.schemas import AcademicEventIn
+from studypilot.capture.schemas import AcademicEventIn, EventType
 from studypilot.core.refs import SourceRef
 
 
@@ -325,7 +325,7 @@ class TopicDraft(BaseModel):
 class OutlineEventOut(BaseModel):
     """A dated assessment from the outline, in UTC (code converted the model's wall times)."""
 
-    type: str
+    type: EventType
     title: str
     start_at: AwareDatetime | None
     end_at: AwareDatetime | None

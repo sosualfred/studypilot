@@ -28,6 +28,8 @@ const INVALIDATES: Record<string, string[]> = {
   GradingSchemeSet: ["getGradingScheme", "getProjection"],
   ResultRecorded: ["listResults", "getProjection"],
   ResultDeleted: ["listResults", "getProjection"],
+  OutlineExtracted: ["getOutline"],
+  OutlineFailed: ["getOutline"],
   BudgetThresholdReached: ["getUsage"],
   BudgetExhausted: ["getUsage"],
 };
@@ -42,17 +44,24 @@ export function useDomainEvents() {
       for (const id of INVALIDATES[event.type] ?? []) {
         void queryClient.invalidateQueries({ queryKey: [{ _id: id }] });
       }
-      const review = `/capture/${event.aggregate_id}`;
       const open = () =>
         void router.navigate({
           to: "/capture/$id",
+          params: { id: event.aggregate_id },
+        });
+      const openOutline = () =>
+        void router.navigate({
+          to: "/outlines/$id",
           params: { id: event.aggregate_id },
         });
       const usage = {
         label: "Usage",
         onClick: () => void router.navigate({ to: "/usage" }),
       };
-      const here = router.state.location.pathname === review;
+      const here = [
+        `/capture/${event.aggregate_id}`,
+        `/outlines/${event.aggregate_id}`,
+      ].includes(router.state.location.pathname);
       if (event.type === "DeadlineCaptured" && !here) {
         toast.success("Capture read. Review the deadlines.", {
           action: { label: "Review", onClick: open },
@@ -60,6 +69,14 @@ export function useDomainEvents() {
       } else if (event.type === "CaptureFailed" && !here) {
         toast.error("A capture could not be read.", {
           action: { label: "Open", onClick: open },
+        });
+      } else if (event.type === "OutlineExtracted" && !here) {
+        toast.success("Outline read. Review it before it is saved.", {
+          action: { label: "Review", onClick: openOutline },
+        });
+      } else if (event.type === "OutlineFailed" && !here) {
+        toast.error("An outline could not be read.", {
+          action: { label: "Open", onClick: openOutline },
         });
       } else if (event.type === "BudgetThresholdReached") {
         toast.warning(

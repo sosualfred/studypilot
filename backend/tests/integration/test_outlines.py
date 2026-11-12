@@ -280,6 +280,25 @@ async def test_nothing_is_saved_before_confirm_and_confirm_writes_it_all(
     assert (r.status_code, r.json()["detail"]) == (409, "This outline is already confirmed.")
 
 
+async def test_a_second_outline_without_cutoffs_keeps_the_courses(
+    client: httpx.AsyncClient, csrf: dict[str, str], model: FakeModel
+) -> None:
+    course, first = await extracted(client, csrf, model)
+    cutoffs = [{"letter": "A", "min_pct": "85"}, {"letter": "B", "min_pct": "70"}]
+    body = {**CONFIRM, "letter_cutoffs": cutoffs, "allowed_aids": "One sheet"}
+    r = await client.post(f"/api/outline-extractions/{first}/confirm", json=body, headers=csrf)
+    assert r.status_code == 200, r.text
+
+    model.outputs.append(OutlineExtraction(components=SCHEME))
+    second = (await upload(client, csrf, course, pdf(1), "v2.pdf")).json()["id"]
+    await drain()
+    r = await client.post(f"/api/outline-extractions/{second}/confirm", json=CONFIRM, headers=csrf)
+    assert r.status_code == 200, r.text
+    projection = (await client.get(f"/api/courses/{course}/projection")).json()
+    assert [c["letter"] for c in projection["cutoffs"]] == ["A", "B"]
+    assert projection["cutoffs_assumed"] is False
+
+
 async def test_confirm_is_scoped_and_needs_the_csrf_token(
     client: httpx.AsyncClient, csrf: dict[str, str], fake_google: FakeGoogle, model: FakeModel
 ) -> None:

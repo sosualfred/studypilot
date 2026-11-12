@@ -311,7 +311,8 @@ async def confirm_outline(
             "letter_cutoffs": data.letter_cutoffs,
             "allowed_aids": data.allowed_aids,
         }
-        changed = [k for k, v in fields.items() if getattr(course, k) != v]
+        # A field the outline leaves empty (null) keeps the course's value.
+        changed = [k for k, v in fields.items() if v is not None and getattr(course, k) != v]
         for k in changed:
             setattr(course, k, fields[k])
         if changed:

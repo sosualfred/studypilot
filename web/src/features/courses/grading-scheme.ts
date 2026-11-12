@@ -1,4 +1,5 @@
 import type {
+  ComponentDraft,
   ComponentIn,
   ComponentKind,
   ComponentOut,
@@ -46,6 +47,25 @@ export function toRows(components: ComponentOut[]): Row[] {
     items: String(c.item_count),
     drop: String(c.drop_lowest),
     bonus: c.is_bonus,
+  }));
+}
+
+/** An outline's components as rows. A name the course already has keeps that component's ID,
+ * so its recorded results stay. */
+export function draftRows(
+  drafts: ComponentDraft[],
+  existing: ComponentOut[],
+): Row[] {
+  if (drafts.length === 0) return [emptyRow()];
+  const ids = new Map(existing.map((c) => [c.name.toLowerCase(), c.id]));
+  return drafts.map((d) => ({
+    id: ids.get(d.name.toLowerCase()),
+    name: d.name,
+    kind: d.kind,
+    weight: String(Number(d.weight_pct)),
+    items: String(d.item_count ?? 1),
+    drop: String(d.drop_lowest ?? 0),
+    bonus: d.is_bonus ?? false,
   }));
 }
 
