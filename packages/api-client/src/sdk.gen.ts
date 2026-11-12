@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { ArchiveCourseData, ArchiveCourseErrors, ArchiveCourseResponses, CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, CancelAcademicEventData, CancelAcademicEventErrors, CancelAcademicEventResponses, ConfirmCaptureData, ConfirmCaptureErrors, ConfirmCaptureResponses, ConfirmOutlineData, ConfirmOutlineErrors, ConfirmOutlineResponses, CreateAcademicEventData, CreateAcademicEventErrors, CreateAcademicEventResponses, CreateCaptureData, CreateCaptureErrors, CreateCaptureResponses, CreateCourseData, CreateCourseErrors, CreateCourseResponses, DeleteResultData, DeleteResultErrors, DeleteResultResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCaptureData, GetCaptureErrors, GetCaptureFileData, GetCaptureFileErrors, GetCaptureFileResponses, GetCapturePageData, GetCapturePageErrors, GetCapturePageResponses, GetCaptureResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetGradingSchemeData, GetGradingSchemeErrors, GetGradingSchemeResponses, GetMeData, GetMeErrors, GetMeResponses, GetOutlineData, GetOutlineErrors, GetOutlineResponses, GetProjectionData, GetProjectionErrors, GetProjectionResponses, GetSemesterOverviewData, GetSemesterOverviewErrors, GetSemesterOverviewResponses, GetUsageData, GetUsageErrors, GetUsageResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, ListAcademicEventsData, ListAcademicEventsErrors, ListAcademicEventsResponses, ListCapturesData, ListCapturesErrors, ListCapturesResponses, ListCoursesData, ListCoursesErrors, ListCoursesResponses, ListResultsData, ListResultsErrors, ListResultsResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, RecordResultData, RecordResultErrors, RecordResultResponses, RetryCaptureData, RetryCaptureErrors, RetryCaptureResponses, SetGradingSchemeData, SetGradingSchemeErrors, SetGradingSchemeResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponses, UpdateAcademicEventData, UpdateAcademicEventErrors, UpdateAcademicEventResponses, UpdateCourseData, UpdateCourseErrors, UpdateCourseResponses, UpdateResultData, UpdateResultErrors, UpdateResultResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses, UploadOutlineData, UploadOutlineErrors, UploadOutlineResponses } from './types.gen';
+import type { ArchiveCourseData, ArchiveCourseErrors, ArchiveCourseResponses, CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, CancelAcademicEventData, CancelAcademicEventErrors, CancelAcademicEventResponses, ConfirmCaptureData, ConfirmCaptureErrors, ConfirmCaptureResponses, ConfirmOutlineData, ConfirmOutlineErrors, ConfirmOutlineResponses, CreateAcademicEventData, CreateAcademicEventErrors, CreateAcademicEventResponses, CreateCaptureData, CreateCaptureErrors, CreateCaptureResponses, CreateCourseData, CreateCourseErrors, CreateCourseResponses, CreateCreditData, CreateCreditErrors, CreateCreditResponses, DeleteResultData, DeleteResultErrors, DeleteResultResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCaptureData, GetCaptureErrors, GetCaptureFileData, GetCaptureFileErrors, GetCaptureFileResponses, GetCapturePageData, GetCapturePageErrors, GetCapturePageResponses, GetCaptureResponses, GetCreditsData, GetCreditsErrors, GetCreditsResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetGradingSchemeData, GetGradingSchemeErrors, GetGradingSchemeResponses, GetMeData, GetMeErrors, GetMeResponses, GetOutlineData, GetOutlineErrors, GetOutlineResponses, GetProjectionData, GetProjectionErrors, GetProjectionResponses, GetSemesterOverviewData, GetSemesterOverviewErrors, GetSemesterOverviewResponses, GetUsageData, GetUsageErrors, GetUsageResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, ListAcademicEventsData, ListAcademicEventsErrors, ListAcademicEventsResponses, ListCapturesData, ListCapturesErrors, ListCapturesResponses, ListCoursesData, ListCoursesErrors, ListCoursesResponses, ListResultsData, ListResultsErrors, ListResultsResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, RecordResultData, RecordResultErrors, RecordResultResponses, RetryCaptureData, RetryCaptureErrors, RetryCaptureResponses, SetGradingSchemeData, SetGradingSchemeErrors, SetGradingSchemeResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponses, UpdateAcademicEventData, UpdateAcademicEventErrors, UpdateAcademicEventResponses, UpdateCourseData, UpdateCourseErrors, UpdateCourseResponses, UpdateResultData, UpdateResultErrors, UpdateResultResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses, UploadOutlineData, UploadOutlineErrors, UploadOutlineResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -346,6 +346,28 @@ export const getSemesterOverview = <ThrowOnError extends boolean = false>(option
  * Budgets by feature, the total and recent runs for `month` (YYYY-MM, default this month).
  */
 export const getUsage = <ThrowOnError extends boolean = false>(options?: Options<GetUsageData, ThrowOnError>): RequestResult<GetUsageResponses, GetUsageErrors, ThrowOnError> => (options?.client ?? client).get<GetUsageResponses, GetUsageErrors, ThrowOnError>({ url: '/api/usage', ...options });
+
+/**
+ * Get Credits
+ *
+ * Entered credit balances, newest first. The runway on `/usage` uses each provider's latest.
+ */
+export const getCredits = <ThrowOnError extends boolean = false>(options?: Options<GetCreditsData, ThrowOnError>): RequestResult<GetCreditsResponses, GetCreditsErrors, ThrowOnError> => (options?.client ?? client).get<GetCreditsResponses, GetCreditsErrors, ThrowOnError>({ url: '/api/credits', ...options });
+
+/**
+ * Create Credit
+ *
+ * A prepaid balance, e.g. $100 of Anthropic credit as of now. It replaces the provider's
+ * earlier balance in the runway; the earlier one stays listed.
+ */
+export const createCredit = <ThrowOnError extends boolean = false>(options: Options<CreateCreditData, ThrowOnError>): RequestResult<CreateCreditResponses, CreateCreditErrors, ThrowOnError> => (options.client ?? client).post<CreateCreditResponses, CreateCreditErrors, ThrowOnError>({
+    url: '/api/credits',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Stream Events

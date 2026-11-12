@@ -628,6 +628,102 @@ export type CoursePatch = {
 };
 
 /**
+ * CreditIn
+ */
+export type CreditIn = {
+    provider: CreditProvider;
+    /**
+     * Starting Usd
+     */
+    starting_usd: number | string;
+    /**
+     * As Of
+     */
+    as_of: string;
+    /**
+     * Expires On
+     */
+    expires_on?: string | null;
+    /**
+     * Note
+     */
+    note?: string | null;
+};
+
+/**
+ * CreditOut
+ */
+export type CreditOut = {
+    /**
+     * Id
+     */
+    id: string;
+    provider: CreditProvider;
+    /**
+     * Starting Usd
+     */
+    starting_usd: string;
+    /**
+     * As Of
+     */
+    as_of: string;
+    /**
+     * Expires On
+     */
+    expires_on: string | null;
+    /**
+     * Note
+     */
+    note: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * CreditProvider
+ */
+export type CreditProvider = 'anthropic' | 'google';
+
+/**
+ * CreditRunway
+ *
+ * A provider's latest balance, what is left of it and how long that lasts.
+ */
+export type CreditRunway = {
+    provider: CreditProvider;
+    /**
+     * Starting Usd
+     */
+    starting_usd: string;
+    /**
+     * As Of
+     */
+    as_of: string;
+    /**
+     * Expires On
+     */
+    expires_on: string | null;
+    /**
+     * Spent Usd
+     */
+    spent_usd: string;
+    /**
+     * Remaining Usd
+     */
+    remaining_usd: string;
+    /**
+     * Burn 30D Usd
+     */
+    burn_30d_usd: string;
+    /**
+     * Runway Months
+     */
+    runway_months: string | null;
+};
+
+/**
  * CsrfOut
  */
 export type CsrfOut = {
@@ -821,6 +917,24 @@ export type Merged = {
      * Target Event Id
      */
     target_event_id: string;
+};
+
+/**
+ * ModelUse
+ */
+export type ModelUse = {
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Runs
+     */
+    runs: number;
+    /**
+     * Cost Usd
+     */
+    cost_usd: string;
 };
 
 /**
@@ -1583,9 +1697,17 @@ export type UsageOut = {
      */
     features: Array<BudgetUse>;
     /**
+     * Models
+     */
+    models: Array<ModelUse>;
+    /**
      * Recent Runs
      */
     recent_runs: Array<RunOut>;
+    /**
+     * Credits
+     */
+    credits: Array<CreditRunway>;
 };
 
 /**
@@ -2823,6 +2945,58 @@ export type GetUsageResponses = {
 };
 
 export type GetUsageResponse = GetUsageResponses[keyof GetUsageResponses];
+
+export type GetCreditsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/credits';
+};
+
+export type GetCreditsErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetCreditsError = GetCreditsErrors[keyof GetCreditsErrors];
+
+export type GetCreditsResponses = {
+    /**
+     * Response Get Credits
+     *
+     * Successful Response
+     */
+    200: Array<CreditOut>;
+};
+
+export type GetCreditsResponse = GetCreditsResponses[keyof GetCreditsResponses];
+
+export type CreateCreditData = {
+    body: CreditIn;
+    path?: never;
+    query?: never;
+    url: '/api/credits';
+};
+
+export type CreateCreditErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type CreateCreditError = CreateCreditErrors[keyof CreateCreditErrors];
+
+export type CreateCreditResponses = {
+    /**
+     * Successful Response
+     */
+    201: CreditOut;
+};
+
+export type CreateCreditResponse = CreateCreditResponses[keyof CreateCreditResponses];
 
 export type StreamEventsData = {
     body?: never;

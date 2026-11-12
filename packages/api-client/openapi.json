@@ -1858,6 +1858,82 @@
         }
       }
     },
+    "/api/credits": {
+      "get": {
+        "tags": [
+          "usage"
+        ],
+        "summary": "Get Credits",
+        "description": "Entered credit balances, newest first. The runway on `/usage` uses each provider's latest.",
+        "operationId": "get_credits",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CreditOut"
+                  },
+                  "type": "array",
+                  "title": "Response Get Credits"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "usage"
+        ],
+        "summary": "Create Credit",
+        "description": "A prepaid balance, e.g. $100 of Anthropic credit as of now. It replaces the provider's\nearlier balance in the runway; the earlier one stays listed.",
+        "operationId": "create_credit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/events/stream": {
       "get": {
         "tags": [
@@ -3250,6 +3326,194 @@
         "title": "CoursePatch",
         "description": "Omitted fields stay as they are; null clears an optional field."
       },
+      "CreditIn": {
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/CreditProvider"
+          },
+          "starting_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Starting Usd"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "starting_usd",
+          "as_of"
+        ],
+        "title": "CreditIn"
+      },
+      "CreditOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/CreditProvider"
+          },
+          "starting_usd": {
+            "type": "string",
+            "title": "Starting Usd"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "provider",
+          "starting_usd",
+          "as_of",
+          "expires_on",
+          "note",
+          "created_at"
+        ],
+        "title": "CreditOut"
+      },
+      "CreditProvider": {
+        "type": "string",
+        "enum": [
+          "anthropic",
+          "google"
+        ],
+        "title": "CreditProvider"
+      },
+      "CreditRunway": {
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/CreditProvider"
+          },
+          "starting_usd": {
+            "type": "string",
+            "title": "Starting Usd"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "spent_usd": {
+            "type": "string",
+            "title": "Spent Usd"
+          },
+          "remaining_usd": {
+            "type": "string",
+            "title": "Remaining Usd"
+          },
+          "burn_30d_usd": {
+            "type": "string",
+            "title": "Burn 30D Usd"
+          },
+          "runway_months": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runway Months"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "starting_usd",
+          "as_of",
+          "expires_on",
+          "spent_usd",
+          "remaining_usd",
+          "burn_30d_usd",
+          "runway_months"
+        ],
+        "title": "CreditRunway",
+        "description": "A provider's latest balance, what is left of it and how long that lasts."
+      },
       "CsrfOut": {
         "properties": {
           "csrf_token": {
@@ -3646,6 +3910,29 @@
           "target_event_id"
         ],
         "title": "Merged"
+      },
+      "ModelUse": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "cost_usd": {
+            "type": "string",
+            "title": "Cost Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "runs",
+          "cost_usd"
+        ],
+        "title": "ModelUse"
       },
       "NeedStatus": {
         "type": "string",
@@ -5188,12 +5475,26 @@
             "type": "array",
             "title": "Features"
           },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUse"
+            },
+            "type": "array",
+            "title": "Models"
+          },
           "recent_runs": {
             "items": {
               "$ref": "#/components/schemas/RunOut"
             },
             "type": "array",
             "title": "Recent Runs"
+          },
+          "credits": {
+            "items": {
+              "$ref": "#/components/schemas/CreditRunway"
+            },
+            "type": "array",
+            "title": "Credits"
           }
         },
         "type": "object",
@@ -5201,7 +5502,9 @@
           "month",
           "total",
           "features",
-          "recent_runs"
+          "models",
+          "recent_runs",
+          "credits"
         ],
         "title": "UsageOut"
       },

@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { archiveCourse, calendarCallback, calendarConnect, calendarDisconnect, cancelAcademicEvent, confirmCapture, confirmOutline, createAcademicEvent, createCapture, createCourse, deleteResult, getCalendarStatus, getCapture, getCaptureFile, getCapturePage, getCsrfToken, getGradingScheme, getMe, getOutline, getProjection, getSemesterOverview, getUsage, googleCallback, googleLogin, health, listAcademicEvents, listCaptures, listCourses, listResults, logout, logoutAll, type Options, readSettings, ready, recordResult, retryCapture, setGradingScheme, streamEvents, updateAcademicEvent, updateCourse, updateResult, updateSettings, uploadOutline } from '../sdk.gen';
-import type { ArchiveCourseData, ArchiveCourseError, ArchiveCourseResponse, CalendarCallbackData, CalendarCallbackError, CalendarCallbackResponse, CalendarConnectData, CalendarConnectError, CalendarConnectResponse, CalendarDisconnectData, CalendarDisconnectError, CalendarDisconnectResponse, CancelAcademicEventData, CancelAcademicEventError, CancelAcademicEventResponse, ConfirmCaptureData, ConfirmCaptureError, ConfirmCaptureResponse, ConfirmOutlineData, ConfirmOutlineError, ConfirmOutlineResponse, CreateAcademicEventData, CreateAcademicEventError, CreateAcademicEventResponse, CreateCaptureData, CreateCaptureError, CreateCaptureResponse, CreateCourseData, CreateCourseError, CreateCourseResponse, DeleteResultData, DeleteResultError, DeleteResultResponse, GetCalendarStatusData, GetCalendarStatusError, GetCalendarStatusResponse, GetCaptureData, GetCaptureError, GetCaptureFileData, GetCaptureFileError, GetCapturePageData, GetCapturePageError, GetCaptureResponse, GetCsrfTokenData, GetCsrfTokenError, GetCsrfTokenResponse, GetGradingSchemeData, GetGradingSchemeError, GetGradingSchemeResponse, GetMeData, GetMeError, GetMeResponse, GetOutlineData, GetOutlineError, GetOutlineResponse, GetProjectionData, GetProjectionError, GetProjectionResponse, GetSemesterOverviewData, GetSemesterOverviewError, GetSemesterOverviewResponse, GetUsageData, GetUsageError, GetUsageResponse, GoogleCallbackData, GoogleCallbackError, GoogleCallbackResponse, GoogleLoginData, GoogleLoginError, GoogleLoginResponse, HealthData, HealthError, HealthResponse, ListAcademicEventsData, ListAcademicEventsError, ListAcademicEventsResponse, ListCapturesData, ListCapturesError, ListCapturesResponse, ListCoursesData, ListCoursesError, ListCoursesResponse, ListResultsData, ListResultsError, ListResultsResponse, LogoutAllData, LogoutAllError, LogoutAllResponse, LogoutData, LogoutError, LogoutResponse, ReadSettingsData, ReadSettingsError, ReadSettingsResponse, ReadyData, ReadyError, RecordResultData, RecordResultError, RecordResultResponse, RetryCaptureData, RetryCaptureError, RetryCaptureResponse, SetGradingSchemeData, SetGradingSchemeError, SetGradingSchemeResponse, StreamEventsData, StreamEventsError, UpdateAcademicEventData, UpdateAcademicEventError, UpdateAcademicEventResponse, UpdateCourseData, UpdateCourseError, UpdateCourseResponse, UpdateResultData, UpdateResultError, UpdateResultResponse, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse, UploadOutlineData, UploadOutlineError, UploadOutlineResponse } from '../types.gen';
+import { archiveCourse, calendarCallback, calendarConnect, calendarDisconnect, cancelAcademicEvent, confirmCapture, confirmOutline, createAcademicEvent, createCapture, createCourse, createCredit, deleteResult, getCalendarStatus, getCapture, getCaptureFile, getCapturePage, getCredits, getCsrfToken, getGradingScheme, getMe, getOutline, getProjection, getSemesterOverview, getUsage, googleCallback, googleLogin, health, listAcademicEvents, listCaptures, listCourses, listResults, logout, logoutAll, type Options, readSettings, ready, recordResult, retryCapture, setGradingScheme, streamEvents, updateAcademicEvent, updateCourse, updateResult, updateSettings, uploadOutline } from '../sdk.gen';
+import type { ArchiveCourseData, ArchiveCourseError, ArchiveCourseResponse, CalendarCallbackData, CalendarCallbackError, CalendarCallbackResponse, CalendarConnectData, CalendarConnectError, CalendarConnectResponse, CalendarDisconnectData, CalendarDisconnectError, CalendarDisconnectResponse, CancelAcademicEventData, CancelAcademicEventError, CancelAcademicEventResponse, ConfirmCaptureData, ConfirmCaptureError, ConfirmCaptureResponse, ConfirmOutlineData, ConfirmOutlineError, ConfirmOutlineResponse, CreateAcademicEventData, CreateAcademicEventError, CreateAcademicEventResponse, CreateCaptureData, CreateCaptureError, CreateCaptureResponse, CreateCourseData, CreateCourseError, CreateCourseResponse, CreateCreditData, CreateCreditError, CreateCreditResponse, DeleteResultData, DeleteResultError, DeleteResultResponse, GetCalendarStatusData, GetCalendarStatusError, GetCalendarStatusResponse, GetCaptureData, GetCaptureError, GetCaptureFileData, GetCaptureFileError, GetCapturePageData, GetCapturePageError, GetCaptureResponse, GetCreditsData, GetCreditsError, GetCreditsResponse, GetCsrfTokenData, GetCsrfTokenError, GetCsrfTokenResponse, GetGradingSchemeData, GetGradingSchemeError, GetGradingSchemeResponse, GetMeData, GetMeError, GetMeResponse, GetOutlineData, GetOutlineError, GetOutlineResponse, GetProjectionData, GetProjectionError, GetProjectionResponse, GetSemesterOverviewData, GetSemesterOverviewError, GetSemesterOverviewResponse, GetUsageData, GetUsageError, GetUsageResponse, GoogleCallbackData, GoogleCallbackError, GoogleCallbackResponse, GoogleLoginData, GoogleLoginError, GoogleLoginResponse, HealthData, HealthError, HealthResponse, ListAcademicEventsData, ListAcademicEventsError, ListAcademicEventsResponse, ListCapturesData, ListCapturesError, ListCapturesResponse, ListCoursesData, ListCoursesError, ListCoursesResponse, ListResultsData, ListResultsError, ListResultsResponse, LogoutAllData, LogoutAllError, LogoutAllResponse, LogoutData, LogoutError, LogoutResponse, ReadSettingsData, ReadSettingsError, ReadSettingsResponse, ReadyData, ReadyError, RecordResultData, RecordResultError, RecordResultResponse, RetryCaptureData, RetryCaptureError, RetryCaptureResponse, SetGradingSchemeData, SetGradingSchemeError, SetGradingSchemeResponse, StreamEventsData, StreamEventsError, UpdateAcademicEventData, UpdateAcademicEventError, UpdateAcademicEventResponse, UpdateCourseData, UpdateCourseError, UpdateCourseResponse, UpdateResultData, UpdateResultError, UpdateResultResponse, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse, UploadOutlineData, UploadOutlineError, UploadOutlineResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -886,6 +886,46 @@ export const getUsageOptions = (options?: Options<GetUsageData>) => queryOptions
     },
     queryKey: getUsageQueryKey(options)
 });
+
+export const getCreditsQueryKey = (options?: Options<GetCreditsData>) => createQueryKey('getCredits', options);
+
+/**
+ * Get Credits
+ *
+ * Entered credit balances, newest first. The runway on `/usage` uses each provider's latest.
+ */
+export const getCreditsOptions = (options?: Options<GetCreditsData>) => queryOptions<GetCreditsResponse, GetCreditsError, GetCreditsResponse, ReturnType<typeof getCreditsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getCredits({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getCreditsQueryKey(options)
+});
+
+/**
+ * Create Credit
+ *
+ * A prepaid balance, e.g. $100 of Anthropic credit as of now. It replaces the provider's
+ * earlier balance in the runway; the earlier one stays listed.
+ */
+export const createCreditMutation = (options?: Partial<Options<CreateCreditData>>): UseMutationOptions<CreateCreditResponse, CreateCreditError, Options<CreateCreditData>> => {
+    const mutationOptions: UseMutationOptions<CreateCreditResponse, CreateCreditError, Options<CreateCreditData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createCredit({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 export const streamEventsQueryKey = (options?: Options<StreamEventsData>) => createQueryKey('streamEvents', options);
 

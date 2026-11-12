@@ -17,6 +17,11 @@ class ModelProvider(StrEnum):
     local = "local"
 
 
+class CreditProvider(StrEnum):
+    anthropic = "anthropic"
+    google = "google"
+
+
 class RunStatus(StrEnum):
     ok = "ok"
     error = "error"
@@ -68,3 +73,23 @@ class Budget(Base):
     spent_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default=text("0"))
     threshold_emitted_at: Mapped[datetime | None]
     exhausted_at: Mapped[datetime | None]
+
+
+class CreditBalance(Base):
+    """Prepaid credit the user entered, e.g. $100 Anthropic (ALGORITHMS.md 17). Spend after
+    `as_of` is subtracted; each provider's latest balance is the current one."""
+
+    __tablename__ = "credit_balances"
+    __table_args__ = (
+        enum_check("provider", CreditProvider),
+        Index(None, "user_id", "provider", "as_of"),
+    )
+
+    id: Mapped[PK]
+    user_id: Mapped[UserId]
+    provider: Mapped[CreditProvider] = mapped_column(StrEnumType(CreditProvider))
+    starting_usd: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    as_of: Mapped[datetime]
+    expires_on: Mapped[date | None]
+    note: Mapped[str | None]
+    created_at: Mapped[CreatedAt]

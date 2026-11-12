@@ -808,7 +808,24 @@ Progress (part 4: eval)
 - Unit tests in `tests/unit/test_eval_outlines.py`: scoring, the committed cases, and the task on a fake model, including a case that fails.
 
 ### M-03 Credit balances and usage page (2 h)
-- [ ] Done
+- [x] Done
+
+Notes
+- Migration `0005` adds `credit_balances` as in `DATA_MODEL.md`, with an index on `(user_id, provider, as_of)`.
+- `GET` and `POST /api/credits` live in `api/usage.py` next to `/usage`, because they need auth, which `ai` may not import. They emit no events: nothing else reacts to a balance.
+- "CRUD" is create and list. A new balance replaces the provider's earlier one in the runway, which also fixes a typo. There is no edit or delete.
+- `GET /api/usage` adds:
+  - `models`: the month's spend by model
+  - `credits`: per provider, from its latest balance, the spend since, what remains, the last 30 days' spend and the runway
+- The runway rules (`ai/usage.py`, `ALGORITHMS.md` 17 updated):
+  - rounded down to a tenth of a month
+  - null ("more than 12") with no spend in 30 days or over 12 months
+  - 0 when nothing remains
+  - an expired credit has nothing remaining
+- The usage page shows a by-model table and a prepaid credit card, with the runway per provider and a form (provider, balance, optional expiry) that saves the balance as of now.
+- Acceptance, in `tests/integration/test_credits.py`: with a $100 Anthropic balance as of 40 days ago and seeded runs, $20 was spent since, so $80 remains. The last 30 days spent $10, so the runway is 8.0 months, matching the hand calculation. A newer $50 balance gives $46 and 4.6 months, and an expired one gives 0.
+- Checked in Chrome on the real data: 11 Sonnet runs, $0.1429 this month. No balance was saved, so no made-up credit sits in the dev data.
+- Eval runs (`run_unmetered`) write no `ai_runs` row, so the runway does not count them. Re-enter the console balance after eval sessions.
 
 Read: `ALGORITHMS.md` section 17, PRD SET-2 and SET-6.
 

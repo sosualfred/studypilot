@@ -193,7 +193,7 @@ Response `200`: `{"confirmed": ["..."], "rejected": ["..."], "merged": [{"candid
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/usage?month=2026-11` | Budgets by feature, totals, credit runway (MVP, M-03), recent runs. Phase 0 returns `{month, total: {feature: "_total", limit_usd, spent_usd}, features: [same shape, every configured feature in registry order], recent_runs: [{id, created_at, feature, agent, model, status, cost_usd}]}`: the month's last 20 runs, limits to the cent, spend to the micro-dollar. `month` defaults to the current UTC month |
+| GET | `/api/usage?month=2026-11` | Budgets by feature, totals, spend by model, recent runs and the credit runway. Returns `{month, total: {feature: "_total", limit_usd, spent_usd}, features: [same shape, every configured feature in registry order], models: [{model, runs, cost_usd}], recent_runs: [{id, created_at, feature, agent, model, status, cost_usd}], credits: [{provider, starting_usd, as_of, expires_on, spent_usd, remaining_usd, burn_30d_usd, runway_months}]}`. `models` is the month's spend by model, largest first, and `recent_runs` its last 20 runs. `credits` (M-03) has one entry per provider with a balance, from its latest one, and does not depend on `month`; `runway_months` is null for more than 12 months. Limits and balances are to the cent, spend to the micro-dollar. `month` defaults to the current UTC month |
 | GET | `/api/events/stream` | SSE (section 6). Supports `Last-Event-ID`. |
 | GET | `/api/health` | 200 when the process is up |
 | GET | `/api/ready` | 200 when the database is reachable and migrations are current |
@@ -202,7 +202,7 @@ Response `200`: `{"confirmed": ["..."], "rejected": ["..."], "merged": [{"candid
 
 | Area | Method and path | Notes and events |
 |---|---|---|
-| Credits | `GET, POST /api/credits` | `{provider, starting_usd, as_of, expires_on?}` |
+| Credits | `GET, POST /api/credits` | POST `{provider: anthropic or google, starting_usd (over 0, to the cent), as_of (with an offset), expires_on?, note?}` returns 201. The runway uses each provider's latest balance by `as_of`; earlier ones stay listed. GET lists them newest first. No events |
 | Outline | `POST /api/courses/{id}/outline` (multipart) | 202, `OutlineSubmitted` |
 | | `GET /api/outline-extractions/{id}` | Extraction result |
 | | `POST /api/outline-extractions/{id}/confirm` | Edited payload. `OutlineConfirmed`, `GradingSchemeSet`, `TopicsUpdated` |

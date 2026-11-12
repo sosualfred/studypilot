@@ -256,6 +256,9 @@ Token counts: Pydantic AI's `input_tokens` already includes cache reads and writ
 - At 80% of a feature or total budget: emit `BudgetThresholdReached` once per month and apply the downgrade map (`strong` to `fast` for agents not marked `no_downgrade`). Tutor chat pauses.
 - At 100%: emit `BudgetExhausted` and block non-essential agents. Essential agents (capture extraction, grading of submitted attempts) may use up to a 10% overflow.
 - Credit runway per provider: `remaining = starting_usd - spend since as_of`, `burn = spend in the last 30 days`, `runway_months = remaining / burn` (shown as "more than 12" when burn is near 0).
+  - The provider's latest balance by `as_of` is used. Spend is `ai_runs.cost_usd` for that provider.
+  - `runway_months` is rounded down to a tenth. It is null ("more than 12") when nothing was spent in 30 days or the result is over 12, and 0 when nothing remains.
+  - An expired credit (`expires_on` before today, UTC) has nothing remaining.
 
 Golden case (Claude Sonnet 5.5: input $2, cache read $0.10, output $10 per million): 10,000 input, 2,000 cache-read and 1,000 output tokens cost 0.030200 USD.
 
