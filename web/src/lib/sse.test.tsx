@@ -35,9 +35,15 @@ function renderHome() {
   return calls;
 }
 
+// Home's upcoming list; its "to review" list asks for candidates from the same endpoint.
 const eventFetches = (calls: Request[]) =>
-  calls.filter((c) => new URL(c.url).pathname === "/api/academic-events")
-    .length;
+  calls.filter((c) => {
+    const url = new URL(c.url);
+    return (
+      url.pathname === "/api/academic-events" &&
+      url.searchParams.get("status") === "confirmed"
+    );
+  }).length;
 
 const event = (type: string) => ({
   event_id: "ev1",
