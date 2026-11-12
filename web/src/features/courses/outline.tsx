@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LoaderCircleIcon, TriangleAlertIcon } from "lucide-react";
+import {
+  ChevronLeftIcon,
+  CircleCheckIcon,
+  PlusIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import {
   confirmOutlineMutation,
   getGradingSchemeOptions,
@@ -28,8 +33,13 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { problemMessage, type Problem } from "@/lib/api";
 import { formatInZone } from "@/lib/time";
+import { cn } from "@/lib/utils";
+import { ExtractionProgress } from "@/features/capture/extraction-progress";
 import { DropPrompt, FileDrop } from "@/features/materials/file-drop";
+import { andList, plural } from "./format";
 import { Section } from "./section";
+import { BACK_LINK, PageHeader } from "./stand-ins";
+import { TAP, TAP_SELECT } from "./touch";
 import {
   draftRows,
   emptyRow,
@@ -38,7 +48,7 @@ import {
   weightGap,
   type Row,
 } from "./grading-scheme";
-import { SchemeRows } from "./scheme-rows";
+import { SchemeRows, WeightTotal } from "./scheme-rows";
 
 const MAX_BYTES = 10 * 1024 * 1024; // API.md 4.2; the server also caps pages at 20
 
@@ -145,36 +155,47 @@ export function OutlineReviewPage({ id }: { id: string }) {
     return <p role="alert">Could not load this outline.</p>;
   }
   const o = outline.data;
+  const toCourse = (children: React.ReactNode, className?: string) => (
+    <Link to="/courses/$id" params={{ id: course.id }} className={className}>
+      {children}
+    </Link>
+  );
   return (
-    <div className="grid gap-4">
-      <Link
-        to="/courses/$id"
-        params={{ id: course.id }}
-        className="w-fit text-sm text-muted-foreground hover:text-foreground"
-      >
-        Back to {course.code}
-      </Link>
-      <h1 className="text-xl font-semibold">Review outline: {course.code}</h1>
+    <div className="grid gap-6">
+      <PageHeader
+        back={toCourse(
+          <>
+            <ChevronLeftIcon className="size-4" />
+            {course.code}
+          </>,
+          BACK_LINK,
+        )}
+        title={`Review outline: ${course.code}`}
+        description={
+          o.status === "extracted"
+            ? "Check each part against the outline and fix what is off. Nothing changes until you save."
+            : undefined
+        }
+      />
       {(o.status === "received" || o.status === "extracting") && (
-        <p className="flex items-center gap-2 text-sm" aria-live="polite">
-          <LoaderCircleIcon className="size-4 animate-spin" />
-          Reading the outline. This takes about a minute.
-        </p>
+        <ExtractionProgress title="Reading the outline. This takes about a minute." />
       )}
       {o.status === "failed" && (
         <Alert variant="destructive">
           <AlertTitle>Could not read this outline</AlertTitle>
           <AlertDescription>
             {FAILURE[o.error ?? ""] ?? "Something went wrong."} Upload it again
-            from the course page.
+            from the {toCourse("course page")}.
           </AlertDescription>
         </Alert>
       )}
       {o.status === "confirmed" && (
         <Alert role="status">
+          <CircleCheckIcon />
           <AlertTitle>Saved to the course</AlertTitle>
           <AlertDescription>
-            Its dated assessments are in your deadlines.
+            Its dated assessments are in your deadlines.{" "}
+            {toCourse(`Open ${course.code}`)}
           </AlertDescription>
         </Alert>
       )}
@@ -207,6 +228,21 @@ function itemOf(field: string, body: OutlineConfirmIn) {
 
 const flip = (list: boolean[], i: number, value: boolean) =>
   list.map((v, j) => (j === i ? value : v));
+
+const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+/** A big tap target: the whole card is the checkbox's label. */
+const CHECK_CARD =
+  "flex min-h-10 cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50 has-checked:border-primary/30 has-checked:bg-muted/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50";
+const CHECKBOX = "mt-0.5 size-4 shrink-0 accent-primary outline-none";
+
+function Kept({ n, of }: { n: number; of: number }) {
+  return (
+    <span className="text-muted-foreground tabular-nums">
+      {n} of {of} kept
+    </span>
+  );
+}
 
 function ReviewForm({
   outline,
@@ -242,6 +278,13 @@ function ReviewForm({
   const [message, setMessage] = useState("");
   const gap = weightGap(rows);
   const invalid = rows.some((r) => rowError(r) !== null);
+  const keptEvents = events.filter(Boolean).length;
+  const keptTopics = topics.filter(Boolean).length;
+  const saves = andList([
+    plural(rows.length, "component"),
+    ...(review.events.length > 0 ? [plural(keptEvents, "deadline")] : []),
+    ...(review.topics.length > 0 ? [plural(keptTopics, "topic")] : []),
+  ]);
 
   const onConfirm = async () => {
     // Empty text and no cutoffs are sent as null, which keeps the course's own values.
@@ -305,7 +348,7 @@ function ReviewForm({
   return (
     <>
       {review.warnings.length > 0 && (
-        <Alert>
+        <Alert role="note">
           <TriangleAlertIcon />
           <AlertTitle>Check these</AlertTitle>
           <AlertDescription>
@@ -318,177 +361,215 @@ function ReviewForm({
         </Alert>
       )}
 
-      <section aria-labelledby="scheme">
-        <h2 id="scheme" className="mb-2 font-medium">
-          Grading scheme
-        </h2>
+      <Section
+        id="scheme"
+        title="Grading scheme"
+        description="The parts of the grade, with the outline's words under each one."
+      >
         <SchemeRows rows={rows} setRows={setRows} serverErrors={serverErrors} />
-        <ul className="mt-2 grid gap-1 text-xs text-muted-foreground">
-          {review.components.map(
-            (c, i) =>
-              c.source.quote && (
-                <li key={i}>
-                  {c.name}: "{c.source.quote}"
-                  {c.source.page && ` (page ${c.source.page})`}
-                </li>
-              ),
-          )}
-        </ul>
+        <WeightTotal rows={rows} />
         <Button
           variant="outline"
-          className="mt-3"
+          className={cn(TAP, "w-full sm:w-fit")}
           onClick={() => setRows([...rows, emptyRow()])}
         >
+          <PlusIcon />
           Add component
         </Button>
-      </section>
+      </Section>
 
       {review.events.length > 0 && (
-        <section aria-labelledby="events">
-          <h2 id="events" className="mb-1 font-medium">
-            Dated assessments
-          </h2>
-          <p className="mb-2 text-sm text-muted-foreground">
-            The checked ones become deadlines in your Study calendar.
-          </p>
+        <Section
+          id="events"
+          title="Dated assessments"
+          description="The checked ones become deadlines in your Study calendar."
+          action={<Kept n={keptEvents} of={review.events.length} />}
+        >
           <ul className="grid gap-2">
-            {review.events.map((e, i) => (
-              <li key={i}>
-                <label className="flex items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="mt-1"
-                    checked={events[i]}
-                    onChange={(ev) =>
-                      setEvents(flip(events, i, ev.target.checked))
-                    }
-                  />
-                  <span>
-                    {e.title} ({e.type}),{" "}
-                    {formatInZone(
-                      e.start_at ?? e.due_at ?? "",
-                      e.timezone,
-                      e.all_day,
-                    )}
-                    {e.weight_pct !== null && `, ${Number(e.weight_pct)}%`}
-                    {e.ambiguity && (
-                      <span className="block text-amber-700 dark:text-amber-400">
-                        {e.ambiguity}
+            {review.events.map((e, i) => {
+              const when = e.start_at
+                ? formatInZone(e.start_at, e.timezone, e.all_day)
+                : e.due_at
+                  ? `Due ${formatInZone(e.due_at, e.timezone, e.all_day)}`
+                  : "No date";
+              return (
+                <li key={i}>
+                  <label className={CHECK_CARD}>
+                    <input
+                      type="checkbox"
+                      className={CHECKBOX}
+                      aria-labelledby={`outline-event-${i}`}
+                      aria-describedby={`outline-event-${i}-more`}
+                      checked={events[i]}
+                      onChange={(ev) =>
+                        setEvents(flip(events, i, ev.target.checked))
+                      }
+                    />
+                    <span className="grid min-w-0 gap-0.5">
+                      <span id={`outline-event-${i}`} className="font-medium">
+                        {e.title}
                       </span>
-                    )}
-                    {e.source.quote && (
-                      <span className="block text-muted-foreground">
-                        "{e.source.quote}"
+                      <span id={`outline-event-${i}-more`} className="grid">
+                        <span className="text-muted-foreground">
+                          {[
+                            capitalize(e.type),
+                            when,
+                            e.weight_pct !== null && `${Number(e.weight_pct)}%`,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                        {e.ambiguity && (
+                          <span className="text-amber-700 dark:text-amber-400">
+                            {e.ambiguity}
+                          </span>
+                        )}
+                        {e.source.quote && (
+                          <span className="text-muted-foreground italic wrap-break-word">
+                            "{e.source.quote}"
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </span>
-                </label>
-              </li>
-            ))}
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
           </ul>
-        </section>
+        </Section>
       )}
 
       {review.topics.length > 0 && (
-        <section aria-labelledby="topics">
-          <h2 id="topics" className="mb-2 font-medium">
-            Topics
-          </h2>
-          <ul className="grid gap-1">
+        <Section
+          id="topics"
+          title="Topics"
+          description="The checked ones become the course's topics."
+          action={<Kept n={keptTopics} of={review.topics.length} />}
+        >
+          <ul className="grid gap-2 sm:grid-cols-2">
             {review.topics.map((t, i) => (
-              <li key={i}>
-                <label className="flex items-start gap-2 text-sm">
+              <li key={i} className="grid">
+                <label className={CHECK_CARD}>
                   <input
                     type="checkbox"
-                    className="mt-1"
+                    className={CHECKBOX}
                     checked={topics[i]}
                     onChange={(ev) =>
                       setTopics(flip(topics, i, ev.target.checked))
                     }
                   />
-                  <span>
-                    {t.week != null && `Week ${t.week}: `}
-                    {t.name}
-                    {t.objectives?.length
-                      ? ` (${t.objectives.length} objectives)`
-                      : ""}
+                  <span className="grid gap-0.5">
+                    <span className="font-medium">{t.name}</span>
+                    {(t.week != null || Boolean(t.objectives?.length)) && (
+                      <span className="text-muted-foreground">
+                        {[
+                          t.week != null && `Week ${t.week}`,
+                          t.objectives?.length &&
+                            plural(t.objectives.length, "objective"),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    )}
                   </span>
                 </label>
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
       )}
 
-      <section aria-labelledby="policy" className="grid max-w-xl gap-3">
-        <h2 id="policy" className="font-medium">
-          Course policy
-        </h2>
-        <div className="grid gap-1">
-          <Label htmlFor="ai-policy">AI use</Label>
-          <NativeSelect
-            id="ai-policy"
-            value={policy}
-            onChange={(e) => setPolicy(e.target.value as AiPolicy)}
-          >
-            {POLICIES.map(([value, label]) => (
-              <NativeSelectOption key={value} value={value}>
-                {label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor="ai-policy-text">Policy as written</Label>
-          <Textarea
-            id="ai-policy-text"
-            rows={3}
-            value={policyText}
-            onChange={(e) => setPolicyText(e.target.value)}
-          />
-        </div>
-        {review.letter_cutoffs ? (
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="mt-1"
-              checked={useCutoffs}
-              onChange={(e) => setUseCutoffs(e.target.checked)}
+      <Section
+        id="policy"
+        title="Course policy"
+        description="AI use, letter cutoffs and the aids allowed in exams."
+      >
+        <div className="grid gap-4 sm:max-w-xl">
+          <div className="grid gap-1.5">
+            <Label htmlFor="ai-policy">AI use</Label>
+            <NativeSelect
+              id="ai-policy"
+              className={cn("w-full sm:w-56", TAP_SELECT)}
+              value={policy}
+              onChange={(e) => setPolicy(e.target.value as AiPolicy)}
+            >
+              {POLICIES.map(([value, label]) => (
+                <NativeSelectOption key={value} value={value}>
+                  {label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="ai-policy-text">Policy as written</Label>
+            <Textarea
+              id="ai-policy-text"
+              rows={3}
+              value={policyText}
+              onChange={(e) => setPolicyText(e.target.value)}
             />
-            Use these letter cutoffs:{" "}
-            {review.letter_cutoffs
-              .map((c) => `${c.letter} ${Number(c.min_pct)}%`)
-              .join(", ")}
-          </label>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            No letter cutoffs in the outline. The course keeps its own, or the
-            institution default.
-          </p>
-        )}
-        <div className="grid gap-1">
-          <Label htmlFor="aids">Allowed aids</Label>
-          <Input
-            id="aids"
-            value={aids}
-            onChange={(e) => setAids(e.target.value)}
-          />
+          </div>
+          {review.letter_cutoffs ? (
+            <label className={CHECK_CARD}>
+              <input
+                type="checkbox"
+                className={CHECKBOX}
+                checked={useCutoffs}
+                onChange={(e) => setUseCutoffs(e.target.checked)}
+              />
+              <span>
+                Use these letter cutoffs:{" "}
+                {review.letter_cutoffs
+                  .map((c) => `${c.letter} ${Number(c.min_pct)}%`)
+                  .join(", ")}
+              </span>
+            </label>
+          ) : (
+            <p className="text-muted-foreground">
+              No letter cutoffs in the outline. The course keeps its own, or the
+              institution default.
+            </p>
+          )}
+          <div className="grid gap-1.5">
+            <Label htmlFor="aids">Allowed aids</Label>
+            <Input
+              id="aids"
+              className={TAP}
+              placeholder="Not stated"
+              value={aids}
+              onChange={(e) => setAids(e.target.value)}
+            />
+          </div>
         </div>
-      </section>
+      </Section>
 
-      <div className="flex flex-wrap items-center gap-3">
+      {/* Sticky, so the save and the reason it is blocked stay in reach on a long form. */}
+      <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 flex flex-col gap-3 rounded-xl bg-background/95 p-3 text-sm shadow-lg ring-1 ring-foreground/10 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:px-4">
+        <div className="min-w-0">
+          <p
+            id="outline-save-status"
+            role="status"
+            className={cn(
+              "font-medium",
+              (gap || message) && "text-destructive",
+            )}
+          >
+            {gap || message}
+          </p>
+          {!gap && !message && (
+            <p className="text-muted-foreground">
+              Saves {saves} to {course.code}.
+            </p>
+          )}
+        </div>
         <Button
+          className="h-11 w-full shrink-0 sm:h-9 sm:w-auto"
+          aria-describedby="outline-save-status"
           disabled={Boolean(gap) || invalid || confirm.isPending}
           onClick={() => void onConfirm()}
         >
-          Save to course
+          {confirm.isPending ? "Saving..." : "Save to course"}
         </Button>
-        <span
-          role="status"
-          className={gap ? "text-sm text-destructive" : "text-sm"}
-        >
-          {gap || message}
-        </span>
       </div>
     </>
   );

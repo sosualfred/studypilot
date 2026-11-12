@@ -26,6 +26,8 @@ export type Row = {
   items: string;
   drop: string;
   bonus: boolean;
+  /** The outline's words for this component, shown under the row. Never sent. */
+  source?: { quote: string; page: number | null };
 };
 
 export const emptyRow = (): Row => ({
@@ -66,7 +68,19 @@ export function draftRows(
     items: String(d.item_count ?? 1),
     drop: String(d.drop_lowest ?? 0),
     bonus: d.is_bonus ?? false,
+    source: d.source.quote
+      ? { quote: d.source.quote, page: d.source.page ?? null }
+      : undefined,
   }));
+}
+
+/** The non-bonus weights in percent, exactly (hundredths, no float drift). */
+export function weightTotal(rows: Row[]): number {
+  return (
+    rows
+      .filter((r) => !r.bonus)
+      .reduce((sum, r) => sum + (hundredths(r.weight) ?? 0), 0) / 100
+  );
 }
 
 const WEIGHT = /^\d{1,3}(\.\d{1,2})?$/;

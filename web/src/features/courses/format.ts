@@ -8,3 +8,10 @@ export function termLabel(term: string) {
 export function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
+
+/** "a", "a and b", "a, b and c". */
+export function andList(items: string[]) {
+  return items.length < 2
+    ? items.join("")
+    : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
