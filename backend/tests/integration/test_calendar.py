@@ -25,30 +25,19 @@ from studypilot.core.time import utc_now
 from studypilot.worker.rotate_keys import rotate
 
 from .events_harness import assert_emitted, drain
-from .google_fake import FakeGoogle, finish_login, sign_in, start
+from .google_fake import (
+    CALENDAR_API,
+    GRANTED,
+    STUDY_ID,
+    TOKENS,
+    FakeGoogle,
+    connect,
+    finish_login,
+    sign_in,
+    start,
+)
 
 pytestmark = pytest.mark.usefixtures("dbos_worker")
-
-CALENDAR_API = google_client.API
-STUDY_ID = "study-1@group.calendar.google.com"
-GRANTED = " ".join(("openid", "email", *google.CALENDAR_SCOPES))
-TOKENS = {
-    "access_token": "ya29.access-secret",
-    "refresh_token": "1//refresh-secret",
-    "expires_in": 3599,
-    "scope": GRANTED,
-    "token_type": "Bearer",
-}
-
-
-async def connect(client: httpx.AsyncClient, fake: FakeGoogle, **tokens: object) -> httpx.Response:
-    """Consent with `tokens`, then drain, so no test leaves events for the next one."""
-    params = await start(client, "/api/calendar/connect")
-    r = await finish_login(
-        client, fake, params, "/api/calendar/callback", tokens={**TOKENS, **tokens}
-    )
-    await drain()
-    return r
 
 
 async def user_id(fake: FakeGoogle) -> UUID:

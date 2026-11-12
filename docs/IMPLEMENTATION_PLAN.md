@@ -461,7 +461,19 @@ Acceptance
 - The semester overview groups by week and course and shows weights.
 
 ### P0-13 Deadline mirror to the Study calendar (2 h)
-- [ ] Done
+- [x] Done
+
+Notes
+- `calendar.mirror_deadline` (`calendar/consumers.py`, ordered, `calendar` queue) subscribes to `DeadlineConfirmed`, `DeadlineChanged` and `DeadlineCancelled` under one name. The consumer registry now keeps names unique per event type (`EVENTS.md` section 5).
+- One DBOS step (`mirror_step`, retried on transient errors) mirrors the row's current state:
+  - insert (on 409, PUT with `status: confirmed`); update after a GET (404 or cancelled sets `calendar_mirror = false` and never recreates it; an equal `sp_version` skips the PUT); delete for cancelled or rejected rows
+  - deterministic IDs, so the step is safe to repeat
+- `calendar/mirror.py` holds the pure parts (IDs and bodies, unit-tested): base32hex IDs with prefix `d`, the three body shapes from `INTEGRATIONS.md` section 2.3, reminders, the description (weight and deep link) and `extendedProperties.private`.
+- Data from capture goes through `capture.service.mirror_item` and `set_mirror_state`. `MirrorItem.confirmed` is a bool, so calendar never imports `capture.models` (import-linter).
+- `gcal_event_id` marks an item as mirrored. Before that, an update of a never-mirrored item inserts rather than treating the missing event as a user delete.
+- No Study calendar or no active credential: the consumer logs `deadline_not_mirrored` and exits with SUCCESS.
+- Not built: back-filling deadlines confirmed before the calendar was connected, and re-mirroring after the Study calendar is recreated (`INTEGRATIONS.md` section 2.1).
+- Tests: `test_mirror.py` (respx) covers every acceptance case, including both forms of user deletion. `test_calendar_mirror.py` covers IDs and bodies. The calendar-connect helpers moved to `tests/integration/google_fake.py`.
 
 Read: `INTEGRATIONS.md` sections 2.2, 2.3 and 2.7.
 

@@ -1,6 +1,8 @@
 """Captures (API.md 3.4). Every query is scoped to the user; another user's capture is a 404."""
 
+from dataclasses import dataclass
 from datetime import datetime, timedelta
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import case, func, select, true
@@ -309,3 +311,72 @@ async def fail_extraction(user_id: UUID, capture_id: UUID, reason_code: str) -> 
         await emit(
             db, new_event(payload, aggregate_id=capture_id, user_id=user_id, actor=Actor.system)
         )
+
+
+@dataclass(frozen=True)
+class MirrorItem:
+    """What the calendar mirror needs from an academic event."""
+
+    id: UUID
+    confirmed: bool  # anything else (cancelled, rejected) is removed from the calendar
+    version: int
+    type: str
+    title: str
+    course_code: str | None
+    start_at: datetime | None
+    end_at: datetime | None
+    due_at: datetime | None
+    all_day: bool
+    timezone: str
+    location: str | None
+    weight_pct: Decimal | None
+    calendar_mirror: bool
+    gcal_event_id: str | None
+
+
+async def mirror_item(db: AsyncSession, user_id: UUID, event_id: UUID) -> MirrorItem | None:
+    event = await db.scalar(
+        select(AcademicEvent).where(AcademicEvent.id == event_id, AcademicEvent.user_id == user_id)
+    )
+    if event is None:
+        return None
+    code = None
+    if event.course_id is not None:
+        code = next(
+            (c.code for c in await courses.course_briefs(db, user_id) if c.id == event.course_id),
+            None,
+        )
+    return MirrorItem(
+        id=event.id,
+        confirmed=event.status == EventStatus.confirmed,
+        version=event.version,
+        type=event.type,
+        title=event.title,
+        course_code=code,
+        start_at=event.start_at,
+        end_at=event.end_at,
+        due_at=event.due_at,
+        all_day=event.all_day,
+        timezone=event.timezone,
+        location=event.location,
+        weight_pct=event.weight_pct,
+        calendar_mirror=event.calendar_mirror,
+        gcal_event_id=event.gcal_event_id,
+    )
+
+
+async def set_mirror_state(
+    db: AsyncSession,
+    user_id: UUID,
+    event_id: UUID,
+    *,
+    gcal_event_id: str | None,
+    mirror: bool = True,
+) -> None:
+    """Mirror bookkeeping for the calendar module: which Google event, and whether to keep
+    mirroring (false once the user deleted it in Google Calendar)."""
+    event = await db.scalar(
+        select(AcademicEvent).where(AcademicEvent.id == event_id, AcademicEvent.user_id == user_id)
+    )
+    if event is not None:
+        event.gcal_event_id, event.calendar_mirror = gcal_event_id, mirror

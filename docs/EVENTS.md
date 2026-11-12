@@ -88,6 +88,7 @@ async def extract_deadlines(event_id: str) -> None:
     await run_deadline_extraction(event)       # steps and transactions inside
 ```
 
+- One consumer name may subscribe to several event types (`calendar.mirror_deadline` takes all three Deadline events). Names are unique per event type, and child workflow IDs `{event_id}:{consumer}` stay unique.
 - Domain modules import `consumer`, `load_event`, `emit`, `new_event`, `event_payload` and `Actor` from `studypilot.events`. The import-linter rule against other packages' `*.consumers` modules also matches `studypilot.events.consumers`.
 - The handler receives only the event ID and loads the envelope inside a step.
 - External calls are steps: LLM calls through durable agents, Google APIs, storage, HTTP.

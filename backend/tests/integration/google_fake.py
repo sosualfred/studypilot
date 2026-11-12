@@ -16,6 +16,9 @@ from joserfc.jwk import RSAKey
 from studypilot.api.app import create_app
 from studypilot.auth import google
 from studypilot.auth.sessions import OAUTH_COOKIE
+from studypilot.calendar import google_client
+
+from .events_harness import drain
 
 BASE = "https://testserver"
 CLIENT_ID = "test-client.apps.googleusercontent.com"
@@ -112,3 +115,26 @@ async def sign_in_other(client: httpx.AsyncClient, fake: FakeGoogle) -> str:
     r = await finish_login(client, fake, params, email=fake.other_email, sub=f"other-{fake.sub}")
     assert r.headers["location"] == "/capture"
     return (await client.get("/api/auth/csrf")).json()["csrf_token"]
+
+
+# Calendar consent (P0-06)
+CALENDAR_API = google_client.API
+STUDY_ID = "study-1@group.calendar.google.com"
+GRANTED = " ".join(("openid", "email", *google.CALENDAR_SCOPES))
+TOKENS = {
+    "access_token": "ya29.access-secret",
+    "refresh_token": "1//refresh-secret",
+    "expires_in": 3599,
+    "scope": GRANTED,
+    "token_type": "Bearer",
+}
+
+
+async def connect(client: httpx.AsyncClient, fake: FakeGoogle, **tokens: object) -> httpx.Response:
+    """Consent with `tokens`, then drain, so no test leaves events for the next one."""
+    params = await start(client, "/api/calendar/connect")
+    r = await finish_login(
+        client, fake, params, "/api/calendar/callback", tokens={**TOKENS, **tokens}
+    )
+    await drain()
+    return r

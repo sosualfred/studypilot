@@ -40,6 +40,13 @@
 - `DeadlineCancelled` deletes the Google event.
 - If an update finds the event deleted (404 or `status: cancelled`) and StudyPilot did not delete it, the user removed it on purpose. Set `calendar_mirror = false` and stop mirroring that item (CAL-6).
 - The app is the source of truth for deadlines. User edits to mirrored deadline events are overwritten on the next app change.
+- `calendar.mirror_deadline` works from the deadline's current row, not the event payload, so repeats change nothing.
+  - `academic_events.gcal_event_id` marks an item as mirrored.
+  - An update first GETs the Google event: a 404 or `status: cancelled` stops mirroring (`calendar_mirror = false`), and an equal `sp_version` skips the PUT.
+  - Cancelled or rejected rows are deleted from the calendar; 404 and 410 count as already gone.
+  - With no Study calendar or no active credential, the consumer logs `deadline_not_mirrored` and exits.
+- Timed items without an end get 1 hour. Due items with a time are a 30-minute block ending at the due time.
+- Deadlines confirmed before the calendar is connected are not back-filled yet.
 
 ### 2.4 Study sessions (MVP)
 - `[start, end]`, summary `"<Activity>: <topics> (<course>)"`, opaque, a description with "why this" and a deep link, and a popup reminder at `user_settings.reminder_minutes`.

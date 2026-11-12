@@ -22,3 +22,8 @@ async def status(db: AsyncSession, user_id: UUID) -> CalendarStatus:
             "last_synced_at": link.last_synced_at if link else None,
         }
     )
+
+
+async def study_calendar_id(db: AsyncSession, user_id: UUID) -> str | None:
+    link = await db.get(CalendarLink, user_id)
+    return link.study_calendar_id if link else None

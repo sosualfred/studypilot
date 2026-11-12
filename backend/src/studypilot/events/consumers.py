@@ -54,7 +54,7 @@ class Consumer:
 
 
 _by_type: dict[str, list[Consumer]] = {}
-_names: set[str] = set()
+_names: set[tuple[str, str]] = set()  # (event type, consumer); IDs are {event_id}:{consumer}
 
 
 def consumer[F: ConsumerFn](
@@ -65,13 +65,13 @@ def consumer[F: ConsumerFn](
     def register(fn: F) -> F:
         if not registry.is_known(event_type):
             raise ValueError(f"{name}: unknown event type {event_type!r}")
-        if name in _names:
-            raise ValueError(f"duplicate consumer name {name!r}")
+        if (event_type, name) in _names:
+            raise ValueError(f"{name!r} already consumes {event_type}")
         if queue not in QUEUES:
             raise ValueError(f"{name}: unknown queue {queue!r}")
         if ordered != QUEUES[queue].partitioned:
             raise ValueError(f"{name}: ordered consumers use a partitioned queue, and only they do")
-        _names.add(name)
+        _names.add((event_type, name))
         _by_type.setdefault(event_type, []).append(Consumer(event_type, name, queue, ordered, fn))
         return fn
 
