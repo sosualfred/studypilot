@@ -24,6 +24,7 @@ TABLES = {
     "grade_components", "assessment_results",  # M-01
     "outline_extractions", "topics", "learning_objectives",  # M-02
     "credit_balances",  # M-03
+    "materials",  # M-04
 }  # fmt: skip
 
 pytestmark = pytest.mark.usefixtures("database_url")

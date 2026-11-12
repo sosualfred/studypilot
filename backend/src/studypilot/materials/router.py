@@ -1,0 +1,128 @@
+"""Materials routes (API.md 4)."""
+
+from enum import StrEnum
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Query, Request, Response
+from fastapi.responses import StreamingResponse
+from starlette.datastructures import UploadFile
+
+from studypilot.auth.deps import DB, CurrentUser
+from studypilot.core import ratelimit
+from studypilot.core.errors import FieldError, NotFound, ValidationFailed
+from studypilot.core.uploads import capped_request
+from studypilot.materials import service
+from studypilot.materials.models import AssignmentStatus, MaterialKind
+from studypilot.materials.schemas import MaterialOut, MaterialPatch
+from studypilot.materials.uploads import MATERIAL_MAX_BYTES
+from studypilot.storage.http import stream_object
+
+router = APIRouter(tags=["materials"])
+UPLOAD_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "multipart/form-data": {
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        "file": {"type": "string", "format": "binary"},
+                        "kind": {"type": "string", "enum": list(MaterialKind)},
+                        "assignment_status": {"type": "string", "enum": list(AssignmentStatus)},
+                        "title": {"type": "string", "maxLength": 200},
+                    },
+                    "required": ["file", "kind"],
+                }
+            }
+        },
+    }
+}
+
+
+def _invalid(field: str, message: str) -> ValidationFailed:
+    return ValidationFailed(errors=[FieldError(field=field, message=message)])
+
+
+def _choice[E: StrEnum](value: object, field: str, allowed: type[E]) -> E | None:
+    """A form string as one of `allowed`, or None when it is absent; 422 otherwise."""
+    if value is None or value == "":
+        return None
+    try:
+        return allowed(str(value))
+    except ValueError:
+        raise _invalid(field, f"must be one of {', '.join(allowed)}") from None
+
+
+@router.post("/courses/{course_id}/materials", status_code=202, openapi_extra=UPLOAD_BODY)
+async def upload_material(
+    request: Request, auth: CurrentUser, course_id: UUID, db: DB
+) -> MaterialOut:
+    """A PDF, PPTX, DOCX, Markdown, text or code file, up to 50 MB and 400 pages. Ingestion runs
+    in the background."""
+    ratelimit.hit(ratelimit.AI, "ai", str(auth.user.id))  # ingestion may call a vision model
+    limit = MATERIAL_MAX_BYTES + 64 * 1024  # the file plus multipart overhead
+    capped = capped_request(request, limit, "Materials can be up to 50 MB.")
+    async with capped.form(max_files=1, max_fields=3) as form:
+        file, title = form.get("file"), form.get("title")
+        kind = _choice(form.get("kind"), "kind", MaterialKind)
+        status = _choice(form.get("assignment_status"), "assignment_status", AssignmentStatus)
+        if not isinstance(file, UploadFile):
+            raise _invalid("file", "is required")
+        if kind is None:
+            raise _invalid("kind", "is required")
+        title = title.strip() if isinstance(title, str) else ""
+        if len(title) > 200:
+            raise _invalid("title", "at most 200 characters")
+        data, filename = await file.read(), file.filename
+    row = await service.upload_material(
+        db, auth.user.id, course_id, kind, status, title or None, data, filename
+    )
+    return MaterialOut.model_validate(row)
+
+
+@router.get("/courses/{course_id}/materials")
+async def list_materials(auth: CurrentUser, course_id: UUID, db: DB) -> list[MaterialOut]:
+    """Newest first; archived materials are left out."""
+    async with db.begin():
+        rows = await service.list_materials(db, auth.user.id, course_id)
+        return [MaterialOut.model_validate(r) for r in rows]
+
+
+@router.get("/materials/{material_id}")
+async def get_material(auth: CurrentUser, material_id: UUID, db: DB) -> MaterialOut:
+    async with db.begin():
+        return MaterialOut.model_validate(await service.get_material(db, auth.user.id, material_id))
+
+
+@router.patch("/materials/{material_id}")
+async def update_material(
+    auth: CurrentUser, material_id: UUID, patch: MaterialPatch, db: DB
+) -> MaterialOut:
+    """Kind, assignment status (`submitted` emits AssignmentSubmitted) and title."""
+    row = await service.update_material(db, auth.user.id, material_id, patch)
+    return MaterialOut.model_validate(row)
+
+
+@router.delete("/materials/{material_id}", status_code=204)
+async def archive_material(auth: CurrentUser, material_id: UUID, db: DB) -> Response:
+    """Archives: the material leaves lists, and its file and chunks stay for citations."""
+    await service.archive_material(db, auth.user.id, material_id)
+    return Response(status_code=204)
+
+
+@router.get("/materials/{material_id}/file", response_class=StreamingResponse)
+async def get_material_file(
+    auth: CurrentUser,
+    material_id: UUID,
+    db: DB,
+    page: Annotated[int | None, Query(ge=1)] = None,
+) -> StreamingResponse:
+    """The stored file, or with `page`, that page as rendered by ingestion (PNG)."""
+    async with db.begin():
+        row = await service.get_material(db, auth.user.id, material_id)
+    if page is None:
+        return await stream_object(row.storage_key, row.mime)
+    if row.page_count is None or page > row.page_count:
+        raise NotFound("No such page.")
+    return await stream_object(service.page_key(auth.user.id, row.id, page, "png"), "image/png")

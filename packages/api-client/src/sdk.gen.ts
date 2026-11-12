@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { ArchiveCourseData, ArchiveCourseErrors, ArchiveCourseResponses, CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, CancelAcademicEventData, CancelAcademicEventErrors, CancelAcademicEventResponses, ConfirmCaptureData, ConfirmCaptureErrors, ConfirmCaptureResponses, ConfirmOutlineData, ConfirmOutlineErrors, ConfirmOutlineResponses, CreateAcademicEventData, CreateAcademicEventErrors, CreateAcademicEventResponses, CreateCaptureData, CreateCaptureErrors, CreateCaptureResponses, CreateCourseData, CreateCourseErrors, CreateCourseResponses, CreateCreditData, CreateCreditErrors, CreateCreditResponses, DeleteResultData, DeleteResultErrors, DeleteResultResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCaptureData, GetCaptureErrors, GetCaptureFileData, GetCaptureFileErrors, GetCaptureFileResponses, GetCapturePageData, GetCapturePageErrors, GetCapturePageResponses, GetCaptureResponses, GetCreditsData, GetCreditsErrors, GetCreditsResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetGradingSchemeData, GetGradingSchemeErrors, GetGradingSchemeResponses, GetMeData, GetMeErrors, GetMeResponses, GetOutlineData, GetOutlineErrors, GetOutlineResponses, GetProjectionData, GetProjectionErrors, GetProjectionResponses, GetSemesterOverviewData, GetSemesterOverviewErrors, GetSemesterOverviewResponses, GetUsageData, GetUsageErrors, GetUsageResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, ListAcademicEventsData, ListAcademicEventsErrors, ListAcademicEventsResponses, ListCapturesData, ListCapturesErrors, ListCapturesResponses, ListCoursesData, ListCoursesErrors, ListCoursesResponses, ListResultsData, ListResultsErrors, ListResultsResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, RecordResultData, RecordResultErrors, RecordResultResponses, RetryCaptureData, RetryCaptureErrors, RetryCaptureResponses, SetGradingSchemeData, SetGradingSchemeErrors, SetGradingSchemeResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponses, UpdateAcademicEventData, UpdateAcademicEventErrors, UpdateAcademicEventResponses, UpdateCourseData, UpdateCourseErrors, UpdateCourseResponses, UpdateResultData, UpdateResultErrors, UpdateResultResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses, UploadOutlineData, UploadOutlineErrors, UploadOutlineResponses } from './types.gen';
+import type { ArchiveCourseData, ArchiveCourseErrors, ArchiveCourseResponses, ArchiveMaterialData, ArchiveMaterialErrors, ArchiveMaterialResponses, CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, CancelAcademicEventData, CancelAcademicEventErrors, CancelAcademicEventResponses, ConfirmCaptureData, ConfirmCaptureErrors, ConfirmCaptureResponses, ConfirmOutlineData, ConfirmOutlineErrors, ConfirmOutlineResponses, CreateAcademicEventData, CreateAcademicEventErrors, CreateAcademicEventResponses, CreateCaptureData, CreateCaptureErrors, CreateCaptureResponses, CreateCourseData, CreateCourseErrors, CreateCourseResponses, CreateCreditData, CreateCreditErrors, CreateCreditResponses, DeleteResultData, DeleteResultErrors, DeleteResultResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCaptureData, GetCaptureErrors, GetCaptureFileData, GetCaptureFileErrors, GetCaptureFileResponses, GetCapturePageData, GetCapturePageErrors, GetCapturePageResponses, GetCaptureResponses, GetCreditsData, GetCreditsErrors, GetCreditsResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetGradingSchemeData, GetGradingSchemeErrors, GetGradingSchemeResponses, GetMaterialData, GetMaterialErrors, GetMaterialFileData, GetMaterialFileErrors, GetMaterialFileResponses, GetMaterialResponses, GetMeData, GetMeErrors, GetMeResponses, GetOutlineData, GetOutlineErrors, GetOutlineResponses, GetProjectionData, GetProjectionErrors, GetProjectionResponses, GetSemesterOverviewData, GetSemesterOverviewErrors, GetSemesterOverviewResponses, GetUsageData, GetUsageErrors, GetUsageResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, ListAcademicEventsData, ListAcademicEventsErrors, ListAcademicEventsResponses, ListCapturesData, ListCapturesErrors, ListCapturesResponses, ListCoursesData, ListCoursesErrors, ListCoursesResponses, ListMaterialsData, ListMaterialsErrors, ListMaterialsResponses, ListResultsData, ListResultsErrors, ListResultsResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, RecordResultData, RecordResultErrors, RecordResultResponses, RetryCaptureData, RetryCaptureErrors, RetryCaptureResponses, SetGradingSchemeData, SetGradingSchemeErrors, SetGradingSchemeResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponses, UpdateAcademicEventData, UpdateAcademicEventErrors, UpdateAcademicEventResponses, UpdateCourseData, UpdateCourseErrors, UpdateCourseResponses, UpdateMaterialData, UpdateMaterialErrors, UpdateMaterialResponses, UpdateResultData, UpdateResultErrors, UpdateResultResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses, UploadMaterialData, UploadMaterialErrors, UploadMaterialResponses, UploadOutlineData, UploadOutlineErrors, UploadOutlineResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -339,6 +339,62 @@ export const updateAcademicEvent = <ThrowOnError extends boolean = false>(option
  * Get Semester Overview
  */
 export const getSemesterOverview = <ThrowOnError extends boolean = false>(options: Options<GetSemesterOverviewData, ThrowOnError>): RequestResult<GetSemesterOverviewResponses, GetSemesterOverviewErrors, ThrowOnError> => (options.client ?? client).get<GetSemesterOverviewResponses, GetSemesterOverviewErrors, ThrowOnError>({ url: '/api/semester-overview', ...options });
+
+/**
+ * List Materials
+ *
+ * Newest first; archived materials are left out.
+ */
+export const listMaterials = <ThrowOnError extends boolean = false>(options: Options<ListMaterialsData, ThrowOnError>): RequestResult<ListMaterialsResponses, ListMaterialsErrors, ThrowOnError> => (options.client ?? client).get<ListMaterialsResponses, ListMaterialsErrors, ThrowOnError>({ url: '/api/courses/{course_id}/materials', ...options });
+
+/**
+ * Upload Material
+ *
+ * A PDF, PPTX, DOCX, Markdown, text or code file, up to 50 MB and 400 pages. Ingestion runs
+ * in the background.
+ */
+export const uploadMaterial = <ThrowOnError extends boolean = false>(options: Options<UploadMaterialData, ThrowOnError>): RequestResult<UploadMaterialResponses, UploadMaterialErrors, ThrowOnError> => (options.client ?? client).post<UploadMaterialResponses, UploadMaterialErrors, ThrowOnError>({
+    ...formDataBodySerializer,
+    url: '/api/courses/{course_id}/materials',
+    ...options,
+    headers: {
+        'Content-Type': null,
+        ...options.headers
+    }
+});
+
+/**
+ * Archive Material
+ *
+ * Archives: the material leaves lists, and its file and chunks stay for citations.
+ */
+export const archiveMaterial = <ThrowOnError extends boolean = false>(options: Options<ArchiveMaterialData, ThrowOnError>): RequestResult<ArchiveMaterialResponses, ArchiveMaterialErrors, ThrowOnError> => (options.client ?? client).delete<ArchiveMaterialResponses, ArchiveMaterialErrors, ThrowOnError>({ url: '/api/materials/{material_id}', ...options });
+
+/**
+ * Get Material
+ */
+export const getMaterial = <ThrowOnError extends boolean = false>(options: Options<GetMaterialData, ThrowOnError>): RequestResult<GetMaterialResponses, GetMaterialErrors, ThrowOnError> => (options.client ?? client).get<GetMaterialResponses, GetMaterialErrors, ThrowOnError>({ url: '/api/materials/{material_id}', ...options });
+
+/**
+ * Update Material
+ *
+ * Kind, assignment status (`submitted` emits AssignmentSubmitted) and title.
+ */
+export const updateMaterial = <ThrowOnError extends boolean = false>(options: Options<UpdateMaterialData, ThrowOnError>): RequestResult<UpdateMaterialResponses, UpdateMaterialErrors, ThrowOnError> => (options.client ?? client).patch<UpdateMaterialResponses, UpdateMaterialErrors, ThrowOnError>({
+    url: '/api/materials/{material_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Material File
+ *
+ * The stored file, or with `page`, that page as rendered by ingestion (PNG).
+ */
+export const getMaterialFile = <ThrowOnError extends boolean = false>(options: Options<GetMaterialFileData, ThrowOnError>): RequestResult<GetMaterialFileResponses, GetMaterialFileErrors, ThrowOnError> => (options.client ?? client).get<GetMaterialFileResponses, GetMaterialFileErrors, ThrowOnError>({ url: '/api/materials/{material_id}/file', ...options });
 
 /**
  * Get Usage

@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { archiveCourse, calendarCallback, calendarConnect, calendarDisconnect, cancelAcademicEvent, confirmCapture, confirmOutline, createAcademicEvent, createCapture, createCourse, createCredit, deleteResult, getCalendarStatus, getCapture, getCaptureFile, getCapturePage, getCredits, getCsrfToken, getGradingScheme, getMe, getOutline, getProjection, getSemesterOverview, getUsage, googleCallback, googleLogin, health, listAcademicEvents, listCaptures, listCourses, listResults, logout, logoutAll, type Options, readSettings, ready, recordResult, retryCapture, setGradingScheme, streamEvents, updateAcademicEvent, updateCourse, updateResult, updateSettings, uploadOutline } from '../sdk.gen';
-import type { ArchiveCourseData, ArchiveCourseError, ArchiveCourseResponse, CalendarCallbackData, CalendarCallbackError, CalendarCallbackResponse, CalendarConnectData, CalendarConnectError, CalendarConnectResponse, CalendarDisconnectData, CalendarDisconnectError, CalendarDisconnectResponse, CancelAcademicEventData, CancelAcademicEventError, CancelAcademicEventResponse, ConfirmCaptureData, ConfirmCaptureError, ConfirmCaptureResponse, ConfirmOutlineData, ConfirmOutlineError, ConfirmOutlineResponse, CreateAcademicEventData, CreateAcademicEventError, CreateAcademicEventResponse, CreateCaptureData, CreateCaptureError, CreateCaptureResponse, CreateCourseData, CreateCourseError, CreateCourseResponse, CreateCreditData, CreateCreditError, CreateCreditResponse, DeleteResultData, DeleteResultError, DeleteResultResponse, GetCalendarStatusData, GetCalendarStatusError, GetCalendarStatusResponse, GetCaptureData, GetCaptureError, GetCaptureFileData, GetCaptureFileError, GetCapturePageData, GetCapturePageError, GetCaptureResponse, GetCreditsData, GetCreditsError, GetCreditsResponse, GetCsrfTokenData, GetCsrfTokenError, GetCsrfTokenResponse, GetGradingSchemeData, GetGradingSchemeError, GetGradingSchemeResponse, GetMeData, GetMeError, GetMeResponse, GetOutlineData, GetOutlineError, GetOutlineResponse, GetProjectionData, GetProjectionError, GetProjectionResponse, GetSemesterOverviewData, GetSemesterOverviewError, GetSemesterOverviewResponse, GetUsageData, GetUsageError, GetUsageResponse, GoogleCallbackData, GoogleCallbackError, GoogleCallbackResponse, GoogleLoginData, GoogleLoginError, GoogleLoginResponse, HealthData, HealthError, HealthResponse, ListAcademicEventsData, ListAcademicEventsError, ListAcademicEventsResponse, ListCapturesData, ListCapturesError, ListCapturesResponse, ListCoursesData, ListCoursesError, ListCoursesResponse, ListResultsData, ListResultsError, ListResultsResponse, LogoutAllData, LogoutAllError, LogoutAllResponse, LogoutData, LogoutError, LogoutResponse, ReadSettingsData, ReadSettingsError, ReadSettingsResponse, ReadyData, ReadyError, RecordResultData, RecordResultError, RecordResultResponse, RetryCaptureData, RetryCaptureError, RetryCaptureResponse, SetGradingSchemeData, SetGradingSchemeError, SetGradingSchemeResponse, StreamEventsData, StreamEventsError, UpdateAcademicEventData, UpdateAcademicEventError, UpdateAcademicEventResponse, UpdateCourseData, UpdateCourseError, UpdateCourseResponse, UpdateResultData, UpdateResultError, UpdateResultResponse, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse, UploadOutlineData, UploadOutlineError, UploadOutlineResponse } from '../types.gen';
+import { archiveCourse, archiveMaterial, calendarCallback, calendarConnect, calendarDisconnect, cancelAcademicEvent, confirmCapture, confirmOutline, createAcademicEvent, createCapture, createCourse, createCredit, deleteResult, getCalendarStatus, getCapture, getCaptureFile, getCapturePage, getCredits, getCsrfToken, getGradingScheme, getMaterial, getMaterialFile, getMe, getOutline, getProjection, getSemesterOverview, getUsage, googleCallback, googleLogin, health, listAcademicEvents, listCaptures, listCourses, listMaterials, listResults, logout, logoutAll, type Options, readSettings, ready, recordResult, retryCapture, setGradingScheme, streamEvents, updateAcademicEvent, updateCourse, updateMaterial, updateResult, updateSettings, uploadMaterial, uploadOutline } from '../sdk.gen';
+import type { ArchiveCourseData, ArchiveCourseError, ArchiveCourseResponse, ArchiveMaterialData, ArchiveMaterialError, ArchiveMaterialResponse, CalendarCallbackData, CalendarCallbackError, CalendarCallbackResponse, CalendarConnectData, CalendarConnectError, CalendarConnectResponse, CalendarDisconnectData, CalendarDisconnectError, CalendarDisconnectResponse, CancelAcademicEventData, CancelAcademicEventError, CancelAcademicEventResponse, ConfirmCaptureData, ConfirmCaptureError, ConfirmCaptureResponse, ConfirmOutlineData, ConfirmOutlineError, ConfirmOutlineResponse, CreateAcademicEventData, CreateAcademicEventError, CreateAcademicEventResponse, CreateCaptureData, CreateCaptureError, CreateCaptureResponse, CreateCourseData, CreateCourseError, CreateCourseResponse, CreateCreditData, CreateCreditError, CreateCreditResponse, DeleteResultData, DeleteResultError, DeleteResultResponse, GetCalendarStatusData, GetCalendarStatusError, GetCalendarStatusResponse, GetCaptureData, GetCaptureError, GetCaptureFileData, GetCaptureFileError, GetCapturePageData, GetCapturePageError, GetCaptureResponse, GetCreditsData, GetCreditsError, GetCreditsResponse, GetCsrfTokenData, GetCsrfTokenError, GetCsrfTokenResponse, GetGradingSchemeData, GetGradingSchemeError, GetGradingSchemeResponse, GetMaterialData, GetMaterialError, GetMaterialFileData, GetMaterialFileError, GetMaterialResponse, GetMeData, GetMeError, GetMeResponse, GetOutlineData, GetOutlineError, GetOutlineResponse, GetProjectionData, GetProjectionError, GetProjectionResponse, GetSemesterOverviewData, GetSemesterOverviewError, GetSemesterOverviewResponse, GetUsageData, GetUsageError, GetUsageResponse, GoogleCallbackData, GoogleCallbackError, GoogleCallbackResponse, GoogleLoginData, GoogleLoginError, GoogleLoginResponse, HealthData, HealthError, HealthResponse, ListAcademicEventsData, ListAcademicEventsError, ListAcademicEventsResponse, ListCapturesData, ListCapturesError, ListCapturesResponse, ListCoursesData, ListCoursesError, ListCoursesResponse, ListMaterialsData, ListMaterialsError, ListMaterialsResponse, ListResultsData, ListResultsError, ListResultsResponse, LogoutAllData, LogoutAllError, LogoutAllResponse, LogoutData, LogoutError, LogoutResponse, ReadSettingsData, ReadSettingsError, ReadSettingsResponse, ReadyData, ReadyError, RecordResultData, RecordResultError, RecordResultResponse, RetryCaptureData, RetryCaptureError, RetryCaptureResponse, SetGradingSchemeData, SetGradingSchemeError, SetGradingSchemeResponse, StreamEventsData, StreamEventsError, UpdateAcademicEventData, UpdateAcademicEventError, UpdateAcademicEventResponse, UpdateCourseData, UpdateCourseError, UpdateCourseResponse, UpdateMaterialData, UpdateMaterialError, UpdateMaterialResponse, UpdateResultData, UpdateResultError, UpdateResultResponse, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse, UploadMaterialData, UploadMaterialError, UploadMaterialResponse, UploadOutlineData, UploadOutlineError, UploadOutlineResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -866,6 +866,154 @@ export const getSemesterOverviewOptions = (options: Options<GetSemesterOverviewD
     },
     queryKey: getSemesterOverviewQueryKey(options)
 });
+
+export const listMaterialsQueryKey = (options: Options<ListMaterialsData>) => createQueryKey('listMaterials', options);
+
+/**
+ * List Materials
+ *
+ * Newest first; archived materials are left out.
+ */
+export const listMaterialsOptions = (options: Options<ListMaterialsData>) => queryOptions<ListMaterialsResponse, ListMaterialsError, ListMaterialsResponse, ReturnType<typeof listMaterialsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listMaterials({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listMaterialsQueryKey(options)
+});
+
+/**
+ * Upload Material
+ *
+ * A PDF, PPTX, DOCX, Markdown, text or code file, up to 50 MB and 400 pages. Ingestion runs
+ * in the background.
+ */
+export const uploadMaterialMutation = (options?: Partial<Options<UploadMaterialData>>): UseMutationOptions<UploadMaterialResponse, UploadMaterialError, Options<UploadMaterialData>> => {
+    const mutationOptions: UseMutationOptions<UploadMaterialResponse, UploadMaterialError, Options<UploadMaterialData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await uploadMaterial({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Archive Material
+ *
+ * Archives: the material leaves lists, and its file and chunks stay for citations.
+ */
+export const archiveMaterialMutation = (options?: Partial<Options<ArchiveMaterialData>>): UseMutationOptions<ArchiveMaterialResponse, ArchiveMaterialError, Options<ArchiveMaterialData>> => {
+    const mutationOptions: UseMutationOptions<ArchiveMaterialResponse, ArchiveMaterialError, Options<ArchiveMaterialData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await archiveMaterial({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getMaterialQueryKey = (options: Options<GetMaterialData>) => createQueryKey('getMaterial', options);
+
+/**
+ * Get Material
+ */
+export const getMaterialOptions = (options: Options<GetMaterialData>) => queryOptions<GetMaterialResponse, GetMaterialError, GetMaterialResponse, ReturnType<typeof getMaterialQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getMaterial({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getMaterialQueryKey(options)
+});
+
+/**
+ * Update Material
+ *
+ * Kind, assignment status (`submitted` emits AssignmentSubmitted) and title.
+ */
+export const updateMaterialMutation = (options?: Partial<Options<UpdateMaterialData>>): UseMutationOptions<UpdateMaterialResponse, UpdateMaterialError, Options<UpdateMaterialData>> => {
+    const mutationOptions: UseMutationOptions<UpdateMaterialResponse, UpdateMaterialError, Options<UpdateMaterialData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateMaterial({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getMaterialFileQueryKey = (options: Options<GetMaterialFileData>) => createQueryKey('getMaterialFile', options);
+
+/**
+ * Get Material File
+ *
+ * The stored file, or with `page`, that page as rendered by ingestion (PNG).
+ */
+export const getMaterialFileOptions = (options: Options<GetMaterialFileData>) => queryOptions<unknown, GetMaterialFileError, unknown, ReturnType<typeof getMaterialFileQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getMaterialFile({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getMaterialFileQueryKey(options)
+});
+
+export const getMaterialFileInfiniteQueryKey = (options: Options<GetMaterialFileData>): QueryKey<Options<GetMaterialFileData>> => createQueryKey('getMaterialFile', options, true);
+
+/**
+ * Get Material File
+ *
+ * The stored file, or with `page`, that page as rendered by ingestion (PNG).
+ */
+export const getMaterialFileInfiniteOptions = (options: Options<GetMaterialFileData>) => {
+    const opts = infiniteQueryOptions<unknown, GetMaterialFileError, InfiniteData<unknown>, QueryKey<Options<GetMaterialFileData>>, number | null | Pick<QueryKey<Options<GetMaterialFileData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<GetMaterialFileData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    page: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await getMaterialFile({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: getMaterialFileInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
 
 export const getUsageQueryKey = (options?: Options<GetUsageData>) => createQueryKey('getUsage', options);
 

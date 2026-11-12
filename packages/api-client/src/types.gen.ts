@@ -134,6 +134,11 @@ export type AcademicEventOut = {
 export type AiPolicy = 'allowed' | 'limited' | 'prohibited' | 'unknown';
 
 /**
+ * AssignmentStatus
+ */
+export type AssignmentStatus = 'active' | 'submitted';
+
+/**
  * Assumption
  *
  * How the other remaining work is assumed to go (ALGORITHMS.md 2).
@@ -891,6 +896,72 @@ export type LetterNeed = {
      */
     formula: string | null;
 };
+
+/**
+ * MaterialKind
+ */
+export type MaterialKind = 'lecture' | 'notes' | 'assignment' | 'past_exam' | 'worked_example' | 'outline' | 'reading' | 'other';
+
+/**
+ * MaterialOut
+ */
+export type MaterialOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Course Id
+     */
+    course_id: string;
+    kind: MaterialKind;
+    assignment_status: AssignmentStatus | null;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Mime
+     */
+    mime: string;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number;
+    /**
+     * Page Count
+     */
+    page_count: number | null;
+    status: MaterialStatus;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * MaterialPatch
+ *
+ * Omitted fields stay. An assignment always has a status: it defaults to active, and other
+ * kinds have none.
+ */
+export type MaterialPatch = {
+    kind?: MaterialKind | null;
+    assignment_status?: AssignmentStatus | null;
+    /**
+     * Title
+     */
+    title?: string | null;
+};
+
+/**
+ * MaterialStatus
+ */
+export type MaterialStatus = 'uploaded' | 'ingesting' | 'indexed' | 'failed';
 
 /**
  * MeOut
@@ -2915,6 +2986,196 @@ export type GetSemesterOverviewResponses = {
 };
 
 export type GetSemesterOverviewResponse = GetSemesterOverviewResponses[keyof GetSemesterOverviewResponses];
+
+export type ListMaterialsData = {
+    body?: never;
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/courses/{course_id}/materials';
+};
+
+export type ListMaterialsErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type ListMaterialsError = ListMaterialsErrors[keyof ListMaterialsErrors];
+
+export type ListMaterialsResponses = {
+    /**
+     * Response List Materials
+     *
+     * Successful Response
+     */
+    200: Array<MaterialOut>;
+};
+
+export type ListMaterialsResponse = ListMaterialsResponses[keyof ListMaterialsResponses];
+
+export type UploadMaterialData = {
+    body: {
+        file: Blob | File;
+        kind: 'lecture' | 'notes' | 'assignment' | 'past_exam' | 'worked_example' | 'outline' | 'reading' | 'other';
+        assignment_status?: 'active' | 'submitted';
+        title?: string;
+    };
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/courses/{course_id}/materials';
+};
+
+export type UploadMaterialErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type UploadMaterialError = UploadMaterialErrors[keyof UploadMaterialErrors];
+
+export type UploadMaterialResponses = {
+    /**
+     * Successful Response
+     */
+    202: MaterialOut;
+};
+
+export type UploadMaterialResponse = UploadMaterialResponses[keyof UploadMaterialResponses];
+
+export type ArchiveMaterialData = {
+    body?: never;
+    path: {
+        /**
+         * Material Id
+         */
+        material_id: string;
+    };
+    query?: never;
+    url: '/api/materials/{material_id}';
+};
+
+export type ArchiveMaterialErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type ArchiveMaterialError = ArchiveMaterialErrors[keyof ArchiveMaterialErrors];
+
+export type ArchiveMaterialResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ArchiveMaterialResponse = ArchiveMaterialResponses[keyof ArchiveMaterialResponses];
+
+export type GetMaterialData = {
+    body?: never;
+    path: {
+        /**
+         * Material Id
+         */
+        material_id: string;
+    };
+    query?: never;
+    url: '/api/materials/{material_id}';
+};
+
+export type GetMaterialErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetMaterialError = GetMaterialErrors[keyof GetMaterialErrors];
+
+export type GetMaterialResponses = {
+    /**
+     * Successful Response
+     */
+    200: MaterialOut;
+};
+
+export type GetMaterialResponse = GetMaterialResponses[keyof GetMaterialResponses];
+
+export type UpdateMaterialData = {
+    body: MaterialPatch;
+    path: {
+        /**
+         * Material Id
+         */
+        material_id: string;
+    };
+    query?: never;
+    url: '/api/materials/{material_id}';
+};
+
+export type UpdateMaterialErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type UpdateMaterialError = UpdateMaterialErrors[keyof UpdateMaterialErrors];
+
+export type UpdateMaterialResponses = {
+    /**
+     * Successful Response
+     */
+    200: MaterialOut;
+};
+
+export type UpdateMaterialResponse = UpdateMaterialResponses[keyof UpdateMaterialResponses];
+
+export type GetMaterialFileData = {
+    body?: never;
+    path: {
+        /**
+         * Material Id
+         */
+        material_id: string;
+    };
+    query?: {
+        /**
+         * Page
+         */
+        page?: number | null;
+    };
+    url: '/api/materials/{material_id}/file';
+};
+
+export type GetMaterialFileErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetMaterialFileError = GetMaterialFileErrors[keyof GetMaterialFileErrors];
+
+export type GetMaterialFileResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
 
 export type GetUsageData = {
     body?: never;

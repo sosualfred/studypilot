@@ -211,9 +211,9 @@ Response `200`: `{"confirmed": ["..."], "rejected": ["..."], "merged": [{"candid
 | | `GET /api/courses/{id}/projection?target=A-&assume=current` | Deterministic projection with formula breakdown |
 | Topics | `GET, POST /api/courses/{id}/topics`; `PATCH, DELETE /api/topics/{id}` | `TopicsUpdated` |
 | Conventions | `GET, POST /api/courses/{id}/convention-notes`; `PATCH /api/convention-notes/{id}` | `ConventionNoteAdded` |
-| Materials | `POST /api/courses/{id}/materials` (multipart) | 202, `MaterialUploaded` |
-| | `GET /api/courses/{id}/materials`; `GET, PATCH, DELETE /api/materials/{id}` | PATCH sets kind and `assignment_status` (`AssignmentSubmitted`) |
-| | `GET /api/materials/{id}/file?page=` | Streams the file, or one rendered page |
+| Materials | `POST /api/courses/{id}/materials` (multipart) | `file`, `kind`, optional `assignment_status` and `title` (default: the file name). 202, `MaterialUploaded`, `status: uploaded`. 415 for a type outside section 9, a mismatch with the extension, or a macro format (`.docm`, `.pptm`, or a package with macros); 413 past 50 MB, 400 pages or slides, or 250 MB unpacked; 422 for a missing or unknown `kind` or a status on a non-assignment |
+| | `GET /api/courses/{id}/materials`; `GET, PATCH, DELETE /api/materials/{id}` | The list is newest first, without archived materials. PATCH sets `kind`, `assignment_status` and `title`: an assignment always has a status (active by default), other kinds none, and marking one `submitted` emits `AssignmentSubmitted`. DELETE archives (204): the file and its chunks stay so citations resolve |
+| | `GET /api/materials/{id}/file?page=` | Streams the file inline and sandboxed (text as UTF-8), or with `page` the PNG that ingestion rendered; 404 past `page_count` or before the page exists |
 | | `GET /api/courses/{id}/search?q=` | Hybrid retrieval with citations |
 | Notes | `POST /api/topics/{id}/notes:generate`; `GET /api/topics/{id}/notes` | 202, `NotesRequested` |
 | Flashcards | `POST /api/topics/{id}/flashcards:generate` | 202, `CardsRequested` |
@@ -415,6 +415,7 @@ In-memory per process in v1 (one API instance). Redis-backed in V2.
 
 - The windows move. A refused call is not counted, and the 429 carries `Retry-After` in seconds until a slot frees.
 - Capture uploads count `POST /api/captures`, except an `Idempotency-Key` replay. `POST /api/captures/{id}/retry` counts as an AI-triggering POST.
+- Material uploads count as AI-triggering POSTs, since ingestion may transcribe pages with a vision model.
 - Each new endpoint in a class above adds one `ratelimit.hit(...)` line (`core/ratelimit.py`). The tutor and extension limits arrive with those endpoints.
 
 ## 9. Upload limits

@@ -26,6 +26,7 @@ from studypilot.core.config import get_settings
 from studypilot.core.db import get_engine
 from studypilot.core.logging import configure_logging
 from studypilot.courses.router import router as courses_router
+from studypilot.materials.router import router as materials_router
 
 log = structlog.get_logger("studypilot.api")
 ALEMBIC_INI = Path(__file__).resolve().parents[3] / "alembic.ini"
@@ -70,6 +71,7 @@ router.include_router(auth_router)
 router.include_router(calendar_router)
 router.include_router(courses_router)
 router.include_router(capture_router)
+router.include_router(materials_router)
 router.include_router(usage_router)
 router.include_router(sse_router)
 

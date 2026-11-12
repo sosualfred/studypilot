@@ -840,6 +840,21 @@ Scope: material upload with kinds and assignment status, limits, storage, `Mater
 
 Acceptance: upload tests per type, macro formats rejected, user scoping.
 
+Progress (part 1: API)
+- Migration `0006` adds `materials` as in `DATA_MODEL.md`, plus `archived_at`, because `DELETE` archives as it does for courses (`INTEGRATIONS.md` 6 keeps an old version's chunks for citations).
+- `materials/uploads.py`: the extension picks the type and the contents must agree.
+  - A PDF is sniffed, then its pages are counted.
+  - A PPTX or DOCX must be a zip package whose `[Content_Types].xml` names the right main part. Slides are counted.
+  - Macro formats are refused by extension and by content: a `macroEnabled` type or a `vbaProject.bin` part.
+  - A package that declares more than 250 MB unpacked is refused before anything parses it.
+  - Text and code must be UTF-8 without NUL bytes.
+- Upload stores the file and emits `MaterialUploaded` (no consumer until M-05). PATCH keeps an assignment's status: active by default, none for other kinds, and `AssignmentSubmitted` when it becomes submitted. The file route streams the file, or a rendered page from the key ingestion will write.
+- Capture's file streaming moved to `storage/http.py`, shared by both modules.
+- Material uploads count as AI-triggering POSTs for the rate limit (`API.md` 8).
+- Tests:
+  - `tests/unit/test_material_uploads.py`: each type, macros, mismatches, size, pages, the unpacked limit
+  - `tests/integration/test_materials.py`: upload per type with the event, listing, streaming headers, refusals, assignment status and its event, scoping, CSRF and archiving
+
 ### M-05 Ingestion workflow (8 h)
 - [ ] Done
 

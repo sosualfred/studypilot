@@ -331,8 +331,10 @@ materials -- MVP
   status text not null check (status in ('uploaded','ingesting','indexed','failed'))
   error_code text
   parser_version text                                         -- docling version used
+  archived_at timestamptz                                     -- hidden from lists; file and chunks stay
   created_at, updated_at
   check ((kind = 'assignment') = (assignment_status is not null))
+  index (user_id, course_id, created_at)
 
 chunks -- MVP
   id uuid pk
