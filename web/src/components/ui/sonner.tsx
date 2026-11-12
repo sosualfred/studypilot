@@ -6,11 +6,15 @@ import {
   OctagonXIcon,
   Loader2Icon,
 } from "lucide-react";
+import { useMediaQuery } from "@/lib/media";
 
-// ponytail: shadcn's version reads the theme from next-themes; the app has one theme.
+// shadcn's version reads the theme from next-themes; this one follows the system setting, like
+// index.css. Sonner's own "system" theme calls matchMedia unguarded, which jsdom lacks.
 const Toaster = ({ ...props }: ToasterProps) => {
+  const dark = useMediaQuery("(prefers-color-scheme: dark)");
   return (
     <Sonner
+      theme={dark ? "dark" : "light"}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
