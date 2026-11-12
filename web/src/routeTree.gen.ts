@@ -12,8 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppCaptureRouteImport } from './routes/_app/capture'
 import { Route as AppCoursesRouteImport } from './routes/_app/courses'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppCaptureIdRouteImport } from './routes/_app/capture_.$id'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -29,6 +31,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCaptureRoute = AppCaptureRouteImport.update({
+  id: '/capture',
+  path: '/capture',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppCoursesRoute = AppCoursesRouteImport.update({
   id: '/courses',
   path: '/courses',
@@ -39,39 +46,53 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCaptureIdRoute = AppCaptureIdRouteImport.update({
+  id: '/capture_/$id',
+  path: '/capture/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
+  '/capture': typeof AppCaptureRoute
   '/courses': typeof AppCoursesRoute
   '/settings': typeof AppSettingsRoute
+  '/capture/$id': typeof AppCaptureIdRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/capture': typeof AppCaptureRoute
   '/courses': typeof AppCoursesRoute
   '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
+  '/capture/$id': typeof AppCaptureIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
+  '/_app/capture': typeof AppCaptureRoute
   '/_app/courses': typeof AppCoursesRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/capture_/$id': typeof AppCaptureIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/courses' | '/settings'
+  fullPaths:
+    '/' | '/login' | '/capture' | '/courses' | '/settings' | '/capture/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/courses' | '/settings' | '/'
+  to: '/login' | '/capture' | '/courses' | '/settings' | '/' | '/capture/$id'
   id:
     | '__root__'
     | '/_app'
     | '/login'
+    | '/_app/capture'
     | '/_app/courses'
     | '/_app/settings'
     | '/_app/'
+    | '/_app/capture_/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -102,6 +123,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/capture': {
+      id: '/_app/capture'
+      path: '/capture'
+      fullPath: '/capture'
+      preLoaderRoute: typeof AppCaptureRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/courses': {
       id: '/_app/courses'
       path: '/courses'
@@ -116,19 +144,30 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/capture_/$id': {
+      id: '/_app/capture_/$id'
+      path: '/capture/$id'
+      fullPath: '/capture/$id'
+      preLoaderRoute: typeof AppCaptureIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
+  AppCaptureRoute: typeof AppCaptureRoute
   AppCoursesRoute: typeof AppCoursesRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppCaptureIdRoute: typeof AppCaptureIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppCaptureRoute: AppCaptureRoute,
   AppCoursesRoute: AppCoursesRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
+  AppCaptureIdRoute: AppCaptureIdRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

@@ -58,6 +58,9 @@ function Shell() {
           >
             Home
           </Link>
+          <Link to="/capture" className="[&.active]:font-semibold">
+            Capture
+          </Link>
           <Link to="/courses" className="[&.active]:font-semibold">
             Courses
           </Link>

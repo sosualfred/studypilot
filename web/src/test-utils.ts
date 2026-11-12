@@ -1,4 +1,9 @@
-import type { MeOut, SettingsOut } from "@studypilot/api-client";
+import type {
+  CaptureDetail,
+  CaptureOut,
+  MeOut,
+  SettingsOut,
+} from "@studypilot/api-client";
 import { vi } from "vitest";
 
 type Handler = (req: Request) => Response | Promise<Response>;
@@ -52,3 +57,21 @@ export const SETTINGS = {
   style: { concise: true, avoid_em_dashes: true },
   desired_retention: "0.90",
 } satisfies SettingsOut;
+
+export const CAPTURE = {
+  id: "cap1",
+  status: "received",
+  kind: "image",
+  course_id: null,
+  mime: "image/png",
+  size_bytes: 1000,
+  page_count: null,
+  error_code: null,
+  nothing_found_reason: null,
+  created_at: "2026-11-12T15:00:00Z",
+} satisfies CaptureOut;
+
+export const CAPTURE_DETAIL = {
+  ...CAPTURE,
+  candidates: [],
+} satisfies CaptureDetail;
