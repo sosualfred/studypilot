@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   archiveMaterialMutation,
   listMaterialsOptions,
+  retryMaterialMutation,
   updateMaterialMutation,
   uploadMaterialMutation,
 } from "@studypilot/api-client/react-query";
@@ -73,7 +74,8 @@ function materialFileError(file: File): string | null {
 
 const size = (m: MaterialOut) =>
   [
-    m.page_count !== null && `${m.page_count} pages`,
+    m.page_count !== null &&
+      `${m.page_count} ${m.mime.includes("presentation") ? "slides" : "pages"}`,
     `${(m.size_bytes / 1024 / 1024).toFixed(1)} MB`,
   ]
     .filter(Boolean)
@@ -82,12 +84,20 @@ const size = (m: MaterialOut) =>
 /** On the course page: upload course files, set their kind, and track assignments. */
 export function MaterialsSection({ courseId }: { courseId: string }) {
   const queryClient = useQueryClient();
-  const materials = useQuery(
-    listMaterialsOptions({ path: { course_id: courseId } }),
-  );
+  const materials = useQuery({
+    ...listMaterialsOptions({ path: { course_id: courseId } }),
+    // ponytail: polling while a file is read; SSE MaterialIndexed and MaterialFailed also refresh.
+    refetchInterval: (query) =>
+      query.state.data?.some((m) =>
+        ["uploaded", "ingesting"].includes(m.status),
+      )
+        ? 5000
+        : false,
+  });
   const upload = useMutation(uploadMaterialMutation());
   const update = useMutation(updateMaterialMutation());
   const archive = useMutation(archiveMaterialMutation());
+  const retry = useMutation(retryMaterialMutation());
   const [file, setFile] = useState<File | null>(null);
   const [kind, setKind] = useState<MaterialKind>("lecture");
   const [title, setTitle] = useState("");
@@ -114,25 +124,21 @@ export function MaterialsSection({ courseId }: { courseId: string }) {
     }
   };
 
-  const change = async (m: MaterialOut, body: MaterialPatch) => {
+  /** A change to one material, then a fresh list; failures show the server's words. */
+  const act = async (work: Promise<unknown>, fallback: string) => {
     setError("");
     try {
-      await update.mutateAsync({ path: { material_id: m.id }, body });
+      await work;
       await refresh();
     } catch (err) {
-      setError(problemMessage(err, "Could not save the change."));
+      setError(problemMessage(err, fallback));
     }
   };
-
-  const onArchive = async (m: MaterialOut) => {
-    setError("");
-    try {
-      await archive.mutateAsync({ path: { material_id: m.id } });
-      await refresh();
-    } catch (err) {
-      setError(problemMessage(err, "Could not archive the material."));
-    }
-  };
+  const change = (m: MaterialOut, body: MaterialPatch) =>
+    act(
+      update.mutateAsync({ path: { material_id: m.id }, body }),
+      "Could not save the change.",
+    );
 
   return (
     <section aria-labelledby="materials" className="mb-8">
@@ -253,13 +259,34 @@ export function MaterialsSection({ courseId }: { courseId: string }) {
               >
                 Open
               </a>
+              {m.status === "failed" && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Retry ${m.title}`}
+                  disabled={retry.isPending}
+                  onClick={() =>
+                    void act(
+                      retry.mutateAsync({ path: { material_id: m.id } }),
+                      "Could not retry.",
+                    )
+                  }
+                >
+                  Retry
+                </Button>
+              )}
               {/* ponytail: one click archives; the file stays, but the UI has no unarchive yet */}
               <Button
                 variant="outline"
                 size="sm"
                 aria-label={`Archive ${m.title}`}
                 disabled={archive.isPending}
-                onClick={() => void onArchive(m)}
+                onClick={() =>
+                  void act(
+                    archive.mutateAsync({ path: { material_id: m.id } }),
+                    "Could not archive the material.",
+                  )
+                }
               >
                 Archive
               </Button>

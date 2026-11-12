@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from studypilot.core.errors import FieldError, NotFound, ValidationFailed
+from studypilot.core.errors import Conflict, FieldError, NotFound, ValidationFailed
 from studypilot.core.ids import new_id
 from studypilot.core.time import utc_now
 from studypilot.courses import service as courses
@@ -131,3 +131,17 @@ async def archive_material(db: AsyncSession, user_id: UUID, material_id: UUID) -
     async with db.begin():
         row = await get_material(db, user_id, material_id)
         row.archived_at = utc_now()
+
+
+async def retry_material(db: AsyncSession, user_id: UUID, material_id: UUID) -> Material:
+    """Queue a failed material for ingestion again."""
+    async with db.begin():
+        row = await get_material(db, user_id, material_id)
+        if row.status != MaterialStatus.failed:
+            raise Conflict("Only a failed material can be retried.")
+        row.status, row.error_code = MaterialStatus.uploaded, None
+        event = MaterialUploaded(
+            material_id=row.id, course_id=row.course_id, kind=row.kind, mime=row.mime
+        )
+        await emit(db, new_event(event, aggregate_id=row.id, user_id=user_id))
+    return row

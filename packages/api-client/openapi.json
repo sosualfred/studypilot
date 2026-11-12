@@ -2071,6 +2071,50 @@
         }
       }
     },
+    "/api/materials/{material_id}/retry": {
+      "post": {
+        "tags": [
+          "materials"
+        ],
+        "summary": "Retry Material",
+        "description": "Ingest a failed material again. 409 unless it failed.",
+        "operationId": "retry_material",
+        "parameters": [
+          {
+            "name": "material_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Material Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/materials/{material_id}/file": {
       "get": {
         "tags": [

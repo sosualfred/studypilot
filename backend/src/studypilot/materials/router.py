@@ -111,6 +111,13 @@ async def archive_material(auth: CurrentUser, material_id: UUID, db: DB) -> Resp
     return Response(status_code=204)
 
 
+@router.post("/materials/{material_id}/retry", status_code=202)
+async def retry_material(auth: CurrentUser, material_id: UUID, db: DB) -> MaterialOut:
+    """Ingest a failed material again. 409 unless it failed."""
+    ratelimit.hit(ratelimit.AI, "ai", str(auth.user.id))
+    return MaterialOut.model_validate(await service.retry_material(db, auth.user.id, material_id))
+
+
 @router.get("/materials/{material_id}/file", response_class=StreamingResponse)
 async def get_material_file(
     auth: CurrentUser,

@@ -894,6 +894,34 @@ Progress (part 1: dependencies, parsing and chunking)
 - `ai/embeddings.py`: FastEmbed `bge-base-en-v1.5` from `SP_FASTEMBED_CACHE`, passage and query embedding in batches of 64, and token counts from the model's tokenizer. Everything loads lazily.
 - Tests in `tests/unit/test_material_parsing.py`, offline: documents built in code, plus real Markdown and generated PPTX conversions, which need no models.
 
+Progress (part 2: the ingest workflow)
+- Migration `0007` adds `chunks` as in `DATA_MODEL.md`:
+  - `embedding vector(768)` with an HNSW cosine index
+  - `tsv` generated from the text, with a GIN index
+  - unique `(material_id, ordinal)`
+  - `chunk_topics` waits for tagging (M-06)
+- `materials.ingest` (queue `ingest`) runs on `MaterialUploaded`:
+  1. claim the material (`ingesting`)
+  2. parse in a thread, with no step retries, since a file that fails to parse fails again
+  3. embed, then in one transaction insert the chunks, mark the material `indexed` with `parser_version`, and emit `MaterialIndexed`
+- A replay of step 3 finds the material indexed and changes nothing.
+  - Embeddings are recomputed rather than recorded as a step output: they are local and deterministic, and 768 floats per chunk would bloat DBOS's step table.
+- Failures mark the material `failed` and emit `MaterialFailed` with `parse_failed` or `error`.
+- `POST /api/materials/{id}/retry` (409 unless failed) queues the material again by emitting `MaterialUploaded`.
+- The material kind sets the chunk kind: assignments, past exams, worked examples and outlines keep theirs, and the rest are `content`.
+- `MaterialIndexed` and `MaterialFailed` also carry `course_id`, so the UI can refresh the course's list (`EVENTS.md` updated). `topic_ids` stays empty until M-06.
+- Web:
+  - The list polls every 5 s while a file is read, and SSE `MaterialIndexed` and `MaterialFailed` refresh it too.
+  - A failed material gets a Retry button.
+  - A PPTX shows its slide count as slides.
+- Tests in `tests/integration/test_ingest.py`, offline, with a fake embedder and word counts:
+  - Markdown is chunked by heading, with code kept in its section, embedded and found by full-text search.
+  - A PPTX yields one chunk per slide, keeping the assignment kind.
+  - A forced parse failure emits `MaterialFailed`, then retry indexes the material.
+- Run on the real week 3 SOEN 6431 deck (21 slides) through the app:
+  - 21 chunks, one per slide, of 50 to 145 tokens, indexed about 34 s after upload. That includes downloading FastEmbed's model (208 MB in `.cache/fastembed`) on first use.
+  - A pgvector search with the production query embedding for "how do you measure the interest on technical debt" ranked the debt-metaphor slide first.
+
 ### M-06 Topics and tagging (4 h)
 - [ ] Done
 

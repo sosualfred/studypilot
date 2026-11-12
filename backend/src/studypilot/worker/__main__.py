@@ -11,6 +11,7 @@ from dbos import DBOS, ScheduleInput
 import studypilot.calendar.consumers  # pyright: ignore[reportUnusedImport]
 import studypilot.capture.consumers  # pyright: ignore[reportUnusedImport]
 import studypilot.courses.consumers  # pyright: ignore[reportUnusedImport]
+import studypilot.materials.consumers  # pyright: ignore[reportUnusedImport]
 import studypilot.models  # noqa: F401  # pyright: ignore[reportUnusedImport]  # full metadata
 from studypilot.ai.telemetry import configure_tracing
 from studypilot.auth.workflows import purge_expired

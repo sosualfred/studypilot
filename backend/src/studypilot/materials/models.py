@@ -4,9 +4,12 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index
+from pgvector.sqlalchemy import Vector  # pyright: ignore[reportMissingTypeStubs]
+from sqlalchemy import CheckConstraint, Computed, ForeignKey, Index, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
+from studypilot.ai.embeddings import DIMENSIONS
 from studypilot.core.db import PK, Base, CreatedAt, StrEnumType, UpdatedAt, UserId, enum_check
 
 
@@ -63,3 +66,54 @@ class Material(Base):
     archived_at: Mapped[datetime | None]  # archived materials are hidden; their chunks stay
     created_at: Mapped[CreatedAt]
     updated_at: Mapped[UpdatedAt]
+
+
+class ChunkKind(StrEnum):
+    content = "content"
+    worked_example = "worked_example"
+    past_exam = "past_exam"
+    assignment = "assignment"
+    outline = "outline"
+
+
+class ParseMethod(StrEnum):
+    docling = "docling"
+    vision = "vision"  # page_transcriber's Markdown and LaTeX
+
+
+class Chunk(Base):
+    """A retrievable passage with its provenance (DATA_MODEL.md 5)."""
+
+    __tablename__ = "chunks"
+    __table_args__ = (
+        enum_check("kind", ChunkKind),
+        enum_check("parse_method", ParseMethod),
+        UniqueConstraint("material_id", "ordinal"),
+        Index(None, "user_id", "course_id", "kind"),
+        Index(
+            "ix_chunks_embedding",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+        Index("ix_chunks_tsv", "tsv", postgresql_using="gin"),
+    )
+
+    id: Mapped[PK]
+    user_id: Mapped[UserId]
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
+    material_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("materials.id", ondelete="CASCADE"))
+    ordinal: Mapped[int]
+    kind: Mapped[ChunkKind] = mapped_column(StrEnumType(ChunkKind))
+    text: Mapped[str]
+    token_count: Mapped[int]
+    page_no: Mapped[int | None]
+    slide_no: Mapped[int | None]
+    heading_path: Mapped[list[str]] = mapped_column(server_default="{}")
+    bbox: Mapped[list[float] | None] = mapped_column(JSONB)  # [x0, y0, x1, y1], 0 to 1
+    parse_method: Mapped[ParseMethod] = mapped_column(StrEnumType(ParseMethod))
+    embedding: Mapped[list[float]] = mapped_column(Vector(DIMENSIONS))
+    tsv: Mapped[str] = mapped_column(
+        TSVECTOR, Computed("to_tsvector('english', text)", persisted=True)
+    )
+    created_at: Mapped[CreatedAt]

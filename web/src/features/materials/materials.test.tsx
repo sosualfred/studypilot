@@ -40,7 +40,7 @@ const material = (
 });
 
 const LIST = [
-  material("m1", "Week 1"),
+  material("m1", "Week 1", { status: "failed", error_code: "parse_failed" }),
   material("m2", "Assignment 1", {
     kind: "assignment",
     assignment_status: "active",
@@ -109,11 +109,13 @@ test("lists materials and uploads a file with its kind and title", async () => {
   );
 });
 
-test("kind and assignment status are saved in place, and archive deletes", async () => {
+test("kind and status save in place, a failed file retries, and archive deletes", async () => {
   const calls = setup({
     "PATCH /api/materials/m1": () => json(material("m1", "Week 1")),
     "PATCH /api/materials/m2": () => json(LIST[1]),
     "DELETE /api/materials/m1": () => new Response(null, { status: 204 }),
+    "POST /api/materials/m1/retry": () =>
+      json(material("m1", "Week 1", { status: "uploaded" }), 202),
   });
   fireEvent.change(await screen.findByLabelText("Status of Assignment 1"), {
     target: { value: "submitted" },
@@ -129,6 +131,15 @@ test("kind and assignment status are saved in place, and archive deletes", async
   await waitFor(() => expect(sent(calls, "PATCH")).toHaveLength(2));
   expect(await sent(calls, "PATCH")[1].json()).toEqual({ kind: "notes" });
   expect(screen.queryByLabelText("Status of Week 1")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Retry Week 1" }));
+  await waitFor(() => expect(sent(calls, "POST")).toHaveLength(1));
+  expect(new URL(sent(calls, "POST")[0].url).pathname).toBe(
+    "/api/materials/m1/retry",
+  );
+  expect(
+    screen.queryByRole("button", { name: "Retry Assignment 1" }),
+  ).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "Archive Week 1" }));
   await waitFor(() => expect(sent(calls, "DELETE")).toHaveLength(1));

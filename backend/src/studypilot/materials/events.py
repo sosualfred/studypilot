@@ -21,3 +21,18 @@ class AssignmentSubmitted(BaseModel):
 
     material_id: UUID
     course_id: UUID
+
+
+@event_payload("MaterialIndexed", aggregate="material")
+class MaterialIndexed(BaseModel):
+    material_id: UUID
+    course_id: UUID
+    chunk_count: int
+    topic_ids: list[UUID] = []  # tagging arrives with M-06
+
+
+@event_payload("MaterialFailed", aggregate="material")
+class MaterialFailed(BaseModel):
+    material_id: UUID
+    course_id: UUID
+    reason_code: str

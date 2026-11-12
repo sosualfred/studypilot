@@ -174,8 +174,8 @@ Phase is when the event first exists. Consumers listed as "UI" only drive SSE in
 | Event | Producer | Consumers | Key payload | Phase |
 |---|---|---|---|---|
 | MaterialUploaded | materials API | materials.ingest (queue `ingest`) | material_id, course_id, kind, mime | MVP |
-| MaterialIndexed | materials workflow | UI | material_id, chunk_count, topic_ids | MVP |
-| MaterialFailed | materials workflow | UI | material_id, reason_code | MVP |
+| MaterialIndexed | materials workflow | UI | material_id, course_id, chunk_count, topic_ids (empty until M-06 tagging) | MVP |
+| MaterialFailed | materials workflow | UI | material_id, course_id, reason_code (`parse_failed` or `error`) | MVP |
 | AssignmentSubmitted | materials API | UI (integrity mode reads status directly) | material_id, course_id | MVP |
 | NotesRequested | materials API | materials.generate_notes | request_id, topic_id | MVP |
 | NotesGenerated | materials workflow | UI | note_id, topic_id | MVP |

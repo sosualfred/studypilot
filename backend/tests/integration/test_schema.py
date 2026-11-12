@@ -25,6 +25,7 @@ TABLES = {
     "outline_extractions", "topics", "learning_objectives",  # M-02
     "credit_balances",  # M-03
     "materials",  # M-04
+    "chunks",  # M-05
 }  # fmt: skip
 
 pytestmark = pytest.mark.usefixtures("database_url")

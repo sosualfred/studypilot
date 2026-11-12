@@ -3144,6 +3144,36 @@ export type UpdateMaterialResponses = {
 
 export type UpdateMaterialResponse = UpdateMaterialResponses[keyof UpdateMaterialResponses];
 
+export type RetryMaterialData = {
+    body?: never;
+    path: {
+        /**
+         * Material Id
+         */
+        material_id: string;
+    };
+    query?: never;
+    url: '/api/materials/{material_id}/retry';
+};
+
+export type RetryMaterialErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type RetryMaterialError = RetryMaterialErrors[keyof RetryMaterialErrors];
+
+export type RetryMaterialResponses = {
+    /**
+     * Successful Response
+     */
+    202: MaterialOut;
+};
+
+export type RetryMaterialResponse = RetryMaterialResponses[keyof RetryMaterialResponses];
+
 export type GetMaterialFileData = {
     body?: never;
     path: {
