@@ -173,3 +173,23 @@ async def test_grading_is_scoped_to_its_user(
         mine = await new_course(other, other_csrf)
         r = await record(other, other_csrf, mine, component, score=1, max_score=1)
         assert (r.status_code, r.json()["errors"][0]["field"]) == (422, "component_id")
+
+
+async def test_unsafe_grading_calls_need_the_csrf_token(
+    client: httpx.AsyncClient, csrf: dict[str, str]
+) -> None:
+    course = await new_course(client, csrf)
+    component = (await put_scheme(client, csrf, course, GOLDEN_A)).json()["components"][1]["id"]
+    result = (await record(client, csrf, course, component, score=7, max_score=10)).json()["id"]
+    for method, path, body in [
+        ("PUT", f"/api/courses/{course}/grading-scheme", {"components": GOLDEN_A}),
+        (
+            "POST",
+            f"/api/courses/{course}/results",
+            {"component_id": component, "score": 1, "max_score": 1},
+        ),
+        ("PATCH", f"/api/results/{result}", {"score": 1}),
+        ("DELETE", f"/api/results/{result}", None),
+    ]:
+        r = await client.request(method, path, json=body)
+        assert (r.status_code, r.json()["code"]) == (403, "csrf_failed"), (method, path)

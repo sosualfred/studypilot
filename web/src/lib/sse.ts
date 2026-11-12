@@ -12,7 +12,7 @@ type DomainEvent = {
 };
 
 /**
- * Event type to the generated query `_id`s it makes stale (API.md section 6, Phase 0 rows).
+ * Event type to the generated query `_id`s it makes stale (API.md section 6).
  * A key like `[{ _id }]` partially matches every query of that operation.
  */
 const INVALIDATES: Record<string, string[]> = {
@@ -25,6 +25,9 @@ const INVALIDATES: Record<string, string[]> = {
   CalendarDisconnected: ["getMe", "getCalendarStatus"],
   CourseCreated: ["listCourses"],
   CourseUpdated: ["listCourses"],
+  GradingSchemeSet: ["getGradingScheme", "getProjection"],
+  ResultRecorded: ["listResults", "getProjection"],
+  ResultDeleted: ["listResults", "getProjection"],
   BudgetThresholdReached: ["getUsage"],
   BudgetExhausted: ["getUsage"],
 };

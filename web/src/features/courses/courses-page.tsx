@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
+import { Link } from "@tanstack/react-router";
 import {
   archiveCourseMutation,
   createCourseMutation,
@@ -60,10 +61,14 @@ function CourseRow({ course }: { course: CourseOut }) {
   return (
     <li className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
       <div className="mr-auto">
-        <div className="font-medium">
+        <Link
+          to="/courses/$id"
+          params={{ id: course.id }}
+          className="font-medium underline-offset-4 hover:underline"
+        >
           {course.code}
           {course.title && ` ${course.title}`}
-        </div>
+        </Link>
         <div className="text-sm text-muted-foreground">
           {details.join(" · ")}
         </div>

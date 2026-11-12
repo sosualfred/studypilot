@@ -661,7 +661,7 @@ Progress (the stack is built and checked locally; the deploy needs a domain, R2,
 Each task lists scope, the docs to read and the acceptance criteria. Break a task into smaller commits when it runs over 6 hours.
 
 ### M-01 Grading scheme, results and projection (6 h)
-- [ ] Done
+- [x] Done
 
 Read: `ALGORITHMS.md` section 2, `DATA_MODEL.md` section 3, PRD CRS-2, CRS-4, CRS-5 and LRN-1.
 
@@ -669,7 +669,7 @@ Scope: grade components and results CRUD with validation, the projection endpoin
 
 Acceptance: golden cases A and B pass. Weights not summing to 100 block the save. Assumed cutoffs are labeled.
 
-Progress (part 1, backend)
+Notes
 - `courses/grades.py` holds the pure math from `ALGORITHMS.md` section 2:
   - It uses exact `Fraction` arithmetic built from the stored `Decimal` values. In `Decimal`, 30 x 1/3 is 9.999..., so a target of exactly the maximum would read as out of reach. `ALGORITHMS.md` is updated.
   - Points are computed as `w x sum(best) / (n - k)`, so nothing is divided twice. Display values are `Decimal` with 2 decimals, half up.
@@ -688,7 +688,21 @@ Progress (part 1, backend)
     - the 90% save blocked with its gap
     - result validation and the scheme guards
     - user scoping
-- Still to do: the UI (grading table, results entry, and the "what do I need" panel per letter) on the generated client.
+    - CSRF on every unsafe call
+- UI: `/courses/$id` (`features/courses/grading-page.tsx`), linked from each course on `/courses`. The parallel web session had ended, so this session built it.
+  - Scheme table: one row per component, with a live total of the non-bonus weights.
+    - Totals are summed in hundredths, so they never drift. The gap is shown, and Save stays disabled until the total is 100.
+    - Server 422s map onto rows (`components.N.*`), and the 409 for a component with results shows the server's message.
+  - Results: record by component, item, score and maximum. A score above the maximum is refused before any call. Delete is per result; to edit a score, delete it and record it again. `PATCH /api/results/{id}` exists for a later inline edit.
+  - "What do I need":
+    - current standing, the projection and its letter
+    - an "assumed" badge when the institution cutoffs apply
+    - one row per letter with its status, needed % and formula
+    - the target letter on the final, with the rest at my current averages, 100% or a custom %
+    - `keepPreviousData`, so the panel does not flicker while assumptions change
+  - SSE: `GradingSchemeSet`, `ResultRecorded` and `ResultDeleted` refetch the scheme, results and projection.
+  - Tests: `grading.test.tsx` covers the blocked 60% save then the PUT body with CSRF, server row errors, the panel against golden case A, and result validation and POST. `courses.test.tsx` now renders through the router, because course rows are links.
+- Not checked by hand yet in a browser: the dev app was in use for the P0-15 demo.
 
 ### M-02 Outline extraction and review (6 h)
 - [ ] Done

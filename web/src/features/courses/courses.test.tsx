@@ -6,10 +6,11 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { configureApiClient, setCsrfToken } from "@/lib/api";
+import { createAppRouter } from "@/lib/router";
 import { ME, json, mockFetch } from "@/test-utils";
-import { CoursesPage } from "./courses-page";
 
 beforeAll(configureApiClient);
 afterEach(() => {
@@ -34,17 +35,21 @@ function setup(
   extra: Parameters<typeof mockFetch>[0] = {},
 ) {
   const calls = mockFetch({
+    "GET /api/me": () => json(ME),
     "GET /api/auth/csrf": () => json({ csrf_token: ME.csrf_token }),
     "GET /api/courses": () => json(courses),
     ...extra,
   });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const router = createAppRouter(
+    queryClient,
+    createMemoryHistory({ initialEntries: ["/courses"] }),
+  ); // the course rows link to /courses/$id
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
-      <CoursesPage />
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
   return calls;
@@ -60,6 +65,8 @@ test("lists courses and shows an empty state", async () => {
   setup();
   expect(await screen.findByText(/SOEN 6441/)).toBeTruthy();
   expect(screen.getByText(/4.0 credits/)).toBeTruthy();
+  const link = screen.getByRole("link", { name: /SOEN 6441/ });
+  expect(link.getAttribute("href")).toBe("/courses/c1"); // the grading page
   cleanup();
   setup([]);
   expect(await screen.findByText(/No courses yet/)).toBeTruthy();
