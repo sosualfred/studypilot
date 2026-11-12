@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { ArchiveCourseData, ArchiveCourseErrors, ArchiveCourseResponses, CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, CreateCaptureData, CreateCaptureErrors, CreateCaptureResponses, CreateCourseData, CreateCourseErrors, CreateCourseResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCaptureData, GetCaptureErrors, GetCaptureFileData, GetCaptureFileErrors, GetCaptureFileResponses, GetCapturePageData, GetCapturePageErrors, GetCapturePageResponses, GetCaptureResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetMeData, GetMeErrors, GetMeResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, ListCapturesData, ListCapturesErrors, ListCapturesResponses, ListCoursesData, ListCoursesErrors, ListCoursesResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, RetryCaptureData, RetryCaptureErrors, RetryCaptureResponses, UpdateCourseData, UpdateCourseErrors, UpdateCourseResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses } from './types.gen';
+import type { ArchiveCourseData, ArchiveCourseErrors, ArchiveCourseResponses, CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, CancelAcademicEventData, CancelAcademicEventErrors, CancelAcademicEventResponses, ConfirmCaptureData, ConfirmCaptureErrors, ConfirmCaptureResponses, CreateAcademicEventData, CreateAcademicEventErrors, CreateAcademicEventResponses, CreateCaptureData, CreateCaptureErrors, CreateCaptureResponses, CreateCourseData, CreateCourseErrors, CreateCourseResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCaptureData, GetCaptureErrors, GetCaptureFileData, GetCaptureFileErrors, GetCaptureFileResponses, GetCapturePageData, GetCapturePageErrors, GetCapturePageResponses, GetCaptureResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetMeData, GetMeErrors, GetMeResponses, GetSemesterOverviewData, GetSemesterOverviewErrors, GetSemesterOverviewResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, ListAcademicEventsData, ListAcademicEventsErrors, ListAcademicEventsResponses, ListCapturesData, ListCapturesErrors, ListCapturesResponses, ListCoursesData, ListCoursesErrors, ListCoursesResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, RetryCaptureData, RetryCaptureErrors, RetryCaptureResponses, UpdateAcademicEventData, UpdateAcademicEventErrors, UpdateAcademicEventResponses, UpdateCourseData, UpdateCourseErrors, UpdateCourseResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -180,3 +180,62 @@ export const getCapturePage = <ThrowOnError extends boolean = false>(options: Op
  * Extract a failed capture again. 409 unless it failed.
  */
 export const retryCapture = <ThrowOnError extends boolean = false>(options: Options<RetryCaptureData, ThrowOnError>): RequestResult<RetryCaptureResponses, RetryCaptureErrors, ThrowOnError> => (options.client ?? client).post<RetryCaptureResponses, RetryCaptureErrors, ThrowOnError>({ url: '/api/captures/{capture_id}/retry', ...options });
+
+/**
+ * Confirm Capture
+ *
+ * Confirm, reject or merge candidates. All decisions apply, or none do.
+ */
+export const confirmCapture = <ThrowOnError extends boolean = false>(options: Options<ConfirmCaptureData, ThrowOnError>): RequestResult<ConfirmCaptureResponses, ConfirmCaptureErrors, ThrowOnError> => (options.client ?? client).post<ConfirmCaptureResponses, ConfirmCaptureErrors, ThrowOnError>({
+    url: '/api/captures/{capture_id}/confirm',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Academic Events
+ *
+ * Events by due date, else start time, in [from, to).
+ */
+export const listAcademicEvents = <ThrowOnError extends boolean = false>(options?: Options<ListAcademicEventsData, ThrowOnError>): RequestResult<ListAcademicEventsResponses, ListAcademicEventsErrors, ThrowOnError> => (options?.client ?? client).get<ListAcademicEventsResponses, ListAcademicEventsErrors, ThrowOnError>({ url: '/api/academic-events', ...options });
+
+/**
+ * Create Academic Event
+ *
+ * Manual entry, confirmed immediately.
+ */
+export const createAcademicEvent = <ThrowOnError extends boolean = false>(options: Options<CreateAcademicEventData, ThrowOnError>): RequestResult<CreateAcademicEventResponses, CreateAcademicEventErrors, ThrowOnError> => (options.client ?? client).post<CreateAcademicEventResponses, CreateAcademicEventErrors, ThrowOnError>({
+    url: '/api/academic-events',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Cancel Academic Event
+ *
+ * Cancels a confirmed event, or rejects a candidate.
+ */
+export const cancelAcademicEvent = <ThrowOnError extends boolean = false>(options: Options<CancelAcademicEventData, ThrowOnError>): RequestResult<CancelAcademicEventResponses, CancelAcademicEventErrors, ThrowOnError> => (options.client ?? client).delete<CancelAcademicEventResponses, CancelAcademicEventErrors, ThrowOnError>({ url: '/api/academic-events/{event_id}', ...options });
+
+/**
+ * Update Academic Event
+ */
+export const updateAcademicEvent = <ThrowOnError extends boolean = false>(options: Options<UpdateAcademicEventData, ThrowOnError>): RequestResult<UpdateAcademicEventResponses, UpdateAcademicEventErrors, ThrowOnError> => (options.client ?? client).patch<UpdateAcademicEventResponses, UpdateAcademicEventErrors, ThrowOnError>({
+    url: '/api/academic-events/{event_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Semester Overview
+ */
+export const getSemesterOverview = <ThrowOnError extends boolean = false>(options: Options<GetSemesterOverviewData, ThrowOnError>): RequestResult<GetSemesterOverviewResponses, GetSemesterOverviewErrors, ThrowOnError> => (options.client ?? client).get<GetSemesterOverviewResponses, GetSemesterOverviewErrors, ThrowOnError>({ url: '/api/semester-overview', ...options });

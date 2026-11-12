@@ -122,12 +122,12 @@ Course fields: `code` is normalized to single spaces and upper case ("SOEN 6441"
 | GET | `/api/captures/{id}/file` | Streams the stored file from storage (same origin, see `AUTH_SECURITY.md` section 11) with `Content-Disposition: inline`, `Content-Security-Policy: sandbox` and `Cache-Control: private, max-age=300`. Images are the re-encoded copy without EXIF; text captures have no file (404) |
 | GET | `/api/captures/{id}/pages/{n}` | Streams the page image (PNG) rendered during extraction (PDFs), with the file headers above. 404 past the page count or before rendering |
 | POST | `/api/captures/{id}/retry` | Re-runs extraction for a failed capture: status back to `received`, a new `CaptureReceived`, returns 202. 409 `conflict` unless the capture failed |
-| POST | `/api/captures/{id}/confirm` | Applies decisions per candidate |
-| GET | `/api/academic-events?from=&to=&course_id=&status=confirmed&type=` | List |
-| POST | `/api/academic-events` | Manual entry, confirmed immediately, emits `DeadlineConfirmed` |
-| PATCH | `/api/academic-events/{id}` | Edits a candidate, or a confirmed event (emits `DeadlineChanged`) |
-| DELETE | `/api/academic-events/{id}` | Cancels, emits `DeadlineCancelled` |
-| GET | `/api/semester-overview?term=2027-winter` | Events grouped by week and course with weights |
+| POST | `/api/captures/{id}/confirm` | Applies decisions per candidate, all or none: one invalid decision is a 422 (or 404 or 409) and nothing changes. 409 for a candidate that was already reviewed |
+| GET | `/api/academic-events?from=&to=&course_id=&status=confirmed&type=` | List by due date, else start time, in `[from, to)`; `status` defaults to `confirmed`; at most 500 |
+| POST | `/api/academic-events` | Manual entry, confirmed immediately, emits `DeadlineConfirmed`. Body: `type`, `title`, at least one of `due_at` and `start_at`, optional `end_at` (after the start), `all_day`, `timezone` (IANA, default `America/Toronto`), `location`, `weight_pct` (0 to 100), `course_id`. Times are UTC with an offset |
+| PATCH | `/api/academic-events/{id}` | Edits a candidate (no event), or a confirmed event (`version` plus 1, `DeadlineChanged` with the diff). 409 for rejected or cancelled events |
+| DELETE | `/api/academic-events/{id}` | Cancels a confirmed event (`version` plus 1, `DeadlineCancelled`) or rejects a candidate. 204, idempotent |
+| GET | `/api/semester-overview?term=2027-winter` | Confirmed events grouped by week (Monday start, user timezone; week 1 holds the term start) and course, with stated weights and per-course totals. Term dates come from the institution profile, else the season's months (winter January to April, summer May to August, fall September to December) |
 
 `POST /api/captures` returns `202`:
 
@@ -181,6 +181,13 @@ Course fields: `code` is normalized to single spaces and upper case ("SOEN 6441"
 ```
 
 Response `200`: `{"confirmed": ["..."], "rejected": ["..."], "merged": [{"candidate_id": "...", "target_event_id": "..."}]}`. Confirm emits `DeadlineConfirmed` per new event. A merge that changes fields on a confirmed event emits `DeadlineChanged`.
+
+- `fields` are review edits, applied before the confirm or merge.
+- A merge copies the candidate's stated `start_at`, `end_at`, `due_at`, `location` and `weight_pct` (plus `fields`) onto the target. The target keeps its title. The target must be confirmed.
+- Confirming a candidate that has `supersedes_id` merges it into that event.
+- Merged candidates end as `rejected` with `possible_duplicate_of` set to the target.
+
+`GET /api/semester-overview` returns `{term, starts_on, ends_on, timezone, weeks: [{number, starts_on, courses: [{course_id, code, weight_pct, events: [{id, type, title, when, all_day, weight_pct}]}]}], courses: [...term totals in the same shape]}`. Courseless events group under `course_id: null`.
 
 ### 3.5 Usage, streaming, health
 

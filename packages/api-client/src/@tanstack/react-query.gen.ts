@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { archiveCourse, calendarCallback, calendarConnect, calendarDisconnect, createCapture, createCourse, getCalendarStatus, getCapture, getCaptureFile, getCapturePage, getCsrfToken, getMe, googleCallback, googleLogin, health, listCaptures, listCourses, logout, logoutAll, type Options, readSettings, ready, retryCapture, updateCourse, updateSettings } from '../sdk.gen';
-import type { ArchiveCourseData, ArchiveCourseError, ArchiveCourseResponse, CalendarCallbackData, CalendarCallbackError, CalendarCallbackResponse, CalendarConnectData, CalendarConnectError, CalendarConnectResponse, CalendarDisconnectData, CalendarDisconnectError, CalendarDisconnectResponse, CreateCaptureData, CreateCaptureError, CreateCaptureResponse, CreateCourseData, CreateCourseError, CreateCourseResponse, GetCalendarStatusData, GetCalendarStatusError, GetCalendarStatusResponse, GetCaptureData, GetCaptureError, GetCaptureFileData, GetCaptureFileError, GetCapturePageData, GetCapturePageError, GetCaptureResponse, GetCsrfTokenData, GetCsrfTokenError, GetCsrfTokenResponse, GetMeData, GetMeError, GetMeResponse, GoogleCallbackData, GoogleCallbackError, GoogleCallbackResponse, GoogleLoginData, GoogleLoginError, GoogleLoginResponse, HealthData, HealthError, HealthResponse, ListCapturesData, ListCapturesError, ListCapturesResponse, ListCoursesData, ListCoursesError, ListCoursesResponse, LogoutAllData, LogoutAllError, LogoutAllResponse, LogoutData, LogoutError, LogoutResponse, ReadSettingsData, ReadSettingsError, ReadSettingsResponse, ReadyData, ReadyError, RetryCaptureData, RetryCaptureError, RetryCaptureResponse, UpdateCourseData, UpdateCourseError, UpdateCourseResponse, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse } from '../types.gen';
+import { archiveCourse, calendarCallback, calendarConnect, calendarDisconnect, cancelAcademicEvent, confirmCapture, createAcademicEvent, createCapture, createCourse, getCalendarStatus, getCapture, getCaptureFile, getCapturePage, getCsrfToken, getMe, getSemesterOverview, googleCallback, googleLogin, health, listAcademicEvents, listCaptures, listCourses, logout, logoutAll, type Options, readSettings, ready, retryCapture, updateAcademicEvent, updateCourse, updateSettings } from '../sdk.gen';
+import type { ArchiveCourseData, ArchiveCourseError, ArchiveCourseResponse, CalendarCallbackData, CalendarCallbackError, CalendarCallbackResponse, CalendarConnectData, CalendarConnectError, CalendarConnectResponse, CalendarDisconnectData, CalendarDisconnectError, CalendarDisconnectResponse, CancelAcademicEventData, CancelAcademicEventError, CancelAcademicEventResponse, ConfirmCaptureData, ConfirmCaptureError, ConfirmCaptureResponse, CreateAcademicEventData, CreateAcademicEventError, CreateAcademicEventResponse, CreateCaptureData, CreateCaptureError, CreateCaptureResponse, CreateCourseData, CreateCourseError, CreateCourseResponse, GetCalendarStatusData, GetCalendarStatusError, GetCalendarStatusResponse, GetCaptureData, GetCaptureError, GetCaptureFileData, GetCaptureFileError, GetCapturePageData, GetCapturePageError, GetCaptureResponse, GetCsrfTokenData, GetCsrfTokenError, GetCsrfTokenResponse, GetMeData, GetMeError, GetMeResponse, GetSemesterOverviewData, GetSemesterOverviewError, GetSemesterOverviewResponse, GoogleCallbackData, GoogleCallbackError, GoogleCallbackResponse, GoogleLoginData, GoogleLoginError, GoogleLoginResponse, HealthData, HealthError, HealthResponse, ListAcademicEventsData, ListAcademicEventsError, ListAcademicEventsResponse, ListCapturesData, ListCapturesError, ListCapturesResponse, ListCoursesData, ListCoursesError, ListCoursesResponse, LogoutAllData, LogoutAllError, LogoutAllResponse, LogoutData, LogoutError, LogoutResponse, ReadSettingsData, ReadSettingsError, ReadSettingsResponse, ReadyData, ReadyError, RetryCaptureData, RetryCaptureError, RetryCaptureResponse, UpdateAcademicEventData, UpdateAcademicEventError, UpdateAcademicEventResponse, UpdateCourseData, UpdateCourseError, UpdateCourseResponse, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -566,3 +566,115 @@ export const retryCaptureMutation = (options?: Partial<Options<RetryCaptureData>
     };
     return mutationOptions;
 };
+
+/**
+ * Confirm Capture
+ *
+ * Confirm, reject or merge candidates. All decisions apply, or none do.
+ */
+export const confirmCaptureMutation = (options?: Partial<Options<ConfirmCaptureData>>): UseMutationOptions<ConfirmCaptureResponse, ConfirmCaptureError, Options<ConfirmCaptureData>> => {
+    const mutationOptions: UseMutationOptions<ConfirmCaptureResponse, ConfirmCaptureError, Options<ConfirmCaptureData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await confirmCapture({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listAcademicEventsQueryKey = (options?: Options<ListAcademicEventsData>) => createQueryKey('listAcademicEvents', options);
+
+/**
+ * List Academic Events
+ *
+ * Events by due date, else start time, in [from, to).
+ */
+export const listAcademicEventsOptions = (options?: Options<ListAcademicEventsData>) => queryOptions<ListAcademicEventsResponse, ListAcademicEventsError, ListAcademicEventsResponse, ReturnType<typeof listAcademicEventsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listAcademicEvents({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listAcademicEventsQueryKey(options)
+});
+
+/**
+ * Create Academic Event
+ *
+ * Manual entry, confirmed immediately.
+ */
+export const createAcademicEventMutation = (options?: Partial<Options<CreateAcademicEventData>>): UseMutationOptions<CreateAcademicEventResponse, CreateAcademicEventError, Options<CreateAcademicEventData>> => {
+    const mutationOptions: UseMutationOptions<CreateAcademicEventResponse, CreateAcademicEventError, Options<CreateAcademicEventData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createAcademicEvent({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Cancel Academic Event
+ *
+ * Cancels a confirmed event, or rejects a candidate.
+ */
+export const cancelAcademicEventMutation = (options?: Partial<Options<CancelAcademicEventData>>): UseMutationOptions<CancelAcademicEventResponse, CancelAcademicEventError, Options<CancelAcademicEventData>> => {
+    const mutationOptions: UseMutationOptions<CancelAcademicEventResponse, CancelAcademicEventError, Options<CancelAcademicEventData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await cancelAcademicEvent({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Update Academic Event
+ */
+export const updateAcademicEventMutation = (options?: Partial<Options<UpdateAcademicEventData>>): UseMutationOptions<UpdateAcademicEventResponse, UpdateAcademicEventError, Options<UpdateAcademicEventData>> => {
+    const mutationOptions: UseMutationOptions<UpdateAcademicEventResponse, UpdateAcademicEventError, Options<UpdateAcademicEventData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateAcademicEvent({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getSemesterOverviewQueryKey = (options: Options<GetSemesterOverviewData>) => createQueryKey('getSemesterOverview', options);
+
+/**
+ * Get Semester Overview
+ */
+export const getSemesterOverviewOptions = (options: Options<GetSemesterOverviewData>) => queryOptions<GetSemesterOverviewResponse, GetSemesterOverviewError, GetSemesterOverviewResponse, ReturnType<typeof getSemesterOverviewQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getSemesterOverview({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getSemesterOverviewQueryKey(options)
+});

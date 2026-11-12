@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 class SourceRef(BaseModel):
     """Where a piece of extracted or generated content came from."""
 
-    kind: Literal["image", "pdf", "text", "dom", "ics", "chunk", "url"]
+    kind: Literal["image", "pdf", "text", "dom", "ics", "chunk", "url", "manual"]
     capture_id: UUID | None = None
     chunk_id: UUID | None = None
     page: int | None = None  # 1-based

@@ -108,3 +108,18 @@ def fake_google(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[
 async def client(fake_google: FakeGoogle) -> AsyncIterator[httpx.AsyncClient]:
     async with new_client() as c:
         yield c
+
+
+@pytest.fixture(scope="session", autouse=True)
+def no_real_models() -> Iterator[None]:
+    """Any drain may run the capture consumer for captures other tests uploaded. Its one model
+    boundary answers "nothing found" here; test_extraction swaps in its own fake per test."""
+    from studypilot.capture import consumers
+    from studypilot.capture.ai_schemas import DeadlineExtraction
+
+    async def nothing_found(*_: object, **__: object) -> DeadlineExtraction:
+        return DeadlineExtraction(candidates=[], nothing_found_reason="Test run: no model.")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(consumers, "run_structured", nothing_found)
+        yield

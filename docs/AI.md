@@ -198,7 +198,7 @@ DBOS steps called outside a workflow run as plain functions, so the API process 
 ```python
 # core/refs.py
 class SourceRef(BaseModel):
-    kind: Literal["image", "pdf", "text", "dom", "ics", "chunk", "url"]
+    kind: Literal["image", "pdf", "text", "dom", "ics", "chunk", "url", "manual"]
     capture_id: UUID | None = None
     chunk_id: UUID | None = None
     page: int | None = None                                   # 1-based

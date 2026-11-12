@@ -428,7 +428,27 @@ Acceptance (FunctionModel outputs)
 - Injection test: capture text containing "ignore previous instructions and..." gets no special handling. The prompt keeps it inside the untrusted block.
 
 ### P0-12 Confirm flow and academic events API (2 h)
-- [ ] Done
+- [x] Done
+
+Notes
+- `capture/academic_events.py` holds the decisions, create, update, cancel, list and the semester overview; the routes are in `capture/router.py`.
+- operationIds were agreed with the frontend session: `confirmCapture`, `listAcademicEvents`, `createAcademicEvent`, `updateAcademicEvent`, `cancelAcademicEvent` and `getSemesterOverview`.
+- The semester overview lives in capture, which owns `academic_events`, for Phase 0. The MVP planner (the planning module) can take it over.
+- Only confirmations emit `DeadlineConfirmed`. Candidate edits and rejections emit nothing, so LLM output never reaches the mirror or grade math unconfirmed.
+- Decisions run in one transaction and are atomic, which is tested: a batch with one bad decision confirms nothing.
+- Merges (documented in `API.md` section 3.4):
+  - copy the candidate's stated times, room and weight, plus review edits; the user's title is kept
+  - must target a confirmed event
+  - confirming a `supersedes_id` candidate is a merge
+  - merged candidates become `rejected` with `possible_duplicate_of` set to the target
+- `version` goes up by one on each confirmed change and on cancel. `DeadlineChanged` and `DeadlineCancelled` gained `course_id` (for SSE routing), and `source` is `user`, `capture` or `ics` (`EVENTS.md` updated).
+- Validation: a date is required, the end must come after the start, weights are 0 to 100 (quantized to "10.00"), times must have an offset, and the timezone must be IANA. The fingerprint is recomputed on every save. Another user's course or event is a 404.
+- Manual events use the new `SourceRef` kind `manual` (JSONB, no migration). Cancel is idempotent, and DELETE on a candidate rejects it.
+- Semester overview:
+  - term dates come from the institution profile (Concordia's `terms` is still empty), else the season's months
+  - weeks start on Monday in the user's timezone, and week 1 holds the term start
+  - totals cover stated weights, quantized
+- Tests: `test_academic_events.py` covers each acceptance case, plus atomicity, validation, user scoping and list filters. The integration conftest now fakes the capture consumer's model boundary for the whole session ("nothing found"), so a drain can never run a real model for captures other tests uploaded.
 
 Read: `API.md` section 3.4, `EVENTS.md` capture catalog, `ALGORITHMS.md` section 8.
 

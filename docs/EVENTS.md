@@ -159,8 +159,8 @@ Phase is when the event first exists. Consumers listed as "UI" only drive SSE in
 | DeadlineCaptured | capture workflow | UI | capture_id, candidate_ids, nothing_found_reason | Ph0 |
 | CaptureFailed | capture workflow | UI | capture_id, reason_code (`budget_exhausted`, `model_unavailable`, `invalid_output`, `error`) | Ph0 |
 | DeadlineConfirmed | capture API, capture.create_events_from_outline, ICS sync (auto-confirm) | calendar.mirror_deadline, planning, UI | academic_event_id, version, type, title, course_id, start_at, end_at, due_at, all_day, timezone, weight_pct | Ph0 |
-| DeadlineChanged | capture API (edit), ICS sync, confirmed re-capture | calendar.mirror_deadline, planning, UI | academic_event_id, version, changes {field: [old, new]}, source | Ph0 |
-| DeadlineCancelled | capture API, ICS sync | calendar.mirror_deadline, planning, UI | academic_event_id, version, source | Ph0 |
+| DeadlineChanged | capture API (edit), ICS sync, confirmed re-capture | calendar.mirror_deadline, planning, UI | academic_event_id, course_id, version, changes {field: [old, new]}, source (`user`, `capture` or `ics`) | Ph0 |
+| DeadlineCancelled | capture API, ICS sync | calendar.mirror_deadline, planning, UI | academic_event_id, course_id, version, source | Ph0 |
 | IcsFeedAdded | capture API | capture.sync_ics_feed | feed_id | V1 |
 | IcsFeedSynced | capture workflow | UI | feed_id, added, changed, removed | V1 |
 

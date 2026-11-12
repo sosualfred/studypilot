@@ -5,6 +5,130 @@ export type ClientOptions = {
 };
 
 /**
+ * AcademicEventIn
+ *
+ * Manual entry: confirmed immediately.
+ */
+export type AcademicEventIn = {
+    /**
+     * Course Id
+     */
+    course_id?: string | null;
+    /**
+     * Start At
+     */
+    start_at?: string | null;
+    /**
+     * End At
+     */
+    end_at?: string | null;
+    /**
+     * Due At
+     */
+    due_at?: string | null;
+    /**
+     * Location
+     */
+    location?: string | null;
+    /**
+     * Weight Pct
+     */
+    weight_pct?: number | string | null;
+    type: EventType;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * All Day
+     */
+    all_day?: boolean;
+    /**
+     * Timezone
+     */
+    timezone?: string;
+};
+
+/**
+ * AcademicEventOut
+ */
+export type AcademicEventOut = {
+    /**
+     * Id
+     */
+    id: string;
+    status: EventStatus;
+    type: EventType;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Course Id
+     */
+    course_id: string | null;
+    /**
+     * Start At
+     */
+    start_at: string | null;
+    /**
+     * End At
+     */
+    end_at: string | null;
+    /**
+     * Due At
+     */
+    due_at: string | null;
+    /**
+     * All Day
+     */
+    all_day: boolean;
+    /**
+     * Timezone
+     */
+    timezone: string;
+    /**
+     * Location
+     */
+    location: string | null;
+    /**
+     * Weight Pct
+     */
+    weight_pct: string | null;
+    source: SourceRef;
+    /**
+     * Field Confidence
+     */
+    field_confidence: {
+        [key: string]: number;
+    };
+    /**
+     * Ambiguity
+     */
+    ambiguity: string | null;
+    /**
+     * Possible Duplicate Of
+     */
+    possible_duplicate_of: string | null;
+    /**
+     * Supersedes Id
+     */
+    supersedes_id: string | null;
+    /**
+     * Capture Id
+     */
+    capture_id: string | null;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Confirmed At
+     */
+    confirmed_at: string | null;
+};
+
+/**
  * CalendarStatus
  */
 export type CalendarStatus = {
@@ -202,6 +326,34 @@ export type CapturePage = {
 export type CaptureStatus = 'received' | 'extracting' | 'extracted' | 'failed';
 
 /**
+ * ConfirmIn
+ */
+export type ConfirmIn = {
+    /**
+     * Decisions
+     */
+    decisions: Array<Decision>;
+};
+
+/**
+ * ConfirmOut
+ */
+export type ConfirmOut = {
+    /**
+     * Confirmed
+     */
+    confirmed: Array<string>;
+    /**
+     * Rejected
+     */
+    rejected: Array<string>;
+    /**
+     * Merged
+     */
+    merged: Array<Merged>;
+};
+
+/**
  * CourseIn
  */
 export type CourseIn = {
@@ -304,6 +456,70 @@ export type CsrfOut = {
 };
 
 /**
+ * Decision
+ */
+export type Decision = {
+    /**
+     * Candidate Id
+     */
+    candidate_id: string;
+    /**
+     * Action
+     */
+    action: 'confirm' | 'reject' | 'merge';
+    fields?: EventFields | null;
+    /**
+     * Target Event Id
+     */
+    target_event_id?: string | null;
+};
+
+/**
+ * EventFields
+ *
+ * Edits: omitted fields stay as they are.
+ */
+export type EventFields = {
+    /**
+     * Course Id
+     */
+    course_id?: string | null;
+    /**
+     * Start At
+     */
+    start_at?: string | null;
+    /**
+     * End At
+     */
+    end_at?: string | null;
+    /**
+     * Due At
+     */
+    due_at?: string | null;
+    /**
+     * Location
+     */
+    location?: string | null;
+    /**
+     * Weight Pct
+     */
+    weight_pct?: number | string | null;
+    type?: EventType | null;
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * All Day
+     */
+    all_day?: boolean | null;
+    /**
+     * Timezone
+     */
+    timezone?: string | null;
+};
+
+/**
  * EventStatus
  */
 export type EventStatus = 'candidate' | 'confirmed' | 'rejected' | 'cancelled';
@@ -334,6 +550,87 @@ export type MeOut = {
      */
     csrf_token: string;
     features: Features;
+};
+
+/**
+ * Merged
+ */
+export type Merged = {
+    /**
+     * Candidate Id
+     */
+    candidate_id: string;
+    /**
+     * Target Event Id
+     */
+    target_event_id: string;
+};
+
+/**
+ * OverviewCourse
+ */
+export type OverviewCourse = {
+    /**
+     * Course Id
+     */
+    course_id: string | null;
+    /**
+     * Code
+     */
+    code: string | null;
+    /**
+     * Weight Pct
+     */
+    weight_pct: string;
+    /**
+     * Events
+     */
+    events: Array<OverviewEvent>;
+};
+
+/**
+ * OverviewEvent
+ */
+export type OverviewEvent = {
+    /**
+     * Id
+     */
+    id: string;
+    type: EventType;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * When
+     */
+    when: string;
+    /**
+     * All Day
+     */
+    all_day: boolean;
+    /**
+     * Weight Pct
+     */
+    weight_pct: string | null;
+};
+
+/**
+ * OverviewWeek
+ */
+export type OverviewWeek = {
+    /**
+     * Number
+     */
+    number: number;
+    /**
+     * Starts On
+     */
+    starts_on: string;
+    /**
+     * Courses
+     */
+    courses: Array<OverviewCourse>;
 };
 
 /**
@@ -415,6 +712,36 @@ export type QuietHoursOutput = {
 };
 
 /**
+ * SemesterOverview
+ */
+export type SemesterOverview = {
+    /**
+     * Term
+     */
+    term: string;
+    /**
+     * Starts On
+     */
+    starts_on: string;
+    /**
+     * Ends On
+     */
+    ends_on: string;
+    /**
+     * Timezone
+     */
+    timezone: string;
+    /**
+     * Weeks
+     */
+    weeks: Array<OverviewWeek>;
+    /**
+     * Courses
+     */
+    courses: Array<OverviewCourse>;
+};
+
+/**
  * SettingsOut
  */
 export type SettingsOut = {
@@ -481,7 +808,7 @@ export type SourceRef = {
     /**
      * Kind
      */
-    kind: 'image' | 'pdf' | 'text' | 'dom' | 'ics' | 'chunk' | 'url';
+    kind: 'image' | 'pdf' | 'text' | 'dom' | 'ics' | 'chunk' | 'url' | 'manual';
     /**
      * Capture Id
      */
@@ -1253,3 +1580,193 @@ export type RetryCaptureResponses = {
 };
 
 export type RetryCaptureResponse = RetryCaptureResponses[keyof RetryCaptureResponses];
+
+export type ConfirmCaptureData = {
+    body: ConfirmIn;
+    path: {
+        /**
+         * Capture Id
+         */
+        capture_id: string;
+    };
+    query?: never;
+    url: '/api/captures/{capture_id}/confirm';
+};
+
+export type ConfirmCaptureErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type ConfirmCaptureError = ConfirmCaptureErrors[keyof ConfirmCaptureErrors];
+
+export type ConfirmCaptureResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConfirmOut;
+};
+
+export type ConfirmCaptureResponse = ConfirmCaptureResponses[keyof ConfirmCaptureResponses];
+
+export type ListAcademicEventsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * From
+         */
+        from?: string | null;
+        /**
+         * To
+         */
+        to?: string | null;
+        /**
+         * Course Id
+         */
+        course_id?: string | null;
+        status?: EventStatus;
+        /**
+         * Type
+         */
+        type?: EventType | null;
+    };
+    url: '/api/academic-events';
+};
+
+export type ListAcademicEventsErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type ListAcademicEventsError = ListAcademicEventsErrors[keyof ListAcademicEventsErrors];
+
+export type ListAcademicEventsResponses = {
+    /**
+     * Response List Academic Events
+     *
+     * Successful Response
+     */
+    200: Array<AcademicEventOut>;
+};
+
+export type ListAcademicEventsResponse = ListAcademicEventsResponses[keyof ListAcademicEventsResponses];
+
+export type CreateAcademicEventData = {
+    body: AcademicEventIn;
+    path?: never;
+    query?: never;
+    url: '/api/academic-events';
+};
+
+export type CreateAcademicEventErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type CreateAcademicEventError = CreateAcademicEventErrors[keyof CreateAcademicEventErrors];
+
+export type CreateAcademicEventResponses = {
+    /**
+     * Successful Response
+     */
+    201: AcademicEventOut;
+};
+
+export type CreateAcademicEventResponse = CreateAcademicEventResponses[keyof CreateAcademicEventResponses];
+
+export type CancelAcademicEventData = {
+    body?: never;
+    path: {
+        /**
+         * Event Id
+         */
+        event_id: string;
+    };
+    query?: never;
+    url: '/api/academic-events/{event_id}';
+};
+
+export type CancelAcademicEventErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type CancelAcademicEventError = CancelAcademicEventErrors[keyof CancelAcademicEventErrors];
+
+export type CancelAcademicEventResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type CancelAcademicEventResponse = CancelAcademicEventResponses[keyof CancelAcademicEventResponses];
+
+export type UpdateAcademicEventData = {
+    body: EventFields;
+    path: {
+        /**
+         * Event Id
+         */
+        event_id: string;
+    };
+    query?: never;
+    url: '/api/academic-events/{event_id}';
+};
+
+export type UpdateAcademicEventErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type UpdateAcademicEventError = UpdateAcademicEventErrors[keyof UpdateAcademicEventErrors];
+
+export type UpdateAcademicEventResponses = {
+    /**
+     * Successful Response
+     */
+    200: AcademicEventOut;
+};
+
+export type UpdateAcademicEventResponse = UpdateAcademicEventResponses[keyof UpdateAcademicEventResponses];
+
+export type GetSemesterOverviewData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Term
+         */
+        term: string;
+    };
+    url: '/api/semester-overview';
+};
+
+export type GetSemesterOverviewErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetSemesterOverviewError = GetSemesterOverviewErrors[keyof GetSemesterOverviewErrors];
+
+export type GetSemesterOverviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: SemesterOverview;
+};
+
+export type GetSemesterOverviewResponse = GetSemesterOverviewResponses[keyof GetSemesterOverviewResponses];

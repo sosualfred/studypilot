@@ -6,14 +6,27 @@ from collections.abc import AsyncIterator
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Path, Query, Request
+from fastapi import APIRouter, Header, Path, Query, Request, Response
 from fastapi.responses import StreamingResponse
+from pydantic import AwareDatetime
 from starlette.datastructures import UploadFile
 from starlette.types import Message, Receive
 
 from studypilot.auth.deps import DB, CurrentUser
-from studypilot.capture import service
-from studypilot.capture.schemas import CandidateOut, CaptureDetail, CaptureOut, CapturePage
+from studypilot.capture import academic_events, service
+from studypilot.capture.models import EventStatus, EventType
+from studypilot.capture.schemas import (
+    AcademicEventIn,
+    AcademicEventOut,
+    CandidateOut,
+    CaptureDetail,
+    CaptureOut,
+    CapturePage,
+    ConfirmIn,
+    ConfirmOut,
+    EventFields,
+    SemesterOverview,
+)
 from studypilot.capture.uploads import REQUEST_MAX_BYTES, TEXT_MAX_CHARS, check_file
 from studypilot.core.errors import FieldError, NotFound, PayloadTooLarge, ValidationFailed
 from studypilot.courses import service as courses
@@ -182,3 +195,69 @@ async def get_capture_page(
 async def retry_capture(auth: CurrentUser, capture_id: UUID, db: DB) -> CaptureOut:
     """Extract a failed capture again. 409 unless it failed."""
     return CaptureOut.model_validate(await service.retry_capture(db, auth.user.id, capture_id))
+
+
+@router.post("/captures/{capture_id}/confirm")
+async def confirm_capture(
+    auth: CurrentUser, capture_id: UUID, body: ConfirmIn, db: DB
+) -> ConfirmOut:
+    """Confirm, reject or merge candidates. All decisions apply, or none do."""
+    return await academic_events.confirm_capture(db, auth.user.id, capture_id, body.decisions)
+
+
+@router.get("/academic-events")
+async def list_academic_events(
+    auth: CurrentUser,
+    db: DB,
+    from_: Annotated[AwareDatetime | None, Query(alias="from")] = None,
+    to: AwareDatetime | None = None,
+    course_id: UUID | None = None,
+    status: EventStatus = EventStatus.confirmed,
+    type: EventType | None = None,
+) -> list[AcademicEventOut]:
+    """Events by due date, else start time, in [from, to)."""
+    async with db.begin():
+        found = await academic_events.list_events(
+            db,
+            auth.user.id,
+            start=from_,
+            end=to,
+            course_id=course_id,
+            status=status,
+            event_type=type,
+        )
+    return [AcademicEventOut.model_validate(e) for e in found]
+
+
+@router.post("/academic-events", status_code=201)
+async def create_academic_event(
+    auth: CurrentUser, data: AcademicEventIn, db: DB
+) -> AcademicEventOut:
+    """Manual entry, confirmed immediately."""
+    return AcademicEventOut.model_validate(
+        await academic_events.create_event(db, auth.user.id, data)
+    )
+
+
+@router.patch("/academic-events/{event_id}")
+async def update_academic_event(
+    auth: CurrentUser, event_id: UUID, fields: EventFields, db: DB
+) -> AcademicEventOut:
+    event = await academic_events.update_event(db, auth.user.id, event_id, fields)
+    return AcademicEventOut.model_validate(event)
+
+
+@router.delete("/academic-events/{event_id}", status_code=204)
+async def cancel_academic_event(auth: CurrentUser, event_id: UUID, db: DB) -> Response:
+    """Cancels a confirmed event, or rejects a candidate."""
+    await academic_events.cancel_event(db, auth.user.id, event_id)
+    return Response(status_code=204)
+
+
+@router.get("/semester-overview")
+async def get_semester_overview(
+    auth: CurrentUser,
+    db: DB,
+    term: Annotated[str, Query(pattern=r"^\d{4}-(winter|summer|fall)$")],
+) -> SemesterOverview:
+    return await academic_events.semester_overview(db, auth.user.id, term)
