@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./client": "./src/client.gen.ts",
     "./react-query": "./src/@tanstack/react-query.gen.ts"
   },
   "scripts": {

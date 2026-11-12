@@ -369,6 +369,20 @@ Acceptance
 ### P0-15 Web app, Phase 0 screens (5 h)
 - [ ] Done
 
+Progress (part 1 done, built by a parallel agent: app shell, sign-in, auth guard, settings)
+- Client:
+  - `web/src/lib/api.ts` configures the generated fetch client (`baseUrl` is `window.location.origin`; `fetch` is resolved lazily so test stubs apply). The package now exports it as `@studypilot/api-client/client`.
+  - A response interceptor keeps the CSRF token from `/api/me`. A request interceptor sends `X-CSRF-Token` on unsafe methods, fetching `/api/auth/csrf` once if needed. Sign-out clears the token and the query cache.
+- Routes:
+  - The `/_app` layout route guards every page except `/login`: `beforeLoad` runs `ensureQueryData(getMeOptions())`, and a `code: "unauthenticated"` error redirects to `/login?next=...`.
+  - `/login` links to `/api/auth/google/login` with a sanitized `next` and maps `error=failed` and `error=not_allowed` to short messages.
+- Settings:
+  - react-hook-form with a small hand-written zod resolver (`@hookform/resolvers` is not installed) mirroring the API bounds.
+  - PATCH sends only changed fields, and 422 `errors[]` are mapped onto form fields.
+  - Timezone is a native select over `Intl.supportedValuesOf("timeZone")`, and the style options are native checkboxes.
+- shadcn components added: `input` and `label`. Tests cover settings validation, the CSRF header on PATCH, login errors and the 401 redirect.
+- Still to build: the dashboard list, courses, capture and review, plan, usage, calendar connect on `/settings`, `useDomainEvents()` and toasts.
+
 Read: `ARCHITECTURE.md` section 10, `API.md` sections 3 and 6, `PRD.md` flows F1 and F2.
 
 Build
