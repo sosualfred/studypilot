@@ -6,15 +6,3 @@ export const STATUS_LABEL: Record<CaptureStatus, string> = {
   extracted: "Extracted",
   failed: "Failed",
 };
-
-export function formatInZone(iso: string, timeZone: string, dateOnly = false) {
-  try {
-    return new Intl.DateTimeFormat("en-CA", {
-      dateStyle: "medium",
-      ...(dateOnly ? {} : { timeStyle: "short" }),
-      timeZone,
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}

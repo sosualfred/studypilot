@@ -29,13 +29,20 @@ function renderAt(path: string) {
 }
 
 test("signed-in user sees the shell and home", async () => {
-  mockFetch({ "GET /api/me": () => json(ME) });
+  mockFetch({
+    "GET /api/me": () => json(ME),
+    "GET /api/courses": () => json([]),
+    "GET /api/academic-events": () => json([]),
+  });
   renderAt("/");
   expect(await screen.findByText("a@example.com")).toBeTruthy();
   expect(
     screen.getByRole("button", { name: "Sign out everywhere" }),
   ).toBeTruthy();
-  expect(screen.getByText(/Upcoming deadlines/)).toBeTruthy();
+  expect(
+    await screen.findByText("Nothing due in the next 14 days."),
+  ).toBeTruthy();
+  expect(screen.getByText("Google Calendar is not connected")).toBeTruthy();
 });
 
 test("guard redirects to /login with next on 401", async () => {

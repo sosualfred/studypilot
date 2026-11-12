@@ -214,7 +214,7 @@ test("detail polls every 3 seconds until extracted, with candidates in their tim
   await vi.advanceTimersByTimeAsync(3100);
   expect(await screen.findByText("Extracted")).toBeTruthy();
   expect(screen.getByText("SOEN 6441 midterm")).toBeTruthy();
-  expect(screen.getByText(/2:00 p\.m\.|2:00 PM/i)).toBeTruthy();
+  expect(screen.getByDisplayValue("14:00")).toBeTruthy(); // 18:00Z in Toronto
   const count = () =>
     calls.filter((c) => new URL(c.url).pathname === "/api/captures/cap1")
       .length;

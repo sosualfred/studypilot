@@ -4,7 +4,11 @@ import type {
   MeOut,
   SettingsOut,
 } from "@studypilot/api-client";
+import { configure } from "@testing-library/react";
 import { vi } from "vitest";
+
+// The first app render in a file loads the route chunks; in a parallel run that can pass 1 s.
+configure({ asyncUtilTimeout: 5000 });
 
 type Handler = (req: Request) => Response | Promise<Response>;
 
@@ -15,9 +19,31 @@ export function json(body: unknown, status = 200) {
   });
 }
 
+/** jsdom has no EventSource. `FakeEventSource.last.emit(...)` delivers a domain event. */
+export class FakeEventSource {
+  static last: FakeEventSource | null = null;
+  onopen: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  private listeners: ((e: MessageEvent) => void)[] = [];
+  url: string;
+  constructor(url: string) {
+    this.url = url;
+    FakeEventSource.last = this;
+  }
+  addEventListener(_type: "domain", fn: (e: MessageEvent) => void) {
+    this.listeners.push(fn);
+  }
+  close() {}
+  emit(data: Record<string, unknown>) {
+    const e = new MessageEvent("domain", { data: JSON.stringify(data) });
+    for (const fn of this.listeners) fn(e);
+  }
+}
+
 /** Stub global fetch with handlers keyed by "METHOD /path". Returns recorded requests. */
 export function mockFetch(handlers: Record<string, Handler>) {
   const calls: Request[] = [];
+  vi.stubGlobal("EventSource", FakeEventSource);
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: Request) => {

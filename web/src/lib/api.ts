@@ -21,6 +21,12 @@ export function isUnauthenticated(error: unknown): boolean {
   return (error as Problem | null)?.code === "unauthenticated";
 }
 
+/** The server's own words for an error, or `fallback`. */
+export function problemMessage(error: unknown, fallback: string): string {
+  const p = error as Problem | null;
+  return p?.detail ?? p?.title ?? fallback;
+}
+
 let configured = false;
 
 /** Same-origin client config. Safe to call more than once. */

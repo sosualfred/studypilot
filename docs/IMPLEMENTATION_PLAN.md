@@ -506,7 +506,28 @@ Progress (part 1 done, built by a parallel agent: app shell, sign-in, auth guard
   - A 409 shows "You already have this course for this term." 422 `errors[]` map to fields. Archive confirms inline, with no browser dialog.
   - The calendar section words each status, links to `/api/calendar/connect` (connect or reconnect), and offers Disconnect when active. It shows the `?calendar=connected|missing_scopes|failed` result; the values live in `features/calendar/results.ts` because of the react-refresh lint rule.
   - The test fixtures `ME` and `SETTINGS` are typed with `satisfies MeOut` and `SettingsOut`, so API drift fails `tsc`. A stale `status: "disconnected"` was caught that way.
-- Still to build: the dashboard list, capture upload and review, plan, usage, `useDomainEvents()` and toasts.
+- Part 3 (parallel agent, cherry-picked as 01eb2bc): `/capture` and the capture status page.
+  - `capture_.$id.tsx` keeps `/capture/$id` a sibling route, not nested under the form.
+  - Idempotency-Key: one `crypto.randomUUID()` per submission, held in a ref. A retry after an error reuses it; any input change or a success renews it.
+  - "Load more" uses `listCapturesInfiniteOptions` with `initialPageParam: {}`, because the generated `queryFn` throws on a null page param.
+  - Client checks: type by MIME or extension, 15 MB images, 25 MB PDFs, text 1 to 50,000 characters. The PDF page count is left to the server. "Take photo" is a second input with `capture="environment"`.
+  - The upload test checks headers and navigation, not the multipart body: `Request.formData()` hangs under jsdom with a File body.
+- Part 4: shadcn scaffold, shell, review and confirm, home, plan, usage, SSE and toasts.
+  - shadcn: `card`, `badge`, `textarea`, `table`, `alert`, `native-select` and `sonner`. The `sonner` component drops shadcn's `next-themes` import (the app has one theme), so `sonner` is the only new dependency.
+  - Shell: a sidebar on desktop and a top bar on phones with every Phase 0 route. It mounts the `<Toaster>` and `useDomainEvents()`.
+  - Review (`/capture/$id`):
+    - The image, or the PDF page from `getCapturePage`, with a numbered box per candidate bbox. A box selects its card, a focused card highlights its box, and the PDF view turns to the candidate's page.
+    - Each card edits type, course, title, start, end, due (date and time in the candidate's own timezone), all day, location and weight. It shows a confidence badge per field (amber under 0.8), the quote, ambiguity, a note when the quote was not found on the page (`field_confidence.source`), and duplicate and supersede notes that name the existing event.
+    - `features/capture/review.ts` validates (title, a due or start date, a time unless all day, end after start, weight 0 to 100 with 2 decimals) and converts wall times to UTC. All-day items use 00:00 for start and 23:59 for end and due (`ALGORITHMS.md` section 1).
+    - Confirm, reject and merge go through `confirmCapture`. A merge sends the card's edits without the title, since the target keeps its own. "Confirm N high-confidence" sends only candidates with every confidence at 0.8 or more and no ambiguity, duplicate or supersede.
+    - A failed capture shows its reason code in words and a Retry (`retryCapture`). The page still polls every 3 s while extracting.
+  - `lib/time.ts` uses `Intl.DateTimeFormat` only, no date library. `toUtc` follows the backend's zoneinfo rules (fold=0; a gap time shifts forward) and passes the `ALGORITHMS.md` section 1 golden cases, plus an ambiguous time east of UTC.
+  - Home lists confirmed events for the next 14 days ("in 3 days") and nudges to connect the calendar. Plan renders `getSemesterOverview` as one table by week and course, with term totals, a term picker (the current term by date plus the course terms) and a "This week" marker.
+  - `lib/sse.ts` opens one `EventSource` on `/api/events/stream`. Event types map to generated query `_id`s (`[{ _id }]` partially matches every query of that operation), and a reconnect after an error refetches all active queries (`EVENTS.md` section 8). Toasts: DeadlineCaptured and CaptureFailed (not on that capture's own page) and both budget events.
+  - `/usage` reads `GET /api/usage` through the hand-typed `lib/pending-api.ts`, because no backend task builds that endpoint yet. The assumed shape is `{month, total, features}`, with `budgets` rows as `{feature, limit_usd, spent_usd}`. Delete the file once `getUsage` is generated.
+  - Tests: `review.test.tsx` (the acceptance validation cases, confirm with UTC fields and the CSRF header, confirm all, merge, the bbox box), `time.test.ts`, `sse.test.tsx` and `plan.test.tsx`. Testing Library's `asyncUtilTimeout` is 5 s (set in `test-utils.ts`), because the first app render in a file can pass 1 s in a parallel run.
+  - Checked by eye at desktop and phone widths against a throwaway mock API.
+- Still to do: `GET /api/usage` on the backend (no task owns it yet), the SSE endpoint (P0-14), and the manual demo once P0-13 mirrors deadlines to Google Calendar.
 
 Read: `ARCHITECTURE.md` section 10, `API.md` sections 3 and 6, `PRD.md` flows F1 and F2.
 
