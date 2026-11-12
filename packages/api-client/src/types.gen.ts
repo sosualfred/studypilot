@@ -4,6 +4,203 @@ export type ClientOptions = {
     baseUrl: `${string}://openapi.json` | (string & {});
 };
 
+/**
+ * CalendarStatus
+ */
+export type CalendarStatus = {
+    /**
+     * Status
+     */
+    status: 'not_connected' | 'active' | 'needs_reconnect' | 'revoked';
+    /**
+     * Study Calendar Id
+     */
+    study_calendar_id?: string | null;
+    /**
+     * Busy Calendar Ids
+     */
+    busy_calendar_ids?: Array<string>;
+};
+
+/**
+ * CsrfOut
+ */
+export type CsrfOut = {
+    /**
+     * Csrf Token
+     */
+    csrf_token: string;
+};
+
+/**
+ * Features
+ */
+export type Features = {
+    /**
+     * Multi User
+     */
+    multi_user: boolean;
+};
+
+/**
+ * HTTPValidationError
+ */
+export type HttpValidationError = {
+    /**
+     * Detail
+     */
+    detail?: Array<ValidationError>;
+};
+
+/**
+ * MeOut
+ */
+export type MeOut = {
+    user: UserOut;
+    calendar: CalendarStatus;
+    /**
+     * Csrf Token
+     */
+    csrf_token: string;
+    features: Features;
+};
+
+/**
+ * QuietHours
+ */
+export type QuietHours = {
+    /**
+     * Start
+     */
+    start?: string;
+    /**
+     * End
+     */
+    end?: string;
+};
+
+/**
+ * SettingsOut
+ */
+export type SettingsOut = {
+    /**
+     * Timezone
+     */
+    timezone: string;
+    quiet_hours: QuietHours;
+    /**
+     * Max Daily Minutes
+     */
+    max_daily_minutes: number;
+    /**
+     * Session Minutes
+     */
+    session_minutes: number;
+    /**
+     * Reminder Minutes
+     */
+    reminder_minutes: number;
+    style: StyleSettings;
+    /**
+     * Desired Retention
+     */
+    desired_retention: string;
+};
+
+/**
+ * SettingsPatch
+ *
+ * Omitted fields stay as they are.
+ */
+export type SettingsPatch = {
+    /**
+     * Timezone
+     */
+    timezone?: string | null;
+    quiet_hours?: QuietHours | null;
+    /**
+     * Max Daily Minutes
+     */
+    max_daily_minutes?: number | null;
+    /**
+     * Session Minutes
+     */
+    session_minutes?: number | null;
+    /**
+     * Reminder Minutes
+     */
+    reminder_minutes?: number | null;
+    style?: StyleSettings | null;
+    /**
+     * Desired Retention
+     */
+    desired_retention?: number | string | null;
+};
+
+/**
+ * StyleSettings
+ */
+export type StyleSettings = {
+    /**
+     * Concise
+     */
+    concise?: boolean;
+    /**
+     * Avoid Em Dashes
+     */
+    avoid_em_dashes?: boolean;
+};
+
+/**
+ * UserOut
+ */
+export type UserOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Display Name
+     */
+    display_name: string | null;
+    /**
+     * Timezone
+     */
+    timezone: string;
+};
+
+/**
+ * ValidationError
+ */
+export type ValidationError = {
+    /**
+     * Location
+     */
+    loc: Array<string | number>;
+    /**
+     * Message
+     */
+    msg: string;
+    /**
+     * Error Type
+     */
+    type: string;
+    /**
+     * Input
+     */
+    input?: unknown;
+    /**
+     * Context
+     */
+    ctx?: {
+        [key: string]: unknown;
+    };
+};
+
 export type HealthData = {
     body?: never;
     path?: never;
@@ -37,3 +234,154 @@ export type ReadyResponses = {
      */
     200: unknown;
 };
+
+export type GoogleLoginData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Next
+         */
+        next?: string;
+    };
+    url: '/api/auth/google/login';
+};
+
+export type GoogleLoginErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GoogleLoginError = GoogleLoginErrors[keyof GoogleLoginErrors];
+
+export type GoogleCallbackData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Code
+         */
+        code?: string;
+        /**
+         * State
+         */
+        state?: string;
+    };
+    url: '/api/auth/google/callback';
+};
+
+export type GoogleCallbackErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GoogleCallbackError = GoogleCallbackErrors[keyof GoogleCallbackErrors];
+
+export type LogoutData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/logout';
+};
+
+export type LogoutResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type LogoutResponse = LogoutResponses[keyof LogoutResponses];
+
+export type LogoutAllData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/logout-all';
+};
+
+export type LogoutAllResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type LogoutAllResponse = LogoutAllResponses[keyof LogoutAllResponses];
+
+export type GetCsrfTokenData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/csrf';
+};
+
+export type GetCsrfTokenResponses = {
+    /**
+     * Successful Response
+     */
+    200: CsrfOut;
+};
+
+export type GetCsrfTokenResponse = GetCsrfTokenResponses[keyof GetCsrfTokenResponses];
+
+export type GetMeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/me';
+};
+
+export type GetMeResponses = {
+    /**
+     * Successful Response
+     */
+    200: MeOut;
+};
+
+export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type ReadSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/settings';
+};
+
+export type ReadSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SettingsOut;
+};
+
+export type ReadSettingsResponse = ReadSettingsResponses[keyof ReadSettingsResponses];
+
+export type UpdateSettingsData = {
+    body: SettingsPatch;
+    path?: never;
+    query?: never;
+    url: '/api/settings';
+};
+
+export type UpdateSettingsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateSettingsError = UpdateSettingsErrors[keyof UpdateSettingsErrors];
+
+export type UpdateSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SettingsOut;
+};
+
+export type UpdateSettingsResponse = UpdateSettingsResponses[keyof UpdateSettingsResponses];

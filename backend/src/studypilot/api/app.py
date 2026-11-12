@@ -8,13 +8,15 @@ import structlog
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy import Connection
 
 import studypilot.models  # noqa: F401  # pyright: ignore[reportUnusedImport]  # full metadata
 from studypilot.api.errors import install_error_handlers
 from studypilot.api.middleware import RequestContextMiddleware
+from studypilot.auth.csrf import check_origin
+from studypilot.auth.router import router as auth_router
 from studypilot.core.config import get_settings
 from studypilot.core.db import get_engine
 from studypilot.core.logging import configure_logging
@@ -22,7 +24,7 @@ from studypilot.core.logging import configure_logging
 log = structlog.get_logger("studypilot.api")
 ALEMBIC_INI = Path(__file__).resolve().parents[3] / "alembic.ini"
 
-router = APIRouter(prefix="/api")
+router = APIRouter(prefix="/api", dependencies=[Depends(check_origin)])  # every unsafe request
 
 
 @router.get("/health")
@@ -52,6 +54,9 @@ async def ready() -> JSONResponse:
     if not current:
         return JSONResponse({"status": "migrations_pending"}, status_code=503)
     return JSONResponse({"status": "ready"})
+
+
+router.include_router(auth_router)
 
 
 def create_app() -> FastAPI:

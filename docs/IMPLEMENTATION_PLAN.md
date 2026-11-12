@@ -172,7 +172,26 @@ Acceptance
 - An unknown event type or invalid payload fails in `emit` with a clear error.
 
 ### P0-05 Google sign-in and sessions (3.5 h)
-- [ ] Done
+- [x] Done
+
+Notes
+- ID tokens are verified with joserfc. Authlib 1.9.5 deprecates `authlib.jose` in favor of joserfc, which it already installs; it is now declared directly (`joserfc>=1.8.0`).
+- The code exchange is one httpx form POST. Authlib's Starlette client keeps OAuth state in a cookie session, which the `oauth_states` row replaces.
+- The callback claims the state in one `UPDATE ... RETURNING`: unused, unexpired, purpose `login`, binding hash matching. Network calls run outside database transactions.
+- CSRF: the token is `HMAC-SHA256(session token, "csrf")`, so `/api/me` and `/api/auth/csrf` can return it again; `csrf_token_hash` stores its sha256. The Origin check is a dependency of the whole `/api` router, and `CurrentUser` checks the token on unsafe methods. `AUTH_SECURITY.md` section 6 is updated.
+- `/api/me` reads the calendar status from `oauth_credentials` (`not_connected` when there is none); P0-06 adds the Study and busy calendar IDs.
+- PATCH `/api/settings` bounds were not specified, so these were chosen: `max_daily_minutes` 25 to 720, `reminder_minutes` 0 to 120, `desired_retention` 0.70 to 0.97, plus the existing `session_minutes` 25 to 50. They are documented in `API.md` section 3.1.
+- Operation IDs (generated client): `googleLogin`, `googleCallback`, `logout`, `logoutAll`, `getCsrfToken`, `getMe`, `readSettings`, `updateSettings`. The client was regenerated.
+- Shortcuts, each marked with a `ponytail:` comment:
+  - discovery and JWKS are cached per process, and the JWKS refetches on an unknown `kid`
+  - a second Google account with an existing user's email fails on `users.email` (V2 account linking)
+  - the allowlist always applies; `SP_MULTI_USER` is V2
+- Not in this task: the hourly purge of sessions and OAuth states (scheduled workflows), re-auth freshness with `max_age=0` (needed by calendar disconnect in P0-06), and rate limits (`AUTH_SECURITY.md` section 10).
+- Tests:
+  - `tests/integration/test_auth.py` covers every acceptance case, plus logout-all, the session replaced on re-sign-in, a bad signature, a wrong issuer, a wrong binding cookie and settings.
+  - `tests/unit/test_auth.py` checks the RFC 7636 PKCE vector and `safe_next`.
+  - Mutation checks: dropping the nonce check or the binding-hash condition fails the suite.
+- A real sign-in is not verified yet. It needs a Google OAuth client (type Web application) with redirect URI `http://localhost:5173/api/auth/google/callback`, plus `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` and `SP_ALLOWED_GOOGLE_EMAILS` in `.env`.
 
 Read: `AUTH_SECURITY.md` sections 2, 3, 5, 6 and 9; `API.md` section 3.1.
 

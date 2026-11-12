@@ -18,7 +18,7 @@
 1. Generate `state`, `nonce`, a PKCE `code_verifier` and a browser `binding` value (32 random bytes each, base64url).
 2. Insert an `oauth_states` row (purpose `login`, 10-minute expiry, `browser_binding_hash = sha256(binding)`).
 3. Set the cookie `__Host-sp_oauth=<binding>` (Secure, HttpOnly, SameSite=Lax, Path=/, Max-Age=600).
-4. Redirect to Google's authorization endpoint from the discovery document with `response_type=code`, `scope=openid email profile`, `state`, `nonce`, `code_challenge` (S256), `access_type=online` and `prompt=select_account`.
+4. Redirect to Google's authorization endpoint from the discovery document with `response_type=code`, `scope=openid email profile`, `state`, `nonce`, `code_challenge` (S256), `access_type=online` and `prompt=select_account`. The redirect URI is `{SP_BASE_URL}/api/auth/google/callback`; register it on the Google OAuth client. In dev it is `http://localhost:5173/api/auth/google/callback`, through the Vite proxy.
 
 `GET /api/auth/google/callback?code=&state=`
 1. Load the state row. It must be unused and unexpired, and its binding hash must match the `__Host-sp_oauth` cookie. Mark it used and clear the cookie.
@@ -61,8 +61,8 @@ Errors never reveal details in the redirect. Use `error=failed` or `error=not_al
 
 ## 6. CSRF and CORS
 
-- Synchronizer token: 32 random bytes per session, stored as `sessions.csrf_token_hash` and returned in plaintext by `/api/me` and `/api/auth/csrf`. The SPA sends `X-CSRF-Token` on POST, PUT, PATCH and DELETE. Compare hashes with `hmac.compare_digest`.
-- Origin check: unsafe methods require `Origin == SP_BASE_URL`. When `Origin` is missing, use the `Referer` origin; when both are missing, reject.
+- Synchronizer token: `HMAC-SHA256(session token, "csrf")`, base64url, one per session. Deriving it from the session token lets `/api/me` and `/api/auth/csrf` return it again without storing it; `sessions.csrf_token_hash` stores its sha256. The SPA sends `X-CSRF-Token` on POST, PUT, PATCH and DELETE. `CurrentUser` compares hashes with `hmac.compare_digest`.
+- Origin check: unsafe methods require `Origin == SP_BASE_URL`. When `Origin` is missing, use the `Referer` origin; when both are missing, reject. It runs as a dependency of the whole `/api` router, so it also covers unsafe routes without `CurrentUser`.
 - SameSite=Lax is defense in depth. Login CSRF is blocked by `state` plus the binding cookie.
 - CORS: none for the web app, which is same-origin. On `/api/ext/*` only, allow `chrome-extension://<id>` for each ID in `SP_EXTENSION_IDS`, with methods GET and POST, headers `Authorization`, `Content-Type` and `Idempotency-Key`, and no credentials.
 

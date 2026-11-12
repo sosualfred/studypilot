@@ -13,6 +13,7 @@ dependencies = [
     "fastapi>=0.162.5",
     "filetype>=1.2.0",
     "httpx>=0.28.1",
+    "joserfc>=1.8.0",
     "limits>=5.8.0",
     "pillow>=13.0.0",
     "pillow-heif>=1.8.1",

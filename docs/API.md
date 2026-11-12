@@ -55,13 +55,13 @@ RFC 9457 `application/problem+json`:
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/auth/google/login?next=/capture` | 302 to Google. Sets the `__Host-sp_oauth` binding cookie. `next` must be a relative path. |
+| GET | `/api/auth/google/login?next=/capture` | 302 to Google. Sets the `__Host-sp_oauth` binding cookie. `next` must be a same-origin relative path (`/...`, never `//...` or a backslash), otherwise 422 `validation_error`. |
 | GET | `/api/auth/google/callback?code=&state=` | Validates state, PKCE, nonce and ID token, then checks the allowlist, creates a session, sets the cookie and redirects (302) to `next`. On deny: 302 to `/login?error=not_allowed`. |
 | POST | `/api/auth/logout` | 204. Revokes the current session. |
 | POST | `/api/auth/logout-all` | 204. Revokes all of the user's sessions. |
 | GET | `/api/auth/csrf` | `{"csrf_token": "..."}` |
 | GET | `/api/me` | Current user, calendar status and CSRF token |
-| GET, PATCH | `/api/settings` | Timezone, quiet hours, max daily minutes, session minutes, reminder minutes, style, desired retention |
+| GET, PATCH | `/api/settings` | Timezone, quiet hours, max daily minutes, session minutes, reminder minutes, style, desired retention. PATCH is partial: an omitted or null field stays as it is, and an unknown field is a 422. |
 
 `GET /api/me`
 
@@ -73,6 +73,24 @@ RFC 9457 `application/problem+json`:
   "features": {"multi_user": false}
 }
 ```
+
+`calendar.status` is `not_connected`, `active`, `needs_reconnect` or `revoked`.
+
+`GET /api/settings`
+
+```json
+{
+  "timezone": "America/Toronto",
+  "quiet_hours": {"start": "23:00", "end": "07:00"},
+  "max_daily_minutes": 180,
+  "session_minutes": 45,
+  "reminder_minutes": 10,
+  "style": {"concise": true, "avoid_em_dashes": true},
+  "desired_retention": "0.90"
+}
+```
+
+PATCH bounds: `timezone` is an IANA zone, `max_daily_minutes` 25 to 720, `session_minutes` 25 to 50, `reminder_minutes` 0 to 120, `desired_retention` 0.70 to 0.97, and quiet hours are `HH:MM`.
 
 ### 3.2 Calendar connection
 
