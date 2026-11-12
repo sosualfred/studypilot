@@ -544,11 +544,11 @@ Progress (part 1 done, built by a parallel agent: app shell, sign-in, auth guard
     - A failed capture shows its reason code in words and a Retry (`retryCapture`). The page still polls every 3 s while extracting.
   - `lib/time.ts` uses `Intl.DateTimeFormat` only, no date library. `toUtc` follows the backend's zoneinfo rules (fold=0; a gap time shifts forward) and passes the `ALGORITHMS.md` section 1 golden cases, plus an ambiguous time east of UTC.
   - Home lists confirmed events for the next 14 days ("in 3 days") and nudges to connect the calendar. Plan renders `getSemesterOverview` as one table by week and course, with term totals, a term picker (the current term by date plus the course terms) and a "This week" marker.
-  - `lib/sse.ts` opens one `EventSource` on `/api/events/stream`. Event types map to generated query `_id`s (`[{ _id }]` partially matches every query of that operation), and a reconnect after an error refetches all active queries (`EVENTS.md` section 8). Toasts: DeadlineCaptured and CaptureFailed (not on that capture's own page) and both budget events.
+  - `lib/sse.ts` opens one `EventSource` on `/api/events/stream`. Event types map to generated query `_id`s (`[{ _id }]` partially matches every query of that operation), and a reconnect after an error refetches all active queries (`EVENTS.md` section 8). A non-200 reply on reconnect, such as a 502 during a deploy, closes an `EventSource` for good, so the hook opens a new one after 10 s. Checked against P0-14's message format (cca2537). Toasts: DeadlineCaptured and CaptureFailed (not on that capture's own page) and both budget events.
   - `/usage` reads the generated `getUsage` (added in 2e8cc68) for the current UTC month, the month `budgets` uses. Bars turn amber at 80% and red at 100%. It was hand-typed until the endpoint landed; that file is gone.
   - Tests: `review.test.tsx` (the acceptance validation cases, confirm with UTC fields and the CSRF header, confirm all, merge, the bbox box), `time.test.ts`, `sse.test.tsx`, `plan.test.tsx` and `usage.test.tsx`. Testing Library's `asyncUtilTimeout` is 5 s (set in `test-utils.ts`), because the first app render in a file can pass 1 s in a parallel run.
   - Checked by eye at desktop and phone widths against a throwaway mock API.
-- Still to do: the SSE endpoint (P0-14), and the manual demo, which needs a real Google OAuth client and API keys in `.env` now that P0-13 mirrors deadlines.
+- Still to do: the manual demo, which needs a real Google OAuth client and API keys in `.env` now that P0-13 mirrors deadlines.
 
 Read: `ARCHITECTURE.md` section 10, `API.md` sections 3 and 6, `PRD.md` flows F1 and F2.
 

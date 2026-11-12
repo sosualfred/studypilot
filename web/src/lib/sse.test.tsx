@@ -9,6 +9,7 @@ import { FakeEventSource, ME, json, mockFetch } from "@/test-utils";
 beforeAll(configureApiClient);
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -34,6 +35,10 @@ function renderHome() {
   return calls;
 }
 
+const eventFetches = (calls: Request[]) =>
+  calls.filter((c) => new URL(c.url).pathname === "/api/academic-events")
+    .length;
+
 const event = (type: string) => ({
   event_id: "ev1",
   type,
@@ -45,13 +50,26 @@ const event = (type: string) => ({
 test("a domain event refetches the queries it changes", async () => {
   const calls = renderHome();
   await screen.findByText("Nothing due in the next 14 days.");
-  const count = () =>
-    calls.filter((c) => new URL(c.url).pathname === "/api/academic-events")
-      .length;
-  const before = count();
+  const before = eventFetches(calls);
   expect(FakeEventSource.last?.url).toBe("/api/events/stream");
   FakeEventSource.last!.emit(event("DeadlineConfirmed"));
-  await waitFor(() => expect(count()).toBe(before + 1));
+  await waitFor(() => expect(eventFetches(calls)).toBe(before + 1));
+});
+
+test("a stream closed for good (a 502 on reconnect) reopens and refetches", async () => {
+  const calls = renderHome();
+  await screen.findByText("Nothing due in the next 14 days.");
+  const first = FakeEventSource.last!;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  first.readyState = FakeEventSource.CLOSED;
+  first.onerror!();
+  vi.advanceTimersByTime(10_000);
+  vi.useRealTimers();
+  const second = FakeEventSource.last!;
+  expect(second).not.toBe(first);
+  const before = eventFetches(calls);
+  second.onopen!();
+  await waitFor(() => expect(eventFetches(calls)).toBe(before + 1));
 });
 
 test("a failed capture shows a toast", async () => {

@@ -22,6 +22,8 @@ export function json(body: unknown, status = 200) {
 /** jsdom has no EventSource. `FakeEventSource.last.emit(...)` delivers a domain event. */
 export class FakeEventSource {
   static last: FakeEventSource | null = null;
+  static CLOSED = 2;
+  readyState = 0;
   onopen: (() => void) | null = null;
   onerror: (() => void) | null = null;
   private listeners: ((e: MessageEvent) => void)[] = [];
