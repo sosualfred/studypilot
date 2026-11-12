@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
+import { pageTitle } from "@/lib/nav";
 import { safeNext } from "@/lib/next";
 
 export const Route = createFileRoute("/login")({
@@ -7,6 +8,7 @@ export const Route = createFileRoute("/login")({
     next: typeof s.next === "string" ? s.next : undefined,
     error: typeof s.error === "string" ? s.error : undefined,
   }),
+  head: () => ({ meta: [{ title: pageTitle("Sign in") }] }),
   component: Login,
 });
 
