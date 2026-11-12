@@ -610,6 +610,11 @@ Progress (the stack is built and checked locally; the deploy needs a domain, R2,
   - The project is installed editable from `/app/src`, so `config/models.yaml`, the prompts and `alembic.ini` resolve as they do in dev.
   - Bytecode is compiled at build, because the root filesystem is read-only.
   - The api runs uvicorn with `--timeout-graceful-shutdown 5`, under Docker's 10 s stop timeout, because an open SSE stream blocks shutdown (P0-14). It also runs with `--proxy-headers --forwarded-allow-ips *`, since only Traefik can reach it.
+- Web image (c7d507e):
+  - It is built from the repo root with the per-Dockerfile ignore file `web/Dockerfile.dockerignore`, which sends only the root manifests, the lockfile, `web/` and `packages/api-client`.
+  - It runs `nginxinc/nginx-unprivileged` 1.30.6 as UID 101 on port 8080. Node 24.22.3 does the build, and both images are pinned by digest.
+  - `/healthz` returns 200 with access logging off. Hashed assets are immutable, and a missing asset is a 404 that is never cached.
+  - nginx has no `/api` location, so a misrouted API call comes back as `index.html` with a 200. If API calls ever return HTML, check the Traefik router priority first.
 - Images build on the VPS from the compose file. GHCR and CI (`ARCHITECTURE.md` section 13) wait for a git remote.
 - Compose:
   - The project is `studypilot-prod`, because the dev stack is `studypilot` and would share its `pgdata` volume.
@@ -631,6 +636,9 @@ Progress (the stack is built and checked locally; the deploy needs a domain, R2,
     - `/api/events/stream` returned the api's 401.
     - Plain HTTP got a 301 to HTTPS.
   - Traefik v3.5 could not talk to Docker 29 (`API returned a 400`) and v3.6 could. The README notes this, in case Dokploy's Traefik is older.
+- The provider data-retention review is in `infra/README.md`, checked on 2026-11-12 against the providers' own pages and linked to them. It added two setup steps:
+  - Publish the Google consent screen to "In production", because apps in "Testing" get 7-day refresh tokens.
+  - Turn off Gemini project logging, which is on by default for projects created since 2026-10-26.
 - To finish, all of which needs the user:
   - Setup: the domain and DNS, the two R2 buckets, their tokens and the lifecycle rule, the `age` key, the Google OAuth redirect URIs for the domain, and the Dokploy app with its environment (`infra/README.md`).
   - Acceptance: the P0-15 demo in production, a backup object in R2, one restore drill recorded here, and the CSP and securityheaders.com checks.

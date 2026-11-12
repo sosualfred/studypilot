@@ -25,9 +25,11 @@ Every service except `postgres` runs non-root with a read-only root filesystem, 
 5. Google OAuth client (`INTEGRATIONS.md` section 1):
    - Redirect URIs: `https://study.<domain>/api/auth/google/callback` and `https://study.<domain>/api/calendar/callback`.
    - Also enable the Calendar API.
-6. Encryption keys: `SP_ENC_KEYS={"k1":"<openssl rand -base64 32>"}` and `SP_ENC_ACTIVE_KID=k1`. Store a copy offline. Without it, the encrypted refresh tokens in a restored backup are unreadable, and the user has to reconnect the calendar.
-7. Dokploy: create a Compose app from the git repository with Compose Path `./infra/compose.prod.yml`. Leave Isolated Deployments off and do not add domains in the Domains tab: the Traefik labels are in the file, and the services join `dokploy-network` themselves.
-8. Dokploy Environment: set the variables below. Compose refuses to start when a required one is missing.
+   - Set the consent screen's publishing status to "In production". An app left in "Testing" gets refresh tokens that expire after 7 days, so the calendar would disconnect every week. A personal app can stay unverified: Google shows a warning screen at sign-in.
+6. Gemini: in Google AI Studio, turn off project logging for the API key's project. Projects created since 2026-10-26 log calls by default (see the review below).
+7. Encryption keys: `SP_ENC_KEYS={"k1":"<openssl rand -base64 32>"}` and `SP_ENC_ACTIVE_KID=k1`. Store a copy offline. Without it, the encrypted refresh tokens in a restored backup are unreadable, and the user has to reconnect the calendar.
+8. Dokploy: create a Compose app from the git repository with Compose Path `./infra/compose.prod.yml`. Leave Isolated Deployments off and do not add domains in the Domains tab: the Traefik labels are in the file, and the services join `dokploy-network` themselves.
+9. Dokploy Environment: set the variables below. Compose refuses to start when a required one is missing.
 
 ```
 STUDY_HOST=study.<domain>
@@ -111,4 +113,18 @@ Full restore on the VPS (RPO 24 hours, RTO 4 hours, `AUTH_SECURITY.md` section 1
 
 ## Provider data-retention review
 
-Pending (P0-17): filled in from the providers' official pages.
+Checked 2026-11-12 against each provider's own pages; re-check when a provider or plan changes. "Unconfirmed" means no official page said it.
+
+| Provider (what it gets) | Retention | Training use | Opt-out or zero retention | Sources |
+|---|---|---|---|---|
+| Anthropic API (captures, course text) | Inputs and outputs deleted within 30 days. Batches 29 days; Files API until deleted. | No (Commercial Terms) | Zero data retention per organization, through sales | [retention](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), [API docs](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention), [terms](https://www.anthropic.com/legal/commercial-terms) |
+| Gemini API, paid tier (verifier questions and answers) | Abuse-monitoring logs 55 days. AI Studio project logs 7 to 55 days, when on. | No, unless logs are shared into a dataset | No documented zero retention (Google points to Vertex AI). Project logging can be turned off. | [terms](https://aistudio.google.com/docs/terms), [abuse](https://aistudio.google.com/docs/usage-policies), [logs](https://aistudio.google.com/docs/logs-policy), [ZDR](https://aistudio.google.com/docs/zdr) |
+| Langfuse Cloud (traces with prompts and outputs) | Kept until deleted. The plan's window (Hobby 30 days) limits viewing, not storage. | No | A retention policy on Pro and Enterprise only; otherwise manual deletion | [retention](https://langfuse.com/docs/administration/data-retention), [privacy](https://langfuse.com/security/privacy-faq) |
+| Cloudflare R2 (objects, encrypted backups) | Until deleted or expired by a lifecycle rule | No training on customer content without consent | Customer-controlled; AES-256 at rest | [lifecycles](https://developers.cloudflare.com/r2/buckets/object-lifecycles/), [security](https://developers.cloudflare.com/r2/reference/data-security/), [AI](https://www.cloudflare.com/trust-hub/responsible-ai/) |
+| Google OAuth and Calendar (the user's calendar) | No limit set for the app, which must honor deletion requests and encrypt tokens at rest | The app may not train AI models on Workspace API data. Google's own use: unconfirmed. | Limited Use: user-facing features only, no ads, no human reading without consent | [user data policy](https://developers.google.com/terms/api-services-user-data-policy), [Workspace policy](https://developers.google.com/workspace/workspace-api-user-data-developer-policy) |
+
+- Anthropic keeps inputs and outputs flagged by its safety classifiers for up to 2 years, even under zero retention, and classifier scores for up to 7 years.
+- Gemini: abuse logs may be reviewed by authorized Google staff. Project logging is on by default for projects created since 2026-10-26 (setup step 6 turns it off). Grounding with Google Search stores data for 30 days, but the verifier does not use it.
+- Langfuse regions are isolated: EU in AWS Ireland, US in Oregon. Pick one when creating the project.
+- R2 location hints are best effort. Only a jurisdiction (`eu`, `us`, `fedramp`), chosen when the bucket is created, guarantees where data stays. None is Canadian; Canadian residency is the V2 trigger in ADR-011.
+- Google: calendar scopes are sensitive, so Limited Use applies. Calendar data may go to another provider, such as an LLM, only for a prominent user-facing feature the user agreed to. Check this before any feature sends calendar contents to a model.
