@@ -244,7 +244,7 @@ Notes
   - The integration conftest imports the worker entry module, so tests register exactly the worker's consumers.
   - Each calendar connect drains, so no events leak between tests. A leaked event once failed `test_events` after the key-rotation test.
   - `test_calendar.py` covers all 4 acceptance cases, plus scope and account checks, refresh on demand and on 401, and rotation. `tests/unit/test_calendar_client.py` covers retry classification.
-- A real connect needs the OAuth client's redirect URI `http://localhost:5173/api/calendar/callback` and the calendar scopes on the consent screen (`INTEGRATIONS.md` section 1).
+- A real connect was verified on 2026-11-12 against `just dev`, started by opening `/api/calendar/connect` directly, since the Settings button comes in P0-15. The credential is active with both calendar scopes and an encrypted refresh token, `CalendarConnected` was dispatched, `ensure_study_calendar` succeeded and `calendar_links.study_calendar_id` is set. It needs the OAuth client's redirect URI `http://localhost:5173/api/calendar/callback`, the Google Calendar API enabled and the calendar scopes on the consent screen (`INTEGRATIONS.md` section 1).
 
 Read: `AUTH_SECURITY.md` section 4, `INTEGRATIONS.md` sections 1, 2.1 and 2.7.
 
