@@ -575,6 +575,9 @@ Progress (part 1 done, built by a parallel agent: app shell, sign-in, auth guard
   - The web app has no control to delete or cancel a confirmed deadline; only the API can.
   - The capture failure copy is generic ("Something went wrong") even for setup errors.
   - The worker did not stop within 15 s of SIGTERM or SIGINT and had to be killed. DBOS recovers its workflows, but a deploy's `docker stop` will hit the same 10 s kill.
+    - Follow-up: a fresh worker stops in 0.5 to 1 s on SIGTERM, even with its stdout pipe closed, so the hang did not reproduce. It was an orphan of a stopped `just dev`.
+    - Shutdown is now bounded anyway: the first SIGINT or SIGTERM stops gracefully but force-exits after 8 s, and a second signal exits at once (`worker/__main__.py`).
+    - `just dev` now also traps SIGHUP, so closing its terminal stops its children.
 
 Read: `ARCHITECTURE.md` section 10, `API.md` sections 3 and 6, `PRD.md` flows F1 and F2.
 

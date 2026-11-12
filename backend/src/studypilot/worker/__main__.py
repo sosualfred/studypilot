@@ -1,7 +1,9 @@
 """Worker entry point: `python -m studypilot.worker`."""
 
 import asyncio
+import os
 import signal
+import threading
 
 import structlog
 from dbos import DBOS, ScheduleInput
@@ -22,6 +24,21 @@ from studypilot.events.dispatcher import run_dispatcher
 # Pinned so a restarted worker recovers workflows started by the previous release. A change to the
 # steps a workflow runs needs DBOS.patch_async() (DBOS docs, "Upgrading workflow code").
 APPLICATION_VERSION = "1"
+
+SHUTDOWN_GRACE_SECONDS = 8  # under docker stop's 10 s; DBOS recovers whatever was in flight
+
+
+def on_stop_signal(stop: asyncio.Event) -> None:
+    """First SIGINT or SIGTERM: stop gracefully, but never for longer than the grace period.
+    A second one exits at once."""
+    if stop.is_set():
+        os._exit(1)
+    stop.set()
+    # ponytail: a stopped worker hung once (2026-11-12) and it did not reproduce; bound it anyway.
+    deadline = threading.Timer(SHUTDOWN_GRACE_SECONDS, os._exit, args=(1,))
+    deadline.daemon = True  # a clean shutdown exits without waiting for it
+    deadline.start()
+
 
 # Cron in UTC. Applied at every start: entries are created or replaced by name.
 SCHEDULES: list[ScheduleInput] = [
@@ -50,7 +67,7 @@ async def run() -> None:
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, stop.set)
+        loop.add_signal_handler(sig, on_stop_signal, stop)
     try:
         await run_dispatcher(stop)
     finally:

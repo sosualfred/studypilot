@@ -29,7 +29,7 @@ down:
 # Run API (reload), worker, and Vite dev server
 dev: up
     #!/usr/bin/env bash
-    trap 'trap - INT TERM EXIT; kill 0' INT TERM EXIT
+    trap 'trap - INT TERM HUP EXIT; kill 0' INT TERM HUP EXIT
     (cd backend && exec uv run uvicorn studypilot.api.app:create_app --factory --reload --reload-dir src --timeout-graceful-shutdown 1 --port 8000) &
     (cd backend && exec uv run python -m studypilot.worker) &
     (cd web && exec pnpm dev) &
