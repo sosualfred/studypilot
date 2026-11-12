@@ -614,6 +614,393 @@
         }
       }
     },
+    "/api/courses/{course_id}/grading-scheme": {
+      "get": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Get Grading Scheme",
+        "operationId": "get_grading_scheme",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradingSchemeOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Set Grading Scheme",
+        "description": "Replace the scheme. Non-bonus weights must add up to 100.",
+        "operationId": "set_grading_scheme",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradingSchemeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradingSchemeOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses/{course_id}/results": {
+      "get": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "List Results",
+        "operationId": "list_results",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResultOut"
+                  },
+                  "title": "Response List Results"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Record Result",
+        "operationId": "record_result",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/results/{result_id}": {
+      "patch": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Update Result",
+        "operationId": "update_result",
+        "parameters": [
+          {
+            "name": "result_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Result Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Delete Result",
+        "operationId": "delete_result",
+        "parameters": [
+          {
+            "name": "result_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Result Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses/{course_id}/projection": {
+      "get": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Get Projection",
+        "description": "Grade projection with its formulas. `target` is a letter (the course's target letter by\ndefault); the per-component need is on `component_id`, else the final.",
+        "operationId": "get_projection",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target"
+            }
+          },
+          {
+            "name": "assume",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Assumption",
+              "default": "current"
+            }
+          },
+          {
+            "name": "assume_pct",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assume Pct"
+            }
+          },
+          {
+            "name": "component_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Component Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectionOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/captures": {
       "post": {
         "tags": [
@@ -1657,6 +2044,16 @@
         ],
         "title": "AcademicEventOut"
       },
+      "Assumption": {
+        "type": "string",
+        "enum": [
+          "current",
+          "perfect",
+          "custom"
+        ],
+        "title": "Assumption",
+        "description": "How the other remaining work is assumed to go (ALGORITHMS.md 2)."
+      },
       "BudgetUse": {
         "properties": {
           "feature": {
@@ -2156,6 +2553,219 @@
         ],
         "title": "CaptureStatus"
       },
+      "ComponentIn": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ComponentKind"
+          },
+          "weight_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Weight Pct"
+          },
+          "item_count": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Item Count",
+            "default": 1
+          },
+          "drop_lowest": {
+            "type": "integer",
+            "maximum": 99.0,
+            "minimum": 0.0,
+            "title": "Drop Lowest",
+            "default": 0
+          },
+          "is_bonus": {
+            "type": "boolean",
+            "title": "Is Bonus",
+            "default": false
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "weight_pct"
+        ],
+        "title": "ComponentIn",
+        "description": "A component to keep (send its `id`) or to add (no `id`)."
+      },
+      "ComponentKind": {
+        "type": "string",
+        "enum": [
+          "assignment",
+          "quiz",
+          "lab",
+          "midterm",
+          "final",
+          "project",
+          "participation",
+          "presentation",
+          "other"
+        ],
+        "title": "ComponentKind"
+      },
+      "ComponentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ComponentKind"
+          },
+          "weight_pct": {
+            "type": "string",
+            "title": "Weight Pct"
+          },
+          "item_count": {
+            "type": "integer",
+            "title": "Item Count"
+          },
+          "drop_lowest": {
+            "type": "integer",
+            "title": "Drop Lowest"
+          },
+          "is_bonus": {
+            "type": "boolean",
+            "title": "Is Bonus"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "weight_pct",
+          "item_count",
+          "drop_lowest",
+          "is_bonus",
+          "notes"
+        ],
+        "title": "ComponentOut"
+      },
+      "ComponentStanding": {
+        "properties": {
+          "component_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Component Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ComponentKind"
+          },
+          "weight_pct": {
+            "type": "string",
+            "title": "Weight Pct"
+          },
+          "is_bonus": {
+            "type": "boolean",
+            "title": "Is Bonus"
+          },
+          "graded": {
+            "type": "integer",
+            "title": "Graded"
+          },
+          "counted": {
+            "type": "integer",
+            "title": "Counted"
+          },
+          "average_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Pct"
+          },
+          "points": {
+            "type": "string",
+            "title": "Points"
+          },
+          "remaining_weight": {
+            "type": "string",
+            "title": "Remaining Weight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "component_id",
+          "name",
+          "kind",
+          "weight_pct",
+          "is_bonus",
+          "graded",
+          "counted",
+          "average_pct",
+          "points",
+          "remaining_weight"
+        ],
+        "title": "ComponentStanding"
+      },
       "ConfirmIn": {
         "properties": {
           "decisions": {
@@ -2638,6 +3248,106 @@
         ],
         "title": "Features"
       },
+      "GradingSchemeIn": {
+        "properties": {
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/ComponentIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Components"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "components"
+        ],
+        "title": "GradingSchemeIn",
+        "description": "The whole scheme in display order. A component left out is removed."
+      },
+      "GradingSchemeOut": {
+        "properties": {
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/ComponentOut"
+            },
+            "type": "array",
+            "title": "Components"
+          }
+        },
+        "type": "object",
+        "required": [
+          "components"
+        ],
+        "title": "GradingSchemeOut"
+      },
+      "LetterCutoff": {
+        "properties": {
+          "letter": {
+            "type": "string",
+            "title": "Letter"
+          },
+          "min_pct": {
+            "type": "string",
+            "title": "Min Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "letter",
+          "min_pct"
+        ],
+        "title": "LetterCutoff"
+      },
+      "LetterNeed": {
+        "properties": {
+          "letter": {
+            "type": "string",
+            "title": "Letter"
+          },
+          "min_pct": {
+            "type": "string",
+            "title": "Min Pct"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NeedStatus"
+          },
+          "needed_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needed Pct"
+          },
+          "formula": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula"
+          }
+        },
+        "type": "object",
+        "required": [
+          "letter",
+          "min_pct",
+          "status",
+          "needed_pct",
+          "formula"
+        ],
+        "title": "LetterNeed",
+        "description": "The average needed on all remaining work for this letter."
+      },
       "MeOut": {
         "properties": {
           "user": {
@@ -2682,6 +3392,15 @@
           "target_event_id"
         ],
         "title": "Merged"
+      },
+      "NeedStatus": {
+        "type": "string",
+        "enum": [
+          "secured",
+          "reachable",
+          "not_reachable"
+        ],
+        "title": "NeedStatus"
       },
       "OverviewCourse": {
         "properties": {
@@ -2873,6 +3592,119 @@
         ],
         "title": "ProblemFieldError"
       },
+      "ProjectionOut": {
+        "properties": {
+          "cutoffs": {
+            "items": {
+              "$ref": "#/components/schemas/LetterCutoff"
+            },
+            "type": "array",
+            "title": "Cutoffs"
+          },
+          "cutoffs_assumed": {
+            "type": "boolean",
+            "title": "Cutoffs Assumed"
+          },
+          "rounding_rule": {
+            "$ref": "#/components/schemas/RoundingRule"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/ComponentStanding"
+            },
+            "type": "array",
+            "title": "Components"
+          },
+          "locked_in": {
+            "type": "string",
+            "title": "Locked In"
+          },
+          "bonus": {
+            "type": "string",
+            "title": "Bonus"
+          },
+          "graded_weight": {
+            "type": "string",
+            "title": "Graded Weight"
+          },
+          "current_average_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Average Pct"
+          },
+          "remaining_weight": {
+            "type": "string",
+            "title": "Remaining Weight"
+          },
+          "max_total": {
+            "type": "string",
+            "title": "Max Total"
+          },
+          "projected_total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected Total"
+          },
+          "projected_letter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected Letter"
+          },
+          "letters": {
+            "items": {
+              "$ref": "#/components/schemas/LetterNeed"
+            },
+            "type": "array",
+            "title": "Letters"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TargetNeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "cutoffs",
+          "cutoffs_assumed",
+          "rounding_rule",
+          "components",
+          "locked_in",
+          "bonus",
+          "graded_weight",
+          "current_average_pct",
+          "remaining_weight",
+          "max_total",
+          "projected_total",
+          "projected_letter",
+          "letters",
+          "target"
+        ],
+        "title": "ProjectionOut"
+      },
       "QuietHours-Input": {
         "properties": {
           "start": {
@@ -2912,6 +3744,206 @@
           "end"
         ],
         "title": "QuietHours"
+      },
+      "ResultIn": {
+        "properties": {
+          "component_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Component Id"
+          },
+          "item_index": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Item Index",
+            "default": 1
+          },
+          "item_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Label"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Score"
+          },
+          "max_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Max Score"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "component_id",
+          "score",
+          "max_score"
+        ],
+        "title": "ResultIn"
+      },
+      "ResultOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "component_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Component Id"
+          },
+          "item_index": {
+            "type": "integer",
+            "title": "Item Index"
+          },
+          "item_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Label"
+          },
+          "score": {
+            "type": "string",
+            "title": "Score"
+          },
+          "max_score": {
+            "type": "string",
+            "title": "Max Score"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ResultSource"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Recorded At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "component_id",
+          "item_index",
+          "item_label",
+          "score",
+          "max_score",
+          "source",
+          "recorded_at"
+        ],
+        "title": "ResultOut"
+      },
+      "ResultPatch": {
+        "properties": {
+          "item_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Index"
+          },
+          "item_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Label"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "max_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Score"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ResultPatch",
+        "description": "Omitted fields stay as they are; null clears `item_label`."
+      },
+      "ResultSource": {
+        "type": "string",
+        "enum": [
+          "manual",
+          "graded_exam",
+          "import"
+        ],
+        "title": "ResultSource"
+      },
+      "RoundingRule": {
+        "type": "string",
+        "enum": [
+          "none",
+          "nearest_int",
+          "half_up_1dp"
+        ],
+        "title": "RoundingRule"
       },
       "RunOut": {
         "properties": {
@@ -3335,6 +4367,82 @@
           "avoid_em_dashes"
         ],
         "title": "StyleSettings"
+      },
+      "TargetNeed": {
+        "properties": {
+          "letter": {
+            "type": "string",
+            "title": "Letter"
+          },
+          "min_pct": {
+            "type": "string",
+            "title": "Min Pct"
+          },
+          "component_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Component Id"
+          },
+          "assume": {
+            "$ref": "#/components/schemas/Assumption"
+          },
+          "assume_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assume Pct"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NeedStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "needed_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needed Pct"
+          },
+          "formula": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula"
+          }
+        },
+        "type": "object",
+        "required": [
+          "letter",
+          "min_pct",
+          "component_id",
+          "assume",
+          "assume_pct",
+          "status",
+          "needed_pct",
+          "formula"
+        ],
+        "title": "TargetNeed",
+        "description": "The average needed on one component for the target, the rest at the assumed averages."
       },
       "UsageOut": {
         "properties": {

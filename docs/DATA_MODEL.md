@@ -170,16 +170,16 @@ grade_components -- MVP
 assessment_results -- MVP
   id uuid pk
   user_id uuid fk users
-  course_id uuid fk courses
+  course_id uuid fk courses on delete cascade
   component_id uuid fk grade_components on delete cascade
   item_index int not null                                     -- 1..item_count
   item_label text                                             -- 'A2', 'Midterm'
   score numeric(8,3) not null check (score >= 0)
   max_score numeric(8,3) not null check (max_score > 0)
-  per_question jsonb                                          -- [ExamQuestionMark] when known
+  per_question jsonb                                          -- [ExamQuestionMark] when known (V1, not created yet)
   source text not null check (source in ('manual','graded_exam','import'))
-  academic_event_id uuid null
-  recorded_at timestamptz not null
+  academic_event_id uuid null                                 -- not created yet
+  recorded_at timestamptz not null default now()
   created_at, updated_at
   unique (component_id, item_index)
 

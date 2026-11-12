@@ -41,7 +41,7 @@ Questions answered:
 - Needed average on all remaining work for target `T` (percent): `x = (T - L - B) / Wr`. If `x > 1`, the target is not reachable, so show the maximum `L + B + Wr`. If `x <= 0`, the target is already secured. If `Wr = 0`, the target is reachable only when `L + B >= T`.
 - Needed on one component `F` (usually the final), with every other remaining component assumed at `assume_j`: `x_F = (T - L - B - sum over j != F of w_j * (1 - g_j) * assume_j) / (w_F * (1 - g_F))`. `assume_j` is one of `current` (that component's `a_j`, or `A` if ungraded; the default), `perfect` (1.0) or `custom`.
 - Letter: the highest cutoff where `total >= min_pct`. The total is rounded first if the course `rounding_rule` says so. Without course cutoffs, the institution's `default_cutoffs` apply and the UI labels them "assumed".
-- Use `Decimal` throughout. Compare unrounded values and display 2 decimals.
+- Use exact arithmetic: `Fraction` built from the stored `Decimal` values. `Decimal` cannot hold a third of a component, so a target of exactly the maximum would read as just out of reach. Compare unrounded values, and display `Decimal` with 2 decimals, rounded half up (`courses/grades.py`).
 
 Golden case A (Assignments 30% n=3 k=0, Midterm 30%, Final 40%; A1 = 80%, A2 = 90%, Midterm = 70%):
 

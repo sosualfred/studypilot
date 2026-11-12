@@ -1,5 +1,6 @@
 """Courses event payloads (EVENTS.md 9)."""
 
+from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -12,3 +13,39 @@ class CourseCreated(BaseModel):
     course_id: UUID
     code: str
     term: str
+
+
+class SchemeComponent(BaseModel):
+    id: UUID
+    kind: str
+    weight_pct: Decimal
+    item_count: int
+    drop_lowest: int
+    is_bonus: bool
+
+
+@event_payload("GradingSchemeSet", aggregate="course")
+class GradingSchemeSet(BaseModel):
+    """The whole scheme after a save; it replaces the previous one."""
+
+    course_id: UUID
+    components: list[SchemeComponent]
+
+
+@event_payload("ResultRecorded", aggregate="course")
+class ResultRecorded(BaseModel):
+    """A new or edited result; consumers keep the latest per result_id."""
+
+    result_id: UUID
+    course_id: UUID
+    component_id: UUID
+    item_index: int
+    score: Decimal
+    max_score: Decimal
+
+
+@event_payload("ResultDeleted", aggregate="course")
+class ResultDeleted(BaseModel):
+    result_id: UUID
+    course_id: UUID
+    component_id: UUID

@@ -148,7 +148,8 @@ Phase is when the event first exists. Consumers listed as "UI" only drive SSE in
 | OutlineConfirmed | courses | capture.create_events_from_outline | extraction_id, course_id, events (validated AcademicEvent fields) | MVP |
 | GradingSchemeSet | courses | planning (priority inputs), UI | course_id, components (id, kind, weight_pct, item_count, drop_lowest, is_bonus) | MVP |
 | TopicsUpdated | courses | materials.retag_new_topics, UI | course_id, added, removed, renamed | MVP |
-| ResultRecorded | courses | learning.mastery (when topic-mapped), planning, UI | result_id, course_id, component_id, score, max_score, per_question (label, points, max, topic_ids) | MVP |
+| ResultRecorded | courses | learning.mastery (when topic-mapped), planning, UI | result_id, course_id, component_id, item_index, score, max_score; per_question (label, points, max, topic_ids) arrives with graded exams (V1) as an optional field. An edit emits it again; consumers keep the latest per result_id | MVP |
+| ResultDeleted | courses | learning.mastery, planning, UI | result_id, course_id, component_id | MVP |
 | ConventionNoteAdded | courses (manual or from dispute) | practice.recheck_items_for_convention, UI | course_id, note_id, rule, scope | MVP |
 | InstructorNoteAdded | courses | planning (priority), UI | note_id, course_id, academic_event_id, directives | V1 |
 | GradedExamSubmitted | courses | courses.extract_graded_exam | extraction_id, course_id, component_id | V1 |

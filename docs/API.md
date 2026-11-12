@@ -207,7 +207,7 @@ Response `200`: `{"confirmed": ["..."], "rejected": ["..."], "merged": [{"candid
 | | `GET /api/outline-extractions/{id}` | Extraction result |
 | | `POST /api/outline-extractions/{id}/confirm` | Edited payload. `OutlineConfirmed`, `GradingSchemeSet`, `TopicsUpdated` |
 | Grading | `GET, PUT /api/courses/{id}/grading-scheme` | Components. `GradingSchemeSet` |
-| | `GET, POST /api/courses/{id}/results`; `PATCH, DELETE /api/results/{id}` | `ResultRecorded` |
+| | `GET, POST /api/courses/{id}/results`; `PATCH, DELETE /api/results/{id}` | `ResultRecorded`; DELETE emits `ResultDeleted` |
 | | `GET /api/courses/{id}/projection?target=A-&assume=current` | Deterministic projection with formula breakdown |
 | Topics | `GET, POST /api/courses/{id}/topics`; `PATCH, DELETE /api/topics/{id}` | `TopicsUpdated` |
 | Conventions | `GET, POST /api/courses/{id}/convention-notes`; `PATCH /api/convention-notes/{id}` | `ConventionNoteAdded` |
@@ -242,6 +242,45 @@ Response `200`: `{"confirmed": ["..."], "rejected": ["..."], "merged": [{"candid
 | | `POST /api/plans/{id}/approve` | `PlanApproved` |
 | | `GET /api/study-sessions?from=&to=`; `PATCH /api/study-sessions/{id}` | `{status: done or missed, actual_minutes}`, `SessionCompleted` |
 | Calendar | `PUT /api/calendar/busy-calendars` | `{calendar_ids}` |
+
+### 4.1 Grading (M-01)
+
+Operation IDs: `getGradingScheme`, `setGradingScheme`, `listResults`, `recordResult`, `updateResult`, `deleteResult` and `getProjection`. Weights come back with 2 decimals and scores with 3, as stored.
+
+`PUT /api/courses/{id}/grading-scheme`
+- Body: `{components: [{id?, name, kind, weight_pct, item_count, drop_lowest, is_bonus, notes?}]}`, in display order. The response is the saved scheme, the same shape as GET.
+- It replaces the whole scheme. A component sent with its `id` is kept, with its results. One without an `id` is added. One left out is removed.
+- 422 errors:
+  - `components`: the non-bonus weights do not add up to 100. The message states the gap, for example "Weights add up to 90%, so 10% is missing."
+  - `components.N.drop_lowest`: must be below the item count.
+  - `components.N.id`: unknown or repeated.
+  - `components.N.item_count`: an item above the new count has a result.
+- 409 when a removed component has results. Delete those results first.
+- Emits `GradingSchemeSet` with the whole scheme.
+
+Results
+- `POST /api/courses/{id}/results` takes `{component_id, item_index (1 to item_count, default 1), item_label?, score, max_score}`. It returns 201 and emits `ResultRecorded`.
+  - 422 errors: `score` above `max_score`, `item_index` out of range, `component_id` not in the course.
+  - 409 when the item already has a result.
+- `PATCH /api/results/{id}` takes any of `item_index`, `item_label`, `score` and `max_score`, and emits `ResultRecorded` again.
+- `DELETE /api/results/{id}` returns 204 and emits `ResultDeleted`.
+
+`GET /api/courses/{id}/projection?target=A-&assume=current&assume_pct=85&component_id=...` follows `ALGORITHMS.md` section 2. `assume` is `current`, `perfect` or `custom`, and `custom` needs `assume_pct`. The response holds:
+- `cutoffs`, highest first, and `rounding_rule`. `cutoffs_assumed` is true when the course has no cutoffs of its own and the institution default applies; the UI labels them "assumed".
+- `components`: each component's `graded` and `counted` items, `average_pct`, `points` (locked in) and `remaining_weight`.
+- `locked_in` (L, without bonus), `bonus` (B), `graded_weight`, `current_average_pct`, `remaining_weight` and `max_total` (capped at 100).
+- `projected_total` and `projected_letter`: the remaining work at the assumed averages. Both are null when `assume=current` and nothing is graded.
+- `letters`: one entry per cutoff, with the average needed on all remaining work:
+  - `status`: `secured`, `reachable` or `not_reachable`.
+  - `needed_pct`: above 100 when not reachable, null when secured or nothing remains.
+  - `formula`, for example `(80.00 - 38.00) / 50.00 = 84.00%`.
+- `target`: the average `target` needs on `component_id`, with the other remaining work at `assume`.
+  - `target` defaults to the course's target letter. `component_id` defaults to the first final with weight left.
+  - Null when there is no target or no such component.
+  - Its `status` is null when `assume=current` and nothing is graded.
+  - The formula subtracts the assumed points too, for example `(80.00 - 38.00 - 8.50) / 40.00 = 83.75%`.
+- 409 when the course has no grading scheme.
+- 422 errors: `target` is not a cutoff letter, `assume_pct` is missing for `custom`, or `component_id` is unknown or has nothing left to grade.
 
 ## 5. V1 endpoints
 
@@ -300,7 +339,7 @@ Invalidation map (`web/src/lib/sse.ts`):
 | CalendarConnected, CalendarDisconnected | `['me']`, `['calendar-status']` |
 | CourseCreated, CourseUpdated | `['courses']` |
 | OutlineExtracted | `['outline-extractions', aggregate_id]` |
-| GradingSchemeSet, ResultRecorded | `['courses', course_id, 'grading']`, `['courses', course_id, 'projection']`, `['dashboard']` |
+| GradingSchemeSet, ResultRecorded, ResultDeleted | `['courses', course_id, 'grading']`, `['courses', course_id, 'projection']`, `['dashboard']` |
 | TopicsUpdated | `['courses', course_id, 'topics']` |
 | MaterialIndexed, MaterialFailed | `['courses', course_id, 'materials']` |
 | NotesGenerated | `['topics', aggregate_id, 'notes']` |

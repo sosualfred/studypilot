@@ -1,18 +1,42 @@
-"""Courses (API.md 3.3). Every query is scoped to the user; another user's course is a 404."""
+"""Courses, grading schemes, results and projections (API.md 3.3 and 4.1). Every query is
+scoped to the user; another user's course is a 404."""
 
+from collections import defaultdict
 from dataclasses import dataclass
+from decimal import Decimal
+from fractions import Fraction
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studypilot.core.errors import Conflict, FieldError, NotFound, ValidationFailed
 from studypilot.core.time import utc_now
-from studypilot.courses.events import CourseCreated
-from studypilot.courses.models import Course, InstitutionProfile
-from studypilot.courses.schemas import CourseIn, CoursePatch, TermInfo
+from studypilot.courses import grades
+from studypilot.courses.events import (
+    CourseCreated,
+    GradingSchemeSet,
+    ResultDeleted,
+    ResultRecorded,
+    SchemeComponent,
+)
+from studypilot.courses.models import AssessmentResult, Course, GradeComponent, InstitutionProfile
+from studypilot.courses.schemas import (
+    Assumption,
+    ComponentKind,
+    ComponentStanding,
+    CourseIn,
+    CoursePatch,
+    GradingSchemeIn,
+    LetterNeed,
+    ProjectionOut,
+    ResultIn,
+    ResultPatch,
+    TargetNeed,
+    TermInfo,
+)
 from studypilot.events import emit, new_event
 
 DEFAULT_INSTITUTION = "concordia"
@@ -138,3 +162,358 @@ async def known_terms(db: AsyncSession, user_id: UUID) -> list[TermInfo]:
         )
     )
     return sorted({t.key: t for p in profiles for t in p.terms}.values(), key=lambda t: t.starts_on)
+
+
+# Grading schemes (API.md 4.1, ALGORITHMS.md 2)
+RESULT_DUPLICATE = "uq_assessment_results_component_id_item_index"
+
+
+def _invalid(field: str, message: str) -> ValidationFailed:
+    return ValidationFailed(errors=[FieldError(field=field, message=message)])
+
+
+def _pct(value: Decimal) -> str:
+    return f"{value.normalize():f}"
+
+
+async def grading_scheme(db: AsyncSession, user_id: UUID, course_id: UUID) -> list[GradeComponent]:
+    await get_course(db, user_id, course_id)
+    return list(
+        await db.scalars(
+            select(GradeComponent)
+            .where(GradeComponent.user_id == user_id, GradeComponent.course_id == course_id)
+            .order_by(GradeComponent.position)
+        )
+    )
+
+
+def _scheme_errors(data: GradingSchemeIn) -> list[FieldError]:
+    errors: list[FieldError] = []
+    total = sum((c.weight_pct for c in data.components if not c.is_bonus), Decimal(0))
+    if total != 100:
+        gap = f"{_pct(100 - total)}% is missing" if total < 100 else f"{_pct(total - 100)}% over"
+        message = f"Weights add up to {_pct(total)}%, so {gap}. Bonus weights do not count."
+        errors.append(FieldError(field="components", message=message))
+    seen: set[UUID] = set()
+    for i, c in enumerate(data.components):
+        if c.drop_lowest >= c.item_count:
+            message = "must be less than the item count"
+            errors.append(FieldError(field=f"components.{i}.drop_lowest", message=message))
+        if c.id is not None:
+            if c.id in seen:
+                errors.append(FieldError(field=f"components.{i}.id", message="is a duplicate"))
+            seen.add(c.id)
+    return errors
+
+
+async def set_grading_scheme(
+    db: AsyncSession, user_id: UUID, course_id: UUID, data: GradingSchemeIn
+) -> list[GradeComponent]:
+    """Replace the scheme and emit GradingSchemeSet. Non-bonus weights must add up to 100. A
+    component with results cannot be removed, or shrunk below an item that has one."""
+    if errors := _scheme_errors(data):
+        raise ValidationFailed(errors=errors)
+    async with db.begin():
+        existing = {c.id: c for c in await grading_scheme(db, user_id, course_id)}
+        maxima = await db.execute(
+            select(AssessmentResult.component_id, func.max(AssessmentResult.item_index))
+            .where(AssessmentResult.user_id == user_id, AssessmentResult.course_id == course_id)
+            .group_by(AssessmentResult.component_id)
+        )
+        # Not dict(result): a Result has keys(), so dict() would read it as a mapping.
+        last_item: dict[UUID, int] = {component: n for component, n in maxima}
+        kept = {c.id for c in data.components if c.id is not None}
+        for i, c in enumerate(data.components):
+            if c.id is not None and c.id not in existing:
+                raise _invalid(f"components.{i}.id", "is not a component of this course")
+            if c.id is not None and c.item_count < last_item.get(c.id, 0):
+                message = f"item {last_item[c.id]} has a result, so keep at least that many"
+                raise _invalid(f"components.{i}.item_count", message)
+        for component in existing.values():
+            if component.id not in kept:
+                if component.id in last_item:
+                    raise Conflict(f"{component.name} has results. Delete them first.")
+                await db.delete(component)
+        rows: list[GradeComponent] = []
+        for position, c in enumerate(data.components):
+            row = existing.get(c.id) if c.id is not None else None
+            if row is None:
+                row = GradeComponent(user_id=user_id, course_id=course_id)
+                db.add(row)
+            for field, value in c.model_dump(exclude={"id"}).items():
+                setattr(row, field, value)
+            row.position = position
+            rows.append(row)
+        await db.flush()
+        event = GradingSchemeSet(
+            course_id=course_id,
+            components=[SchemeComponent.model_validate(r, from_attributes=True) for r in rows],
+        )
+        await emit(db, new_event(event, aggregate_id=course_id, user_id=user_id))
+    return rows
+
+
+# Results (LRN-1)
+
+
+async def list_results(db: AsyncSession, user_id: UUID, course_id: UUID) -> list[AssessmentResult]:
+    await get_course(db, user_id, course_id)
+    return list(
+        await db.scalars(
+            select(AssessmentResult)
+            .where(AssessmentResult.user_id == user_id, AssessmentResult.course_id == course_id)
+            .order_by(AssessmentResult.component_id, AssessmentResult.item_index)
+        )
+    )
+
+
+def _check_result(row: AssessmentResult, component: GradeComponent) -> None:
+    if row.score > row.max_score:
+        raise _invalid("score", "can be at most the maximum score")
+    if row.item_index > component.item_count:
+        raise _invalid("item_index", f"must be between 1 and {component.item_count}")
+
+
+def _recorded(row: AssessmentResult, user_id: UUID) -> Any:
+    event = ResultRecorded(
+        result_id=row.id,
+        course_id=row.course_id,
+        component_id=row.component_id,
+        item_index=row.item_index,
+        score=row.score,
+        max_score=row.max_score,
+    )
+    return new_event(event, aggregate_id=row.course_id, user_id=user_id)
+
+
+async def record_result(
+    db: AsyncSession, user_id: UUID, course_id: UUID, data: ResultIn
+) -> AssessmentResult:
+    """Insert a result and emit ResultRecorded; 409 when the item already has one."""
+    try:
+        async with db.begin():
+            await get_course(db, user_id, course_id)
+            component = await db.scalar(
+                select(GradeComponent).where(
+                    GradeComponent.id == data.component_id,
+                    GradeComponent.user_id == user_id,
+                    GradeComponent.course_id == course_id,
+                )
+            )
+            if component is None:
+                raise _invalid("component_id", "is not a component of this course")
+            row = AssessmentResult(user_id=user_id, course_id=course_id, **data.model_dump())
+            _check_result(row, component)
+            db.add(row)
+            await db.flush()
+            await emit(db, _recorded(row, user_id))
+    except IntegrityError as e:
+        if RESULT_DUPLICATE in str(e.orig):
+            raise Conflict("That item already has a result.") from None
+        raise
+    return row
+
+
+async def _result(db: AsyncSession, user_id: UUID, result_id: UUID) -> AssessmentResult:
+    row = await db.scalar(
+        select(AssessmentResult).where(
+            AssessmentResult.id == result_id, AssessmentResult.user_id == user_id
+        )
+    )
+    if row is None:
+        raise NotFound("Result not found.")
+    return row
+
+
+async def update_result(
+    db: AsyncSession, user_id: UUID, result_id: UUID, patch: ResultPatch
+) -> AssessmentResult:
+    changes: dict[str, Any] = patch.model_dump(exclude_unset=True)
+    for required in ("item_index", "score", "max_score"):
+        if required in changes and changes[required] is None:
+            raise _invalid(required, "cannot be null")
+    try:
+        async with db.begin():
+            row = await _result(db, user_id, result_id)
+            for field, value in changes.items():
+                setattr(row, field, value)
+            _check_result(row, await db.get_one(GradeComponent, row.component_id))
+            await db.flush()
+            await emit(db, _recorded(row, user_id))
+    except IntegrityError as e:
+        if RESULT_DUPLICATE in str(e.orig):
+            raise Conflict("That item already has a result.") from None
+        raise
+    return row
+
+
+async def delete_result(db: AsyncSession, user_id: UUID, result_id: UUID) -> None:
+    async with db.begin():
+        row = await _result(db, user_id, result_id)
+        await db.delete(row)
+        event = ResultDeleted(
+            result_id=row.id, course_id=row.course_id, component_id=row.component_id
+        )
+        await emit(db, new_event(event, aggregate_id=row.course_id, user_id=user_id))
+
+
+# Projection (CRS-4, CRS-5)
+
+
+def _formula(
+    target: Fraction, have: list[Fraction], over: Fraction, need: grades.Need
+) -> str | None:
+    """ "(80.00 - 38.00 - 8.50) / 40.00 = 83.75%": the target, less what is in or assumed, over
+    the weight still open."""
+    if need.needed is None:
+        return None
+    minus = "".join(f" - {grades.two_dp(h)}" for h in have if h)
+    head = f"({grades.two_dp(target)}{minus})" if minus else f"{grades.two_dp(target)}"
+    return f"{head} / {grades.two_dp(over)} = {grades.two_dp(need.needed * 100)}%"
+
+
+async def projection(
+    db: AsyncSession,
+    user_id: UUID,
+    course_id: UUID,
+    *,
+    target: str | None,
+    assume: Assumption,
+    assume_pct: Decimal | None,
+    component_id: UUID | None,
+) -> ProjectionOut:
+    """The deterministic projection (ALGORITHMS.md 2): standings, what each letter needs on all
+    remaining work, and what the target needs on one component (the final by default)."""
+    async with db.begin():
+        course = await get_course(db, user_id, course_id)
+        profile = await db.get_one(InstitutionProfile, course.institution_profile_id)
+        components = await grading_scheme(db, user_id, course_id)
+        results = await db.scalars(
+            select(AssessmentResult).where(
+                AssessmentResult.user_id == user_id, AssessmentResult.course_id == course_id
+            )
+        )
+        ratios: dict[UUID, list[Fraction]] = defaultdict(list)
+        for r in results:
+            ratios[r.component_id].append(Fraction(r.score) / Fraction(r.max_score))
+    if not components:
+        raise Conflict("Set the grading scheme first.")
+    how: grades.Assume
+    if assume == Assumption.custom:
+        if assume_pct is None:
+            raise _invalid("assume_pct", "is required when assume is custom")
+        how = Fraction(assume_pct) / 100
+    else:
+        how = "perfect" if assume == Assumption.perfect else "current"
+    cutoffs = sorted(course.letter_cutoffs or profile.default_cutoffs, key=lambda c: -c.min_pct)
+    letters_known = {c.letter for c in cutoffs}
+    if target is not None and target not in letters_known:
+        raise _invalid("target", f"must be one of {', '.join(c.letter for c in cutoffs)}")
+    # The course target may be a scale letter with no cutoff (C+ without a C+ row): no target.
+    letter = target or (course.target_letter if course.target_letter in letters_known else None)
+    s = grades.summarize(
+        [
+            grades.Component(
+                weight=c.weight_pct,
+                item_count=c.item_count,
+                drop_lowest=c.drop_lowest,
+                is_bonus=c.is_bonus,
+                results=ratios[c.id],
+            )
+            for c in components
+        ]
+    )
+    total = grades.projected_total(s, how)
+
+    letters: list[LetterNeed] = []
+    for c in cutoffs:
+        need = grades.need_on_remaining(s, Fraction(c.min_pct))
+        letters.append(
+            LetterNeed(
+                letter=c.letter,
+                min_pct=c.min_pct,
+                status=need.status,
+                needed_pct=None if need.needed is None else grades.two_dp(need.needed * 100),
+                formula=_formula(
+                    Fraction(c.min_pct), [s.locked_in, s.bonus], s.remaining_weight, need
+                ),
+            )
+        )
+
+    target_need: TargetNeed | None = None
+    index = _target_component(components, s, component_id)
+    if letter is not None and index is not None:
+        cutoff = next(c for c in cutoffs if c.letter == letter)
+        need = grades.need_on(s, index, Fraction(cutoff.min_pct), how)
+        rest = grades.expected_rest(s, how, skip=index)
+        target_need = TargetNeed(
+            letter=letter,
+            min_pct=cutoff.min_pct,
+            component_id=components[index].id,
+            assume=assume,
+            assume_pct=assume_pct if assume == Assumption.custom else None,
+            status=None if need is None else need.status,
+            needed_pct=None
+            if need is None or need.needed is None
+            else grades.two_dp(need.needed * 100),
+            formula=None
+            if need is None or rest is None
+            else _formula(
+                Fraction(cutoff.min_pct),
+                [s.locked_in, s.bonus, rest],
+                s.standings[index].remaining,
+                need,
+            ),
+        )
+
+    return ProjectionOut(
+        cutoffs=cutoffs,
+        cutoffs_assumed=not course.letter_cutoffs,
+        rounding_rule=course.rounding_rule,
+        components=[
+            ComponentStanding(
+                component_id=c.id,
+                name=c.name,
+                kind=c.kind,
+                weight_pct=c.weight_pct,
+                is_bonus=c.is_bonus,
+                graded=st.graded,
+                counted=st.counted,
+                average_pct=None if st.average is None else grades.two_dp(st.average * 100),
+                points=grades.two_dp(st.points),
+                remaining_weight=grades.two_dp(st.remaining),
+            )
+            for c, st in zip(components, s.standings, strict=True)
+        ],
+        locked_in=grades.two_dp(s.locked_in),
+        bonus=grades.two_dp(s.bonus),
+        graded_weight=grades.two_dp(s.graded_weight),
+        current_average_pct=None
+        if s.current_average is None
+        else grades.two_dp(s.current_average * 100),
+        remaining_weight=grades.two_dp(s.remaining_weight),
+        max_total=grades.two_dp(s.max_total),
+        projected_total=None if total is None else grades.two_dp(total),
+        projected_letter=None
+        if total is None
+        else grades.letter_for(total, cutoffs, course.rounding_rule),
+        letters=letters,
+        target=target_need,
+    )
+
+
+def _target_component(
+    components: list[GradeComponent], s: grades.Summary, component_id: UUID | None
+) -> int | None:
+    """The requested component, else the first final with weight still open."""
+    for i, (c, st) in enumerate(zip(components, s.standings, strict=True)):
+        open_weight = not c.is_bonus and st.remaining > 0
+        if component_id is not None and c.id == component_id:
+            if not open_weight:
+                raise _invalid("component_id", "has nothing left to grade")
+            return i
+        if component_id is None and c.kind == ComponentKind.final and open_weight:
+            return i
+    if component_id is not None:
+        raise _invalid("component_id", "is not a component of this course")
+    return None

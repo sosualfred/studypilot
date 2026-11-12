@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { ArchiveCourseData, ArchiveCourseErrors, ArchiveCourseResponses, CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, CancelAcademicEventData, CancelAcademicEventErrors, CancelAcademicEventResponses, ConfirmCaptureData, ConfirmCaptureErrors, ConfirmCaptureResponses, CreateAcademicEventData, CreateAcademicEventErrors, CreateAcademicEventResponses, CreateCaptureData, CreateCaptureErrors, CreateCaptureResponses, CreateCourseData, CreateCourseErrors, CreateCourseResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCaptureData, GetCaptureErrors, GetCaptureFileData, GetCaptureFileErrors, GetCaptureFileResponses, GetCapturePageData, GetCapturePageErrors, GetCapturePageResponses, GetCaptureResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetMeData, GetMeErrors, GetMeResponses, GetSemesterOverviewData, GetSemesterOverviewErrors, GetSemesterOverviewResponses, GetUsageData, GetUsageErrors, GetUsageResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, ListAcademicEventsData, ListAcademicEventsErrors, ListAcademicEventsResponses, ListCapturesData, ListCapturesErrors, ListCapturesResponses, ListCoursesData, ListCoursesErrors, ListCoursesResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, RetryCaptureData, RetryCaptureErrors, RetryCaptureResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponses, UpdateAcademicEventData, UpdateAcademicEventErrors, UpdateAcademicEventResponses, UpdateCourseData, UpdateCourseErrors, UpdateCourseResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses } from './types.gen';
+import type { ArchiveCourseData, ArchiveCourseErrors, ArchiveCourseResponses, CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, CancelAcademicEventData, CancelAcademicEventErrors, CancelAcademicEventResponses, ConfirmCaptureData, ConfirmCaptureErrors, ConfirmCaptureResponses, CreateAcademicEventData, CreateAcademicEventErrors, CreateAcademicEventResponses, CreateCaptureData, CreateCaptureErrors, CreateCaptureResponses, CreateCourseData, CreateCourseErrors, CreateCourseResponses, DeleteResultData, DeleteResultErrors, DeleteResultResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCaptureData, GetCaptureErrors, GetCaptureFileData, GetCaptureFileErrors, GetCaptureFileResponses, GetCapturePageData, GetCapturePageErrors, GetCapturePageResponses, GetCaptureResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetGradingSchemeData, GetGradingSchemeErrors, GetGradingSchemeResponses, GetMeData, GetMeErrors, GetMeResponses, GetProjectionData, GetProjectionErrors, GetProjectionResponses, GetSemesterOverviewData, GetSemesterOverviewErrors, GetSemesterOverviewResponses, GetUsageData, GetUsageErrors, GetUsageResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, ListAcademicEventsData, ListAcademicEventsErrors, ListAcademicEventsResponses, ListCapturesData, ListCapturesErrors, ListCapturesResponses, ListCoursesData, ListCoursesErrors, ListCoursesResponses, ListResultsData, ListResultsErrors, ListResultsResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, RecordResultData, RecordResultErrors, RecordResultResponses, RetryCaptureData, RetryCaptureErrors, RetryCaptureResponses, SetGradingSchemeData, SetGradingSchemeErrors, SetGradingSchemeResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponses, UpdateAcademicEventData, UpdateAcademicEventErrors, UpdateAcademicEventResponses, UpdateCourseData, UpdateCourseErrors, UpdateCourseResponses, UpdateResultData, UpdateResultErrors, UpdateResultResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -134,6 +134,67 @@ export const updateCourse = <ThrowOnError extends boolean = false>(options: Opti
         ...options.headers
     }
 });
+
+/**
+ * Get Grading Scheme
+ */
+export const getGradingScheme = <ThrowOnError extends boolean = false>(options: Options<GetGradingSchemeData, ThrowOnError>): RequestResult<GetGradingSchemeResponses, GetGradingSchemeErrors, ThrowOnError> => (options.client ?? client).get<GetGradingSchemeResponses, GetGradingSchemeErrors, ThrowOnError>({ url: '/api/courses/{course_id}/grading-scheme', ...options });
+
+/**
+ * Set Grading Scheme
+ *
+ * Replace the scheme. Non-bonus weights must add up to 100.
+ */
+export const setGradingScheme = <ThrowOnError extends boolean = false>(options: Options<SetGradingSchemeData, ThrowOnError>): RequestResult<SetGradingSchemeResponses, SetGradingSchemeErrors, ThrowOnError> => (options.client ?? client).put<SetGradingSchemeResponses, SetGradingSchemeErrors, ThrowOnError>({
+    url: '/api/courses/{course_id}/grading-scheme',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Results
+ */
+export const listResults = <ThrowOnError extends boolean = false>(options: Options<ListResultsData, ThrowOnError>): RequestResult<ListResultsResponses, ListResultsErrors, ThrowOnError> => (options.client ?? client).get<ListResultsResponses, ListResultsErrors, ThrowOnError>({ url: '/api/courses/{course_id}/results', ...options });
+
+/**
+ * Record Result
+ */
+export const recordResult = <ThrowOnError extends boolean = false>(options: Options<RecordResultData, ThrowOnError>): RequestResult<RecordResultResponses, RecordResultErrors, ThrowOnError> => (options.client ?? client).post<RecordResultResponses, RecordResultErrors, ThrowOnError>({
+    url: '/api/courses/{course_id}/results',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete Result
+ */
+export const deleteResult = <ThrowOnError extends boolean = false>(options: Options<DeleteResultData, ThrowOnError>): RequestResult<DeleteResultResponses, DeleteResultErrors, ThrowOnError> => (options.client ?? client).delete<DeleteResultResponses, DeleteResultErrors, ThrowOnError>({ url: '/api/results/{result_id}', ...options });
+
+/**
+ * Update Result
+ */
+export const updateResult = <ThrowOnError extends boolean = false>(options: Options<UpdateResultData, ThrowOnError>): RequestResult<UpdateResultResponses, UpdateResultErrors, ThrowOnError> => (options.client ?? client).patch<UpdateResultResponses, UpdateResultErrors, ThrowOnError>({
+    url: '/api/results/{result_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Projection
+ *
+ * Grade projection with its formulas. `target` is a letter (the course's target letter by
+ * default); the per-component need is on `component_id`, else the final.
+ */
+export const getProjection = <ThrowOnError extends boolean = false>(options: Options<GetProjectionData, ThrowOnError>): RequestResult<GetProjectionResponses, GetProjectionErrors, ThrowOnError> => (options.client ?? client).get<GetProjectionResponses, GetProjectionErrors, ThrowOnError>({ url: '/api/courses/{course_id}/projection', ...options });
 
 /**
  * List Captures

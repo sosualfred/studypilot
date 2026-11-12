@@ -129,6 +129,13 @@ export type AcademicEventOut = {
 };
 
 /**
+ * Assumption
+ *
+ * How the other remaining work is assumed to go (ALGORITHMS.md 2).
+ */
+export type Assumption = 'current' | 'perfect' | 'custom';
+
+/**
  * BudgetUse
  */
 export type BudgetUse = {
@@ -342,6 +349,126 @@ export type CapturePage = {
  * CaptureStatus
  */
 export type CaptureStatus = 'received' | 'extracting' | 'extracted' | 'failed';
+
+/**
+ * ComponentIn
+ *
+ * A component to keep (send its `id`) or to add (no `id`).
+ */
+export type ComponentIn = {
+    /**
+     * Id
+     */
+    id?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    kind: ComponentKind;
+    /**
+     * Weight Pct
+     */
+    weight_pct: number | string;
+    /**
+     * Item Count
+     */
+    item_count?: number;
+    /**
+     * Drop Lowest
+     */
+    drop_lowest?: number;
+    /**
+     * Is Bonus
+     */
+    is_bonus?: boolean;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+};
+
+/**
+ * ComponentKind
+ */
+export type ComponentKind = 'assignment' | 'quiz' | 'lab' | 'midterm' | 'final' | 'project' | 'participation' | 'presentation' | 'other';
+
+/**
+ * ComponentOut
+ */
+export type ComponentOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    kind: ComponentKind;
+    /**
+     * Weight Pct
+     */
+    weight_pct: string;
+    /**
+     * Item Count
+     */
+    item_count: number;
+    /**
+     * Drop Lowest
+     */
+    drop_lowest: number;
+    /**
+     * Is Bonus
+     */
+    is_bonus: boolean;
+    /**
+     * Notes
+     */
+    notes: string | null;
+};
+
+/**
+ * ComponentStanding
+ */
+export type ComponentStanding = {
+    /**
+     * Component Id
+     */
+    component_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    kind: ComponentKind;
+    /**
+     * Weight Pct
+     */
+    weight_pct: string;
+    /**
+     * Is Bonus
+     */
+    is_bonus: boolean;
+    /**
+     * Graded
+     */
+    graded: number;
+    /**
+     * Counted
+     */
+    counted: number;
+    /**
+     * Average Pct
+     */
+    average_pct: string | null;
+    /**
+     * Points
+     */
+    points: string;
+    /**
+     * Remaining Weight
+     */
+    remaining_weight: string;
+};
 
 /**
  * ConfirmIn
@@ -558,6 +685,67 @@ export type Features = {
 };
 
 /**
+ * GradingSchemeIn
+ *
+ * The whole scheme in display order. A component left out is removed.
+ */
+export type GradingSchemeIn = {
+    /**
+     * Components
+     */
+    components: Array<ComponentIn>;
+};
+
+/**
+ * GradingSchemeOut
+ */
+export type GradingSchemeOut = {
+    /**
+     * Components
+     */
+    components: Array<ComponentOut>;
+};
+
+/**
+ * LetterCutoff
+ */
+export type LetterCutoff = {
+    /**
+     * Letter
+     */
+    letter: string;
+    /**
+     * Min Pct
+     */
+    min_pct: string;
+};
+
+/**
+ * LetterNeed
+ *
+ * The average needed on all remaining work for this letter.
+ */
+export type LetterNeed = {
+    /**
+     * Letter
+     */
+    letter: string;
+    /**
+     * Min Pct
+     */
+    min_pct: string;
+    status: NeedStatus;
+    /**
+     * Needed Pct
+     */
+    needed_pct: string | null;
+    /**
+     * Formula
+     */
+    formula: string | null;
+};
+
+/**
  * MeOut
  */
 export type MeOut = {
@@ -583,6 +771,11 @@ export type Merged = {
      */
     target_event_id: string;
 };
+
+/**
+ * NeedStatus
+ */
+export type NeedStatus = 'secured' | 'reachable' | 'not_reachable';
 
 /**
  * OverviewCourse
@@ -702,6 +895,62 @@ export type ProblemFieldError = {
 };
 
 /**
+ * ProjectionOut
+ */
+export type ProjectionOut = {
+    /**
+     * Cutoffs
+     */
+    cutoffs: Array<LetterCutoff>;
+    /**
+     * Cutoffs Assumed
+     */
+    cutoffs_assumed: boolean;
+    rounding_rule: RoundingRule;
+    /**
+     * Components
+     */
+    components: Array<ComponentStanding>;
+    /**
+     * Locked In
+     */
+    locked_in: string;
+    /**
+     * Bonus
+     */
+    bonus: string;
+    /**
+     * Graded Weight
+     */
+    graded_weight: string;
+    /**
+     * Current Average Pct
+     */
+    current_average_pct: string | null;
+    /**
+     * Remaining Weight
+     */
+    remaining_weight: string;
+    /**
+     * Max Total
+     */
+    max_total: string;
+    /**
+     * Projected Total
+     */
+    projected_total: string | null;
+    /**
+     * Projected Letter
+     */
+    projected_letter: string | null;
+    /**
+     * Letters
+     */
+    letters: Array<LetterNeed>;
+    target: TargetNeed | null;
+};
+
+/**
  * QuietHours
  */
 export type QuietHoursInput = {
@@ -728,6 +977,101 @@ export type QuietHoursOutput = {
      */
     end: string;
 };
+
+/**
+ * ResultIn
+ */
+export type ResultIn = {
+    /**
+     * Component Id
+     */
+    component_id: string;
+    /**
+     * Item Index
+     */
+    item_index?: number;
+    /**
+     * Item Label
+     */
+    item_label?: string | null;
+    /**
+     * Score
+     */
+    score: number | string;
+    /**
+     * Max Score
+     */
+    max_score: number | string;
+};
+
+/**
+ * ResultOut
+ */
+export type ResultOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Component Id
+     */
+    component_id: string;
+    /**
+     * Item Index
+     */
+    item_index: number;
+    /**
+     * Item Label
+     */
+    item_label: string | null;
+    /**
+     * Score
+     */
+    score: string;
+    /**
+     * Max Score
+     */
+    max_score: string;
+    source: ResultSource;
+    /**
+     * Recorded At
+     */
+    recorded_at: string;
+};
+
+/**
+ * ResultPatch
+ *
+ * Omitted fields stay as they are; null clears `item_label`.
+ */
+export type ResultPatch = {
+    /**
+     * Item Index
+     */
+    item_index?: number | null;
+    /**
+     * Item Label
+     */
+    item_label?: string | null;
+    /**
+     * Score
+     */
+    score?: number | string | null;
+    /**
+     * Max Score
+     */
+    max_score?: number | string | null;
+};
+
+/**
+ * ResultSource
+ */
+export type ResultSource = 'manual' | 'graded_exam' | 'import';
+
+/**
+ * RoundingRule
+ */
+export type RoundingRule = 'none' | 'nearest_int' | 'half_up_1dp';
 
 /**
  * RunOut
@@ -935,6 +1279,40 @@ export type StyleSettingsOutput = {
      * Avoid Em Dashes
      */
     avoid_em_dashes: boolean;
+};
+
+/**
+ * TargetNeed
+ *
+ * The average needed on one component for the target, the rest at the assumed averages.
+ */
+export type TargetNeed = {
+    /**
+     * Letter
+     */
+    letter: string;
+    /**
+     * Min Pct
+     */
+    min_pct: string;
+    /**
+     * Component Id
+     */
+    component_id: string;
+    assume: Assumption;
+    /**
+     * Assume Pct
+     */
+    assume_pct: string | null;
+    status: NeedStatus | null;
+    /**
+     * Needed Pct
+     */
+    needed_pct: string | null;
+    /**
+     * Formula
+     */
+    formula: string | null;
 };
 
 /**
@@ -1464,6 +1842,232 @@ export type UpdateCourseResponses = {
 };
 
 export type UpdateCourseResponse = UpdateCourseResponses[keyof UpdateCourseResponses];
+
+export type GetGradingSchemeData = {
+    body?: never;
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/courses/{course_id}/grading-scheme';
+};
+
+export type GetGradingSchemeErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetGradingSchemeError = GetGradingSchemeErrors[keyof GetGradingSchemeErrors];
+
+export type GetGradingSchemeResponses = {
+    /**
+     * Successful Response
+     */
+    200: GradingSchemeOut;
+};
+
+export type GetGradingSchemeResponse = GetGradingSchemeResponses[keyof GetGradingSchemeResponses];
+
+export type SetGradingSchemeData = {
+    body: GradingSchemeIn;
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/courses/{course_id}/grading-scheme';
+};
+
+export type SetGradingSchemeErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type SetGradingSchemeError = SetGradingSchemeErrors[keyof SetGradingSchemeErrors];
+
+export type SetGradingSchemeResponses = {
+    /**
+     * Successful Response
+     */
+    200: GradingSchemeOut;
+};
+
+export type SetGradingSchemeResponse = SetGradingSchemeResponses[keyof SetGradingSchemeResponses];
+
+export type ListResultsData = {
+    body?: never;
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/courses/{course_id}/results';
+};
+
+export type ListResultsErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type ListResultsError = ListResultsErrors[keyof ListResultsErrors];
+
+export type ListResultsResponses = {
+    /**
+     * Response List Results
+     *
+     * Successful Response
+     */
+    200: Array<ResultOut>;
+};
+
+export type ListResultsResponse = ListResultsResponses[keyof ListResultsResponses];
+
+export type RecordResultData = {
+    body: ResultIn;
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/courses/{course_id}/results';
+};
+
+export type RecordResultErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type RecordResultError = RecordResultErrors[keyof RecordResultErrors];
+
+export type RecordResultResponses = {
+    /**
+     * Successful Response
+     */
+    201: ResultOut;
+};
+
+export type RecordResultResponse = RecordResultResponses[keyof RecordResultResponses];
+
+export type DeleteResultData = {
+    body?: never;
+    path: {
+        /**
+         * Result Id
+         */
+        result_id: string;
+    };
+    query?: never;
+    url: '/api/results/{result_id}';
+};
+
+export type DeleteResultErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type DeleteResultError = DeleteResultErrors[keyof DeleteResultErrors];
+
+export type DeleteResultResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteResultResponse = DeleteResultResponses[keyof DeleteResultResponses];
+
+export type UpdateResultData = {
+    body: ResultPatch;
+    path: {
+        /**
+         * Result Id
+         */
+        result_id: string;
+    };
+    query?: never;
+    url: '/api/results/{result_id}';
+};
+
+export type UpdateResultErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type UpdateResultError = UpdateResultErrors[keyof UpdateResultErrors];
+
+export type UpdateResultResponses = {
+    /**
+     * Successful Response
+     */
+    200: ResultOut;
+};
+
+export type UpdateResultResponse = UpdateResultResponses[keyof UpdateResultResponses];
+
+export type GetProjectionData = {
+    body?: never;
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query?: {
+        /**
+         * Target
+         */
+        target?: string | null;
+        assume?: Assumption;
+        /**
+         * Assume Pct
+         */
+        assume_pct?: number | string | null;
+        /**
+         * Component Id
+         */
+        component_id?: string | null;
+    };
+    url: '/api/courses/{course_id}/projection';
+};
+
+export type GetProjectionErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetProjectionError = GetProjectionErrors[keyof GetProjectionErrors];
+
+export type GetProjectionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProjectionOut;
+};
+
+export type GetProjectionResponse = GetProjectionResponses[keyof GetProjectionResponses];
 
 export type ListCapturesData = {
     body?: never;

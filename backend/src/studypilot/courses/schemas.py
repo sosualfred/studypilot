@@ -2,10 +2,56 @@
 
 from datetime import date, datetime
 from decimal import Decimal
+from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
+
+class AiPolicy(StrEnum):
+    allowed = "allowed"
+    limited = "limited"
+    prohibited = "prohibited"
+    unknown = "unknown"
+
+
+class RoundingRule(StrEnum):
+    none = "none"
+    nearest_int = "nearest_int"
+    half_up_1dp = "half_up_1dp"
+
+
+class ComponentKind(StrEnum):
+    assignment = "assignment"
+    quiz = "quiz"
+    lab = "lab"
+    midterm = "midterm"
+    final = "final"
+    project = "project"
+    participation = "participation"
+    presentation = "presentation"
+    other = "other"
+
+
+class ResultSource(StrEnum):
+    manual = "manual"
+    graded_exam = "graded_exam"
+    import_ = "import"
+
+
+class NeedStatus(StrEnum):
+    secured = "secured"
+    reachable = "reachable"
+    not_reachable = "not_reachable"
+
+
+class Assumption(StrEnum):
+    """How the other remaining work is assumed to go (ALGORITHMS.md 2)."""
+
+    current = "current"  # each component's average, or the course average when ungraded
+    perfect = "perfect"
+    custom = "custom"  # assume_pct
 
 
 class GradeStep(BaseModel):
@@ -88,3 +134,152 @@ class CourseOut(BaseModel):
     target_letter: str | None
     ai_policy: str
     created_at: datetime
+
+
+# Grading schemes, results and projections (API.md 4.1)
+Name = Annotated[str, Field(min_length=1, max_length=100)]
+# Quantized to the column scale, so a value reads back the way it was saved ("30" -> "30.00").
+Pct = Annotated[
+    Decimal,
+    Field(ge=0, le=100, max_digits=5, decimal_places=2),
+    AfterValidator(lambda v: v.quantize(Decimal("0.01"))),
+]
+Score = Annotated[
+    Decimal,
+    Field(ge=0, max_digits=8, decimal_places=3),
+    AfterValidator(lambda v: v.quantize(Decimal("0.001"))),
+]
+MaxScore = Annotated[
+    Decimal,
+    Field(gt=0, max_digits=8, decimal_places=3),
+    AfterValidator(lambda v: v.quantize(Decimal("0.001"))),
+]
+ItemIndex = Annotated[int, Field(ge=1, le=100)]
+Label = Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class ComponentIn(BaseModel):
+    """A component to keep (send its `id`) or to add (no `id`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID | None = None
+    name: Name
+    kind: ComponentKind
+    weight_pct: Pct
+    item_count: ItemIndex = 1
+    drop_lowest: Annotated[int, Field(ge=0, le=99)] = 0
+    is_bonus: bool = False
+    notes: Annotated[str, Field(max_length=1000)] | None = None
+
+
+class GradingSchemeIn(BaseModel):
+    """The whole scheme in display order. A component left out is removed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    components: Annotated[list[ComponentIn], Field(max_length=50)]
+
+
+class ComponentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    kind: ComponentKind
+    weight_pct: Decimal
+    item_count: int
+    drop_lowest: int
+    is_bonus: bool
+    notes: str | None
+
+
+class GradingSchemeOut(BaseModel):
+    components: list[ComponentOut]
+
+
+class ResultIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    component_id: UUID
+    item_index: ItemIndex = 1
+    item_label: Label | None = None
+    score: Score
+    max_score: MaxScore
+
+
+class ResultPatch(BaseModel):
+    """Omitted fields stay as they are; null clears `item_label`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    item_index: ItemIndex | None = None
+    item_label: Label | None = None
+    score: Score | None = None
+    max_score: MaxScore | None = None
+
+
+class ResultOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    component_id: UUID
+    item_index: int
+    item_label: str | None
+    score: Decimal
+    max_score: Decimal
+    source: ResultSource
+    recorded_at: datetime
+
+
+class ComponentStanding(BaseModel):
+    component_id: UUID
+    name: str
+    kind: ComponentKind
+    weight_pct: Decimal
+    is_bonus: bool
+    graded: int  # items with a result
+    counted: int  # after drop-lowest
+    average_pct: Decimal | None  # of the counted items
+    points: Decimal  # locked in: weight x graded fraction x average
+    remaining_weight: Decimal
+
+
+class LetterNeed(BaseModel):
+    """The average needed on all remaining work for this letter."""
+
+    letter: str
+    min_pct: Decimal
+    status: NeedStatus
+    needed_pct: Decimal | None  # above 100 when not reachable; null when secured or none left
+    formula: str | None
+
+
+class TargetNeed(BaseModel):
+    """The average needed on one component for the target, the rest at the assumed averages."""
+
+    letter: str
+    min_pct: Decimal
+    component_id: UUID
+    assume: Assumption
+    assume_pct: Decimal | None
+    status: NeedStatus | None  # null: "current" has nothing graded to go on
+    needed_pct: Decimal | None
+    formula: str | None
+
+
+class ProjectionOut(BaseModel):
+    cutoffs: list[LetterCutoff]  # highest first
+    cutoffs_assumed: bool  # the institution default, not the course's own
+    rounding_rule: RoundingRule
+    components: list[ComponentStanding]
+    locked_in: Decimal  # L, without bonus
+    bonus: Decimal  # B
+    graded_weight: Decimal
+    current_average_pct: Decimal | None
+    remaining_weight: Decimal
+    max_total: Decimal
+    projected_total: Decimal | None  # remaining work at the assumed averages
+    projected_letter: str | None
+    letters: list[LetterNeed]
+    target: TargetNeed | None

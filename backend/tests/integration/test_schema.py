@@ -17,10 +17,11 @@ from studypilot.courses.models import Course, InstitutionProfile
 
 from .conftest import migrate
 
-PHASE0_TABLES = {
+TABLES = {
     "users", "identities", "sessions", "oauth_states", "oauth_credentials", "audit_log",
     "user_settings", "institution_profiles", "courses", "captures", "academic_events",
     "calendar_links", "ai_runs", "budgets", "events",
+    "grade_components", "assessment_results",  # M-01
 }  # fmt: skip
 
 pytestmark = pytest.mark.usefixtures("database_url")
@@ -53,8 +54,8 @@ async def test_every_user_owned_table_cascades_from_users() -> None:
                 )
             )
         )
-    assert tables - {"alembic_version"} == PHASE0_TABLES
-    assert with_user_id == PHASE0_TABLES - {"users"}
+    assert tables - {"alembic_version"} == TABLES
+    assert with_user_id == TABLES - {"users"}
     assert cascading == with_user_id
 
 

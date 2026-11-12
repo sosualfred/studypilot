@@ -1,11 +1,10 @@
-"""Course tables, Phase 0 subset (DATA_MODEL.md 3)."""
+"""Course tables, grading schemes and results (DATA_MODEL.md 3)."""
 
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from enum import StrEnum
 
-from sqlalchemy import ForeignKey, Numeric, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, ForeignKey, Numeric, UniqueConstraint, false, func, text
 from sqlalchemy.dialects.postgresql import CITEXT
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -19,20 +18,16 @@ from studypilot.core.db import (
     UserId,
     enum_check,
 )
-from studypilot.courses.schemas import GradeStep, LetterCutoff, TermInfo, TimeMgmtProfile
-
-
-class AiPolicy(StrEnum):
-    allowed = "allowed"
-    limited = "limited"
-    prohibited = "prohibited"
-    unknown = "unknown"
-
-
-class RoundingRule(StrEnum):
-    none = "none"
-    nearest_int = "nearest_int"
-    half_up_1dp = "half_up_1dp"
+from studypilot.courses.schemas import (
+    AiPolicy,
+    ComponentKind,
+    GradeStep,
+    LetterCutoff,
+    ResultSource,
+    RoundingRule,
+    TermInfo,
+    TimeMgmtProfile,
+)
 
 
 class InstitutionProfile(Base):
@@ -81,5 +76,59 @@ class Course(Base):
     allowed_aids: Mapped[str | None]
     color: Mapped[str | None]
     archived_at: Mapped[datetime | None]
+    created_at: Mapped[CreatedAt]
+    updated_at: Mapped[UpdatedAt]
+
+
+class GradeComponent(Base):
+    """One line of a course's grading scheme. Non-bonus weights sum to 100 (checked on save)."""
+
+    __tablename__ = "grade_components"
+    __table_args__ = (
+        enum_check("kind", ComponentKind),
+        CheckConstraint("weight_pct >= 0", name="weight_pct"),
+        CheckConstraint("item_count >= 1", name="item_count"),
+        CheckConstraint("drop_lowest >= 0 AND drop_lowest < item_count", name="drop_lowest"),
+    )
+
+    id: Mapped[PK]
+    user_id: Mapped[UserId]
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
+    name: Mapped[str]
+    kind: Mapped[ComponentKind] = mapped_column(StrEnumType(ComponentKind))
+    weight_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+    item_count: Mapped[int] = mapped_column(server_default="1")
+    drop_lowest: Mapped[int] = mapped_column(server_default="0")
+    is_bonus: Mapped[bool] = mapped_column(server_default=false())
+    notes: Mapped[str | None]
+    position: Mapped[int] = mapped_column(server_default="0")
+    created_at: Mapped[CreatedAt]
+    updated_at: Mapped[UpdatedAt]
+
+
+class AssessmentResult(Base):
+    """A mark for item `item_index` (1 to item_count) of a component."""
+
+    __tablename__ = "assessment_results"
+    __table_args__ = (
+        UniqueConstraint("component_id", "item_index"),
+        enum_check("source", ResultSource),
+        CheckConstraint("item_index >= 1", name="item_index"),
+        CheckConstraint("score >= 0", name="score"),
+        CheckConstraint("max_score > 0", name="max_score"),
+    )
+
+    id: Mapped[PK]
+    user_id: Mapped[UserId]
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
+    component_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("grade_components.id", ondelete="CASCADE")
+    )
+    item_index: Mapped[int]
+    item_label: Mapped[str | None]  # "A2", "Midterm"
+    score: Mapped[Decimal] = mapped_column(Numeric(8, 3))
+    max_score: Mapped[Decimal] = mapped_column(Numeric(8, 3))
+    source: Mapped[ResultSource] = mapped_column(StrEnumType(ResultSource), server_default="manual")
+    recorded_at: Mapped[datetime] = mapped_column(server_default=func.now())
     created_at: Mapped[CreatedAt]
     updated_at: Mapped[UpdatedAt]

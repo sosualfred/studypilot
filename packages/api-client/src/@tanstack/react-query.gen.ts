@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { archiveCourse, calendarCallback, calendarConnect, calendarDisconnect, cancelAcademicEvent, confirmCapture, createAcademicEvent, createCapture, createCourse, getCalendarStatus, getCapture, getCaptureFile, getCapturePage, getCsrfToken, getMe, getSemesterOverview, getUsage, googleCallback, googleLogin, health, listAcademicEvents, listCaptures, listCourses, logout, logoutAll, type Options, readSettings, ready, retryCapture, streamEvents, updateAcademicEvent, updateCourse, updateSettings } from '../sdk.gen';
-import type { ArchiveCourseData, ArchiveCourseError, ArchiveCourseResponse, CalendarCallbackData, CalendarCallbackError, CalendarCallbackResponse, CalendarConnectData, CalendarConnectError, CalendarConnectResponse, CalendarDisconnectData, CalendarDisconnectError, CalendarDisconnectResponse, CancelAcademicEventData, CancelAcademicEventError, CancelAcademicEventResponse, ConfirmCaptureData, ConfirmCaptureError, ConfirmCaptureResponse, CreateAcademicEventData, CreateAcademicEventError, CreateAcademicEventResponse, CreateCaptureData, CreateCaptureError, CreateCaptureResponse, CreateCourseData, CreateCourseError, CreateCourseResponse, GetCalendarStatusData, GetCalendarStatusError, GetCalendarStatusResponse, GetCaptureData, GetCaptureError, GetCaptureFileData, GetCaptureFileError, GetCapturePageData, GetCapturePageError, GetCaptureResponse, GetCsrfTokenData, GetCsrfTokenError, GetCsrfTokenResponse, GetMeData, GetMeError, GetMeResponse, GetSemesterOverviewData, GetSemesterOverviewError, GetSemesterOverviewResponse, GetUsageData, GetUsageError, GetUsageResponse, GoogleCallbackData, GoogleCallbackError, GoogleCallbackResponse, GoogleLoginData, GoogleLoginError, GoogleLoginResponse, HealthData, HealthError, HealthResponse, ListAcademicEventsData, ListAcademicEventsError, ListAcademicEventsResponse, ListCapturesData, ListCapturesError, ListCapturesResponse, ListCoursesData, ListCoursesError, ListCoursesResponse, LogoutAllData, LogoutAllError, LogoutAllResponse, LogoutData, LogoutError, LogoutResponse, ReadSettingsData, ReadSettingsError, ReadSettingsResponse, ReadyData, ReadyError, RetryCaptureData, RetryCaptureError, RetryCaptureResponse, StreamEventsData, StreamEventsError, UpdateAcademicEventData, UpdateAcademicEventError, UpdateAcademicEventResponse, UpdateCourseData, UpdateCourseError, UpdateCourseResponse, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse } from '../types.gen';
+import { archiveCourse, calendarCallback, calendarConnect, calendarDisconnect, cancelAcademicEvent, confirmCapture, createAcademicEvent, createCapture, createCourse, deleteResult, getCalendarStatus, getCapture, getCaptureFile, getCapturePage, getCsrfToken, getGradingScheme, getMe, getProjection, getSemesterOverview, getUsage, googleCallback, googleLogin, health, listAcademicEvents, listCaptures, listCourses, listResults, logout, logoutAll, type Options, readSettings, ready, recordResult, retryCapture, setGradingScheme, streamEvents, updateAcademicEvent, updateCourse, updateResult, updateSettings } from '../sdk.gen';
+import type { ArchiveCourseData, ArchiveCourseError, ArchiveCourseResponse, CalendarCallbackData, CalendarCallbackError, CalendarCallbackResponse, CalendarConnectData, CalendarConnectError, CalendarConnectResponse, CalendarDisconnectData, CalendarDisconnectError, CalendarDisconnectResponse, CancelAcademicEventData, CancelAcademicEventError, CancelAcademicEventResponse, ConfirmCaptureData, ConfirmCaptureError, ConfirmCaptureResponse, CreateAcademicEventData, CreateAcademicEventError, CreateAcademicEventResponse, CreateCaptureData, CreateCaptureError, CreateCaptureResponse, CreateCourseData, CreateCourseError, CreateCourseResponse, DeleteResultData, DeleteResultError, DeleteResultResponse, GetCalendarStatusData, GetCalendarStatusError, GetCalendarStatusResponse, GetCaptureData, GetCaptureError, GetCaptureFileData, GetCaptureFileError, GetCapturePageData, GetCapturePageError, GetCaptureResponse, GetCsrfTokenData, GetCsrfTokenError, GetCsrfTokenResponse, GetGradingSchemeData, GetGradingSchemeError, GetGradingSchemeResponse, GetMeData, GetMeError, GetMeResponse, GetProjectionData, GetProjectionError, GetProjectionResponse, GetSemesterOverviewData, GetSemesterOverviewError, GetSemesterOverviewResponse, GetUsageData, GetUsageError, GetUsageResponse, GoogleCallbackData, GoogleCallbackError, GoogleCallbackResponse, GoogleLoginData, GoogleLoginError, GoogleLoginResponse, HealthData, HealthError, HealthResponse, ListAcademicEventsData, ListAcademicEventsError, ListAcademicEventsResponse, ListCapturesData, ListCapturesError, ListCapturesResponse, ListCoursesData, ListCoursesError, ListCoursesResponse, ListResultsData, ListResultsError, ListResultsResponse, LogoutAllData, LogoutAllError, LogoutAllResponse, LogoutData, LogoutError, LogoutResponse, ReadSettingsData, ReadSettingsError, ReadSettingsResponse, ReadyData, ReadyError, RecordResultData, RecordResultError, RecordResultResponse, RetryCaptureData, RetryCaptureError, RetryCaptureResponse, SetGradingSchemeData, SetGradingSchemeError, SetGradingSchemeResponse, StreamEventsData, StreamEventsError, UpdateAcademicEventData, UpdateAcademicEventError, UpdateAcademicEventResponse, UpdateCourseData, UpdateCourseError, UpdateCourseResponse, UpdateResultData, UpdateResultError, UpdateResultResponse, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -361,6 +361,133 @@ export const updateCourseMutation = (options?: Partial<Options<UpdateCourseData>
     };
     return mutationOptions;
 };
+
+export const getGradingSchemeQueryKey = (options: Options<GetGradingSchemeData>) => createQueryKey('getGradingScheme', options);
+
+/**
+ * Get Grading Scheme
+ */
+export const getGradingSchemeOptions = (options: Options<GetGradingSchemeData>) => queryOptions<GetGradingSchemeResponse, GetGradingSchemeError, GetGradingSchemeResponse, ReturnType<typeof getGradingSchemeQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getGradingScheme({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getGradingSchemeQueryKey(options)
+});
+
+/**
+ * Set Grading Scheme
+ *
+ * Replace the scheme. Non-bonus weights must add up to 100.
+ */
+export const setGradingSchemeMutation = (options?: Partial<Options<SetGradingSchemeData>>): UseMutationOptions<SetGradingSchemeResponse, SetGradingSchemeError, Options<SetGradingSchemeData>> => {
+    const mutationOptions: UseMutationOptions<SetGradingSchemeResponse, SetGradingSchemeError, Options<SetGradingSchemeData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await setGradingScheme({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listResultsQueryKey = (options: Options<ListResultsData>) => createQueryKey('listResults', options);
+
+/**
+ * List Results
+ */
+export const listResultsOptions = (options: Options<ListResultsData>) => queryOptions<ListResultsResponse, ListResultsError, ListResultsResponse, ReturnType<typeof listResultsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listResults({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listResultsQueryKey(options)
+});
+
+/**
+ * Record Result
+ */
+export const recordResultMutation = (options?: Partial<Options<RecordResultData>>): UseMutationOptions<RecordResultResponse, RecordResultError, Options<RecordResultData>> => {
+    const mutationOptions: UseMutationOptions<RecordResultResponse, RecordResultError, Options<RecordResultData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await recordResult({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Result
+ */
+export const deleteResultMutation = (options?: Partial<Options<DeleteResultData>>): UseMutationOptions<DeleteResultResponse, DeleteResultError, Options<DeleteResultData>> => {
+    const mutationOptions: UseMutationOptions<DeleteResultResponse, DeleteResultError, Options<DeleteResultData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteResult({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Update Result
+ */
+export const updateResultMutation = (options?: Partial<Options<UpdateResultData>>): UseMutationOptions<UpdateResultResponse, UpdateResultError, Options<UpdateResultData>> => {
+    const mutationOptions: UseMutationOptions<UpdateResultResponse, UpdateResultError, Options<UpdateResultData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateResult({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getProjectionQueryKey = (options: Options<GetProjectionData>) => createQueryKey('getProjection', options);
+
+/**
+ * Get Projection
+ *
+ * Grade projection with its formulas. `target` is a letter (the course's target letter by
+ * default); the per-component need is on `component_id`, else the final.
+ */
+export const getProjectionOptions = (options: Options<GetProjectionData>) => queryOptions<GetProjectionResponse, GetProjectionError, GetProjectionResponse, ReturnType<typeof getProjectionQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getProjection({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getProjectionQueryKey(options)
+});
 
 export const listCapturesQueryKey = (options?: Options<ListCapturesData>) => createQueryKey('listCaptures', options);
 

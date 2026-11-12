@@ -669,6 +669,27 @@ Scope: grade components and results CRUD with validation, the projection endpoin
 
 Acceptance: golden cases A and B pass. Weights not summing to 100 block the save. Assumed cutoffs are labeled.
 
+Progress (part 1, backend)
+- `courses/grades.py` holds the pure math from `ALGORITHMS.md` section 2:
+  - It uses exact `Fraction` arithmetic built from the stored `Decimal` values. In `Decimal`, 30 x 1/3 is 9.999..., so a target of exactly the maximum would read as out of reach. `ALGORITHMS.md` is updated.
+  - Points are computed as `w x sum(best) / (n - k)`, so nothing is divided twice. Display values are `Decimal` with 2 decimals, half up.
+- Migration `0003`: `grade_components` and `assessment_results`. `course_id` cascades.
+  - Not created yet: `per_question` (V1 graded exams) and `academic_event_id` (nothing links results to events yet). `DATA_MODEL.md` is updated.
+- Endpoints in `API.md` section 4.1. PUT replaces the whole scheme.
+  - A component that has results cannot be removed (409), or shrunk below an item that has a result (422). This guards against silently losing results.
+  - Scores above `max_score` are refused (422), because results are fractions in [0, 1] in `ALGORITHMS.md`. Extra credit belongs in a bonus component.
+- Events: `GradingSchemeSet`, `ResultRecorded` (also emitted on edit) and a new `ResultDeleted`. Mastery and planning will need the delete when they replay results. `EVENTS.md` is updated.
+- The enums `AiPolicy`, `RoundingRule`, `ComponentKind` and `ResultSource` moved to `courses/schemas.py`, so the API schemas can use them without an import cycle.
+- Tests:
+  - `tests/unit/test_grades.py` covers golden cases A and B, assumptions, secured and unreachable targets, exactness, the bonus cap and rounding rules.
+  - `tests/integration/test_grading.py` covers:
+    - golden case A through the API, including the formulas and the labeled assumed cutoffs
+    - golden case B's drop-lowest
+    - the 90% save blocked with its gap
+    - result validation and the scheme guards
+    - user scoping
+- Still to do: the UI (grading table, results entry, and the "what do I need" panel per letter) on the generated client.
+
 ### M-02 Outline extraction and review (6 h)
 - [ ] Done
 
