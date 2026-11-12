@@ -3,6 +3,7 @@
 import asyncio
 import signal
 
+import structlog
 from dbos import DBOS, ScheduleInput
 
 import studypilot.calendar.consumers  # pyright: ignore[reportUnusedImport]
@@ -32,6 +33,10 @@ async def run() -> None:
     settings = get_settings()
     configure_logging(settings.log_level, json=settings.env != "dev")  # before DBOS, see logging.py
     configure_tracing("studypilot-worker")
+    if not settings.anthropic_api_key.get_secret_value():  # env is read once, at start
+        structlog.get_logger("studypilot.worker").warning(
+            "anthropic_api_key_missing", hint="every Claude call fails; set it, then restart"
+        )
     DBOS(
         config={
             "name": "studypilot",
