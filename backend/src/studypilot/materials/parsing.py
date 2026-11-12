@@ -63,8 +63,17 @@ def _converter() -> "DocumentConverter":
     from docling.datamodel.pipeline_options import PdfPipelineOptions
     from docling.document_converter import DocumentConverter, PdfFormatOption
 
-    # No OCR: pages with little text go to page_transcriber, which also reads math.
-    options = PdfPipelineOptions(do_ocr=False, do_table_structure=True)
+    # No OCR: pages with little text go to page_transcriber, which also reads math. Each stage
+    # queues up to 100 pages by default, each with its text layer and image, so a 400-page file
+    # went over 3 GB. With 2, and the layout and table models a page at a time, a 100-page parse
+    # peaks at 2.1 GB instead of 3.0, and takes 5% longer.
+    options = PdfPipelineOptions(
+        do_ocr=False,
+        do_table_structure=True,
+        queue_max_size=2,
+        layout_batch_size=1,
+        table_batch_size=1,
+    )
     return DocumentConverter(
         allowed_formats=[InputFormat.PDF, InputFormat.PPTX, InputFormat.DOCX, InputFormat.MD],
         format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)},

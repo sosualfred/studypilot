@@ -101,6 +101,8 @@ services:
     <<: *hardened
     build: { context: ../backend, target: worker }
     environment: *app-env
+    volumes: [models:/models] # Docling, tokenizer and FastEmbed models, fetched on first use
+    mem_limit: 3g # a parse peaks at about 2.1 GB, embedding at 1.2 (IMPLEMENTATION_PLAN M-05)
     networks: [db, egress]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -155,3 +157,4 @@ networks:
 
 volumes:
   pgdata:
+  models:

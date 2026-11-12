@@ -2,6 +2,9 @@
 in one transaction with MaterialIndexed. The DBOS workflow is in consumers.py."""
 
 import asyncio
+import multiprocessing
+from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from itertools import groupby
 from pathlib import Path
@@ -42,6 +45,14 @@ CHUNK_KIND = {
 # ponytail: a cap per file keeps one scanned book from spending the month's ingest budget; the
 # rest of such a file keeps Docling's text.
 MAX_TRANSCRIBED_PAGES = 30
+
+
+def isolated[T](fn: Callable[..., T], *args: object) -> T:
+    """`fn(*args)` in a process of its own, for Docling and the embedder: their models and
+    memory go back to the system when it exits, and a file that runs it out of memory gets that
+    process killed (BrokenProcessPool here), not the worker."""
+    with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as pool:
+        return pool.submit(fn, *args).result()
 
 
 @dataclass(frozen=True)
@@ -108,7 +119,8 @@ def with_transcript(
 async def index(job: IngestJob, drafts: list[ChunkDraft]) -> int:
     """Embed, then in one transaction insert the chunks, mark the material indexed and emit
     MaterialIndexed. A replay finds it indexed and changes nothing."""
-    vectors = await asyncio.to_thread(embed_passages, [d.text for d in drafts]) if drafts else []
+    texts = [d.text for d in drafts]
+    vectors = await asyncio.to_thread(isolated, embed_passages, texts) if drafts else []
     async with transaction() as db:
         row = await db.get_one(Material, job.material_id, with_for_update=True)
         if row.status == MaterialStatus.indexed:

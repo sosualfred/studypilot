@@ -16,7 +16,8 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev
 
 FROM ${PYTHON} AS base
-RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app
+RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app \
+    && install -d -o app /models
 WORKDIR /app
 COPY --from=build /app/.venv ./.venv
 COPY src ./src
@@ -36,4 +37,9 @@ CMD ["uvicorn", "studypilot.api.app:create_app", "--factory", "--host", "0.0.0.0
      "--timeout-graceful-shutdown", "5", "--no-server-header"]
 
 FROM base AS worker
+# Models download on first use into the `models` volume at /models, which a new volume creates
+# owned by app: Docling's and the tokenizer's under HF_HOME, FastEmbed's under SP_FASTEMBED_CACHE
+# (default /models/fastembed). Everything else stays read-only. glibc gives each thread its own
+# malloc arena, which keeps what Docling's and torch's threads free; two cut a parse's peak.
+ENV HF_HOME=/models/huggingface MALLOC_ARENA_MAX=2
 CMD ["python", "-m", "studypilot.worker"]

@@ -1,6 +1,8 @@
 """Material parsing and chunking (INTEGRATIONS.md 6). Offline: documents are built in code, and
 Markdown and PPTX convert without Docling's models. Words stand in for tokens."""
 
+import os
+from concurrent.futures.process import BrokenProcessPool
 from io import BytesIO
 
 import pypdfium2 as pdfium  # pyright: ignore[reportMissingTypeStubs]
@@ -230,3 +232,9 @@ def test_one_page_renders_to_png() -> None:
     document.close()
     png = page_png(out.getvalue(), 2)
     assert png.startswith(b"\x89PNG")
+
+
+def test_parsing_runs_in_a_process_that_can_die_without_the_worker() -> None:
+    assert ingest.isolated(os.getpid) != os.getpid()
+    with pytest.raises(BrokenProcessPool):  # as when the kernel kills it for memory
+        ingest.isolated(os._exit, 1)

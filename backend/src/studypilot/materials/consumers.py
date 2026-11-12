@@ -32,7 +32,8 @@ async def _read(key: str) -> bytes:
 
 @DBOS.step()  # no retries: a file that does not parse will not parse the second time either
 async def parse_material(job: IngestJob) -> Parsed:
-    return await asyncio.to_thread(ingest.parse, await _read(job.storage_key), job.ext)
+    data = await _read(job.storage_key)
+    return await asyncio.to_thread(ingest.isolated, ingest.parse, data, job.ext)
 
 
 @DBOS.step(retries_allowed=True, max_attempts=3)

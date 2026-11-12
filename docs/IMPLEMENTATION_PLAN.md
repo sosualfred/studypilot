@@ -949,6 +949,40 @@ Progress (part 3: page_transcriber and chunk sizes)
   - Web: `components/markdown.test.tsx` checks that KaTeX renders and raw HTML stays text.
 - Real run: the SOEN 6431 outline PDF through the app indexed with no page to transcribe. Parsing its 4 pages takes about 17 s in a fresh process, models included. The acceptance check of a math-heavy page needs a math PDF and is still open.
 
+Progress (part 4: worker image and memory)
+- The worker keeps its models in a named volume, `models` at `/models` (`ARCHITECTURE.md` 6), fetched from Hugging Face on the first ingest:
+  - Docling's and the tokenizer's go under `HF_HOME=/models/huggingface` (507 MB).
+  - FastEmbed's go under `/models/fastembed` (209 MB).
+  - A new volume is created owned by the app user, so the root filesystem stays read-only.
+  - Checked in the image with the production hardening: read-only root, tmpfs `/tmp`, no capabilities, `no-new-privileges`.
+- Memory, measured in that image on PDFs made from the two real outlines, with tables on most pages:
+  - Docling's default queues hold up to 100 pages per stage, each with its text layer and page image. A 400-page file was killed at 3 GB after 14 s.
+  - With queues of 8, the 400-page parse finished at a 3.06 GB peak (1,415 s, 578 chunks, 30 pages for `page_transcriber`). Embedding in batches of 64 in the same process was then killed.
+  - On 100 pages:
+
+    | Setting | Peak | Time |
+    |---|---|---|
+    | Queues of 8 | 3.02 GB | 343 s |
+    | Plus two malloc arenas (`MALLOC_ARENA_MAX=2`) | 2.85 GB | 323 s |
+    | Plus queues of 2 | 2.27 GB | 318 s |
+    | Plus layout and table models one page at a time | 2.06 GB | 335 s |
+
+  - The peak does not grow with page count (3.02 GB on 100 pages, 3.06 GB on 400), so 100 pages stand for 400.
+  - Embedding 578 full-window chunks: batches of 64 went over 3.5 GB; batches of 16 peak at 1.2 GB (357 s).
+- Parsing and embedding each run in a spawned process (`ingest.isolated`):
+  - Docling's and FastEmbed's models and memory go back to the system after each step.
+  - A file that runs a step out of memory gets that process killed (`BrokenProcessPool`). The material fails and can be retried, instead of the worker crash-looping on replay.
+  - The worker's own imports take 237 MB, and a child re-imports them too.
+- Deviation: embedding batches of 16, not 64 (`INTEGRATIONS.md` 6, `AI.md` 7.3).
+- `compose.prod.yml` caps the worker at 3 GB, and the sizing note in `ARCHITECTURE.md` 13 is updated.
+- The parse step's output for 400 pages is 1.3 MB in DBOS's step table.
+- Math-heavy page, checked in the dev app on a 3-page lecture typeset with pdflatex (display equations on page 2):
+  - Page 2 went to `page_transcriber` (`claude-sonnet-5-5`, 2,854 tokens in and 513 out, $0.012). Pages 1 and 3 kept Docling's text, each in its own chunk.
+  - The transcript kept all four equations, with their `\tag` numbers, display math on lines of its own.
+  - Rendered with the plugins of `components/markdown.tsx`: 12 formulas, 4 of them display, 0 KaTeX errors.
+  - It also transcribed the page number; the prompt now leaves out running headers, footers and page numbers. That change has not been re-run.
+- Still open before ticking M-05: the 400-page file end to end with the final settings. That run stopped when the 8 GB laptop ran out of memory with the dev stack running too. By the numbers above it should peak around 2.4 GB (237 MB worker plus a 2.1 GB child). Run it once on the VPS, or locally with nothing else running.
+
 ### M-06 Topics and tagging (4 h)
 - [ ] Done
 

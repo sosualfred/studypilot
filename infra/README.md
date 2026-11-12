@@ -7,7 +7,7 @@ Production is one Dokploy Compose app built from `infra/compose.prod.yml` on the
 | `postgres` | `pgvector/pgvector:pg17-trixie` | Databases `studypilot` and `studypilot_dbos`, the latter created by DBOS on first launch. Internal network only, never published. Named volume `pgdata`. |
 | `migrate` | `backend/Dockerfile`, target `api` | Runs `alembic upgrade head` once; `api` and `worker` start only after it succeeds. |
 | `api` | `backend/Dockerfile`, target `api` | uvicorn with 2 workers. Healthcheck `/api/ready` (database reachable, migrations current). |
-| `worker` | `backend/Dockerfile`, target `worker` | DBOS and the outbox dispatcher. No healthcheck (DBOS serves no admin port here); `restart: unless-stopped` covers crashes. |
+| `worker` | `backend/Dockerfile`, target `worker` | DBOS and the outbox dispatcher. No healthcheck (DBOS serves no admin port here); `restart: unless-stopped` covers crashes. Named volume `models` keeps the Docling, tokenizer and FastEmbed models, about 720 MB fetched from Hugging Face on the first ingest. |
 | `web` | `web/Dockerfile` | nginx on 8080 with the CSP and security headers (`AUTH_SECURITY.md` section 11). Healthcheck `/healthz`. |
 | `backup` | `infra/backup/Dockerfile` | Encrypted dumps to R2 at start and every 24 hours. |
 

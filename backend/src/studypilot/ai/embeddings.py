@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 MODEL = "BAAI/bge-base-en-v1.5"
 DIMENSIONS = 768
 MAX_TOKENS = 512  # the model's window; longer text is cut before embedding
-BATCH = 64
+BATCH = 16  # 64 full-window passages took over 3.5 GB; 16 peak at 1.2 GB
 
 
 @cache
@@ -37,7 +37,7 @@ def count_tokens(text: str) -> int:
 
 
 def embed_passages(texts: list[str]) -> list[list[float]]:
-    """Chunks to index, in batches of 64."""
+    """Chunks to index, in batches of 16."""
     return [v.tolist() for v in _model().passage_embed(texts, batch_size=BATCH)]
 
 

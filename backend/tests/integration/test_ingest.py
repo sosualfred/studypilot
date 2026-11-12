@@ -45,6 +45,8 @@ async def offline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(storage_base, "get_storage", lambda: local)
     monkeypatch.setattr(ingest, "embed_passages", fake_embed)
     monkeypatch.setattr(ingest, "count_tokens", lambda text: len(text.split()))
+    # In-process, so the patches here reach parsing (test_material_parsing covers isolated).
+    monkeypatch.setattr(ingest, "isolated", lambda fn, *args: fn(*args))
 
 
 @pytest.fixture

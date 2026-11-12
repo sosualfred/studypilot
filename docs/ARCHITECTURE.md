@@ -289,7 +289,7 @@ Deploy-only variables, read by `infra/compose.prod.yml` and not by the app: `STU
 - Images: `backend/Dockerfile` (multi-stage with uv; targets `api` and `worker`; non-root user; read-only root filesystem where possible) and `web/Dockerfile` (build, then nginx).
 - Secrets come from Dokploy environment settings. Nothing secret lives in images or the repo.
 - Backups: `infra/backup/backup.sh` runs nightly. It dumps both databases with `pg_dump -Fc`, encrypts with `age` to a public key, and uploads to R2 under a 30-day lifecycle rule. `restore.sh` restores into a scratch database, and a weekly restore test proves it works.
-- Sizing: the worker needs about 2 to 3 GB RAM with Docling and FastEmbed loaded. Run ingestion with concurrency 1. Check VPS headroom before the MVP deploy.
+- Sizing: the worker's own imports take about 240 MB. Ingestion runs Docling, then the embedder, each in a process of its own that exits after the step: a parse peaks at about 2.1 GB and embedding at about 1.2 GB, under the worker's 3 GB `mem_limit`. Run ingestion with concurrency 1. Check VPS headroom before the MVP deploy.
 - CI (GitHub Actions): lint, typecheck, unit and integration tests, import-linter, pip-audit, pnpm audit, gitleaks, then build and push images to GHCR. Dokploy deploys on a tag.
 
 ## 14. Architecture decision records
