@@ -17,7 +17,7 @@ FastAPI under `/api`. JSON in and out unless noted. The OpenAPI schema is the co
 
 ## 2. Errors
 
-RFC 9457 `application/problem+json`:
+RFC 9457 `application/problem+json`. The OpenAPI document declares this body as the `default` response of every route (schema `Problem`), replacing FastAPI's validation-error schema:
 
 ```json
 {

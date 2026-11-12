@@ -3,10 +3,12 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class CalendarStatus(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
     status: Literal["not_connected", "active", "needs_reconnect", "revoked"]
     study_calendar_id: str | None = None
     busy_calendar_ids: list[str] = []

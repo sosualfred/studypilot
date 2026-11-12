@@ -67,13 +67,13 @@ export const settingsResolver: Resolver<
 export function toFormValues(s: SettingsOut): FormValues {
   return {
     timezone: s.timezone,
-    quiet_start: s.quiet_hours.start ?? "22:00",
-    quiet_end: s.quiet_hours.end ?? "07:00",
+    quiet_start: s.quiet_hours.start,
+    quiet_end: s.quiet_hours.end,
     max_daily_minutes: String(s.max_daily_minutes),
     session_minutes: String(s.session_minutes),
     reminder_minutes: String(s.reminder_minutes),
-    concise: s.style.concise ?? true,
-    avoid_em_dashes: s.style.avoid_em_dashes ?? true,
+    concise: s.style.concise,
+    avoid_em_dashes: s.style.avoid_em_dashes,
     desired_retention: s.desired_retention,
   };
 }

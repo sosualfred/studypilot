@@ -24,6 +24,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -39,6 +49,16 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           }
@@ -68,12 +88,12 @@
           "302": {
             "description": "Successful Response"
           },
-          "422": {
-            "description": "Validation Error",
+          "default": {
+            "description": "RFC 9457 problem details",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -114,12 +134,12 @@
           "302": {
             "description": "Successful Response"
           },
-          "422": {
-            "description": "Validation Error",
+          "default": {
+            "description": "RFC 9457 problem details",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -138,6 +158,16 @@
         "responses": {
           "302": {
             "description": "Successful Response"
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -175,12 +205,12 @@
           "302": {
             "description": "Successful Response"
           },
-          "422": {
-            "description": "Validation Error",
+          "default": {
+            "description": "RFC 9457 problem details",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -198,6 +228,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -212,6 +252,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -226,6 +276,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -244,6 +304,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CsrfOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -268,6 +338,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -286,6 +366,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -319,12 +409,12 @@
               }
             }
           },
-          "422": {
-            "description": "Validation Error",
+          "default": {
+            "description": "RFC 9457 problem details",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -346,6 +436,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CalendarStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -402,7 +502,10 @@
         },
         "type": "object",
         "required": [
-          "status"
+          "status",
+          "study_calendar_id",
+          "busy_calendar_ids",
+          "last_synced_at"
         ],
         "title": "CalendarStatus"
       },
@@ -432,19 +535,6 @@
         ],
         "title": "Features"
       },
-      "HTTPValidationError": {
-        "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
-            "type": "array",
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "title": "HTTPValidationError"
-      },
       "MeOut": {
         "properties": {
           "user": {
@@ -470,7 +560,78 @@
         ],
         "title": "MeOut"
       },
-      "QuietHours": {
+      "Problem": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "instance": {
+            "type": "string",
+            "title": "Instance"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemFieldError"
+            },
+            "type": "array",
+            "title": "Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "instance",
+          "errors"
+        ],
+        "title": "Problem",
+        "description": "The error body of every endpoint, for the OpenAPI document and the generated client."
+      },
+      "ProblemFieldError": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "message"
+        ],
+        "title": "ProblemFieldError"
+      },
+      "QuietHours-Input": {
         "properties": {
           "start": {
             "type": "string",
@@ -488,6 +649,28 @@
         "type": "object",
         "title": "QuietHours"
       },
+      "QuietHours-Output": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Start",
+            "default": "23:00"
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "End",
+            "default": "07:00"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "QuietHours"
+      },
       "SettingsOut": {
         "properties": {
           "timezone": {
@@ -495,7 +678,7 @@
             "title": "Timezone"
           },
           "quiet_hours": {
-            "$ref": "#/components/schemas/QuietHours"
+            "$ref": "#/components/schemas/QuietHours-Output"
           },
           "max_daily_minutes": {
             "type": "integer",
@@ -510,7 +693,7 @@
             "title": "Reminder Minutes"
           },
           "style": {
-            "$ref": "#/components/schemas/StyleSettings"
+            "$ref": "#/components/schemas/StyleSettings-Output"
           },
           "desired_retention": {
             "type": "string",
@@ -545,7 +728,7 @@
           "quiet_hours": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/QuietHours"
+                "$ref": "#/components/schemas/QuietHours-Input"
               },
               {
                 "type": "null"
@@ -594,7 +777,7 @@
           "style": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/StyleSettings"
+                "$ref": "#/components/schemas/StyleSettings-Input"
               },
               {
                 "type": "null"
@@ -623,7 +806,7 @@
         "title": "SettingsPatch",
         "description": "Omitted fields stay as they are."
       },
-      "StyleSettings": {
+      "StyleSettings-Input": {
         "properties": {
           "concise": {
             "type": "boolean",
@@ -637,6 +820,26 @@
           }
         },
         "type": "object",
+        "title": "StyleSettings"
+      },
+      "StyleSettings-Output": {
+        "properties": {
+          "concise": {
+            "type": "boolean",
+            "title": "Concise",
+            "default": true
+          },
+          "avoid_em_dashes": {
+            "type": "boolean",
+            "title": "Avoid Em Dashes",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "concise",
+          "avoid_em_dashes"
+        ],
         "title": "StyleSettings"
       },
       "UserOut": {
@@ -674,46 +877,6 @@
           "timezone"
         ],
         "title": "UserOut"
-      },
-      "ValidationError": {
-        "properties": {
-          "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Location"
-          },
-          "msg": {
-            "type": "string",
-            "title": "Message"
-          },
-          "type": {
-            "type": "string",
-            "title": "Error Type"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "ctx": {
-            "type": "object",
-            "title": "Context"
-          }
-        },
-        "type": "object",
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
-        "title": "ValidationError"
       }
     }
   }

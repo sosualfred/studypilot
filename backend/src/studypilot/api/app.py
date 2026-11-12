@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import Connection
 
 import studypilot.models  # noqa: F401  # pyright: ignore[reportUnusedImport]  # full metadata
-from studypilot.api.errors import install_error_handlers
+from studypilot.api.errors import PROBLEM_RESPONSES, install_error_handlers
 from studypilot.api.middleware import RequestContextMiddleware
 from studypilot.auth.csrf import check_origin
 from studypilot.auth.router import router as auth_router
@@ -25,7 +25,11 @@ from studypilot.core.logging import configure_logging
 log = structlog.get_logger("studypilot.api")
 ALEMBIC_INI = Path(__file__).resolve().parents[3] / "alembic.ini"
 
-router = APIRouter(prefix="/api", dependencies=[Depends(check_origin)])  # every unsafe request
+router = APIRouter(
+    prefix="/api",
+    dependencies=[Depends(check_origin)],  # every unsafe request
+    responses=PROBLEM_RESPONSES,
+)
 
 
 @router.get("/health")

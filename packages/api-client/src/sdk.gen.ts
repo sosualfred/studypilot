@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CalendarCallbackData, CalendarCallbackErrors, CalendarConnectData, CalendarDisconnectData, CalendarDisconnectResponses, GetCalendarStatusData, GetCalendarStatusResponses, GetCsrfTokenData, GetCsrfTokenResponses, GetMeData, GetMeResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleLoginData, GoogleLoginErrors, HealthData, HealthResponses, LogoutAllData, LogoutAllResponses, LogoutData, LogoutResponses, ReadSettingsData, ReadSettingsResponses, ReadyData, ReadyResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses } from './types.gen';
+import type { CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetMeData, GetMeErrors, GetMeResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -23,66 +23,66 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  *
  * 200 when the process is up.
  */
-export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HealthResponses, unknown, ThrowOnError>({ url: '/api/health', ...options });
+export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, HealthErrors, ThrowOnError> => (options?.client ?? client).get<HealthResponses, HealthErrors, ThrowOnError>({ url: '/api/health', ...options });
 
 /**
  * Ready
  *
  * 200 when the database is reachable and migrations are current.
  */
-export const ready = <ThrowOnError extends boolean = false>(options?: Options<ReadyData, ThrowOnError>): RequestResult<ReadyResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ReadyResponses, unknown, ThrowOnError>({ url: '/api/ready', ...options });
+export const ready = <ThrowOnError extends boolean = false>(options?: Options<ReadyData, ThrowOnError>): RequestResult<ReadyResponses, ReadyErrors, ThrowOnError> => (options?.client ?? client).get<ReadyResponses, ReadyErrors, ThrowOnError>({ url: '/api/ready', ...options });
 
 /**
  * Google Login
  */
-export const googleLogin = <ThrowOnError extends boolean = false>(options?: Options<GoogleLoginData, ThrowOnError>): RequestResult<unknown, GoogleLoginErrors, ThrowOnError> => (options?.client ?? client).get<unknown, GoogleLoginErrors, ThrowOnError>({ url: '/api/auth/google/login', ...options });
+export const googleLogin = <ThrowOnError extends boolean = false>(options?: Options<GoogleLoginData, ThrowOnError>): RequestResult<GoogleLoginResponses, GoogleLoginErrors, ThrowOnError> => (options?.client ?? client).get<GoogleLoginResponses, GoogleLoginErrors, ThrowOnError>({ url: '/api/auth/google/login', ...options });
 
 /**
  * Google Callback
  */
-export const googleCallback = <ThrowOnError extends boolean = false>(options?: Options<GoogleCallbackData, ThrowOnError>): RequestResult<unknown, GoogleCallbackErrors, ThrowOnError> => (options?.client ?? client).get<unknown, GoogleCallbackErrors, ThrowOnError>({ url: '/api/auth/google/callback', ...options });
+export const googleCallback = <ThrowOnError extends boolean = false>(options?: Options<GoogleCallbackData, ThrowOnError>): RequestResult<GoogleCallbackResponses, GoogleCallbackErrors, ThrowOnError> => (options?.client ?? client).get<GoogleCallbackResponses, GoogleCallbackErrors, ThrowOnError>({ url: '/api/auth/google/callback', ...options });
 
 /**
  * Calendar Connect
  *
  * Incremental consent for the calendar scopes (AUTH_SECURITY.md 4).
  */
-export const calendarConnect = <ThrowOnError extends boolean = false>(options?: Options<CalendarConnectData, ThrowOnError>): RequestResult<unknown, unknown, ThrowOnError> => (options?.client ?? client).get<unknown, unknown, ThrowOnError>({ url: '/api/calendar/connect', ...options });
+export const calendarConnect = <ThrowOnError extends boolean = false>(options?: Options<CalendarConnectData, ThrowOnError>): RequestResult<CalendarConnectResponses, CalendarConnectErrors, ThrowOnError> => (options?.client ?? client).get<CalendarConnectResponses, CalendarConnectErrors, ThrowOnError>({ url: '/api/calendar/connect', ...options });
 
 /**
  * Calendar Callback
  */
-export const calendarCallback = <ThrowOnError extends boolean = false>(options?: Options<CalendarCallbackData, ThrowOnError>): RequestResult<unknown, CalendarCallbackErrors, ThrowOnError> => (options?.client ?? client).get<unknown, CalendarCallbackErrors, ThrowOnError>({ url: '/api/calendar/callback', ...options });
+export const calendarCallback = <ThrowOnError extends boolean = false>(options?: Options<CalendarCallbackData, ThrowOnError>): RequestResult<CalendarCallbackResponses, CalendarCallbackErrors, ThrowOnError> => (options?.client ?? client).get<CalendarCallbackResponses, CalendarCallbackErrors, ThrowOnError>({ url: '/api/calendar/callback', ...options });
 
 /**
  * Calendar Disconnect
  */
-export const calendarDisconnect = <ThrowOnError extends boolean = false>(options?: Options<CalendarDisconnectData, ThrowOnError>): RequestResult<CalendarDisconnectResponses, unknown, ThrowOnError> => (options?.client ?? client).post<CalendarDisconnectResponses, unknown, ThrowOnError>({ url: '/api/calendar/disconnect', ...options });
+export const calendarDisconnect = <ThrowOnError extends boolean = false>(options?: Options<CalendarDisconnectData, ThrowOnError>): RequestResult<CalendarDisconnectResponses, CalendarDisconnectErrors, ThrowOnError> => (options?.client ?? client).post<CalendarDisconnectResponses, CalendarDisconnectErrors, ThrowOnError>({ url: '/api/calendar/disconnect', ...options });
 
 /**
  * Logout
  */
-export const logout = <ThrowOnError extends boolean = false>(options?: Options<LogoutData, ThrowOnError>): RequestResult<LogoutResponses, unknown, ThrowOnError> => (options?.client ?? client).post<LogoutResponses, unknown, ThrowOnError>({ url: '/api/auth/logout', ...options });
+export const logout = <ThrowOnError extends boolean = false>(options?: Options<LogoutData, ThrowOnError>): RequestResult<LogoutResponses, LogoutErrors, ThrowOnError> => (options?.client ?? client).post<LogoutResponses, LogoutErrors, ThrowOnError>({ url: '/api/auth/logout', ...options });
 
 /**
  * Logout All
  */
-export const logoutAll = <ThrowOnError extends boolean = false>(options?: Options<LogoutAllData, ThrowOnError>): RequestResult<LogoutAllResponses, unknown, ThrowOnError> => (options?.client ?? client).post<LogoutAllResponses, unknown, ThrowOnError>({ url: '/api/auth/logout-all', ...options });
+export const logoutAll = <ThrowOnError extends boolean = false>(options?: Options<LogoutAllData, ThrowOnError>): RequestResult<LogoutAllResponses, LogoutAllErrors, ThrowOnError> => (options?.client ?? client).post<LogoutAllResponses, LogoutAllErrors, ThrowOnError>({ url: '/api/auth/logout-all', ...options });
 
 /**
  * Get Csrf Token
  */
-export const getCsrfToken = <ThrowOnError extends boolean = false>(options?: Options<GetCsrfTokenData, ThrowOnError>): RequestResult<GetCsrfTokenResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetCsrfTokenResponses, unknown, ThrowOnError>({ url: '/api/auth/csrf', ...options });
+export const getCsrfToken = <ThrowOnError extends boolean = false>(options?: Options<GetCsrfTokenData, ThrowOnError>): RequestResult<GetCsrfTokenResponses, GetCsrfTokenErrors, ThrowOnError> => (options?.client ?? client).get<GetCsrfTokenResponses, GetCsrfTokenErrors, ThrowOnError>({ url: '/api/auth/csrf', ...options });
 
 /**
  * Get Me
  */
-export const getMe = <ThrowOnError extends boolean = false>(options?: Options<GetMeData, ThrowOnError>): RequestResult<GetMeResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetMeResponses, unknown, ThrowOnError>({ url: '/api/me', ...options });
+export const getMe = <ThrowOnError extends boolean = false>(options?: Options<GetMeData, ThrowOnError>): RequestResult<GetMeResponses, GetMeErrors, ThrowOnError> => (options?.client ?? client).get<GetMeResponses, GetMeErrors, ThrowOnError>({ url: '/api/me', ...options });
 
 /**
  * Read Settings
  */
-export const readSettings = <ThrowOnError extends boolean = false>(options?: Options<ReadSettingsData, ThrowOnError>): RequestResult<ReadSettingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ReadSettingsResponses, unknown, ThrowOnError>({ url: '/api/settings', ...options });
+export const readSettings = <ThrowOnError extends boolean = false>(options?: Options<ReadSettingsData, ThrowOnError>): RequestResult<ReadSettingsResponses, ReadSettingsErrors, ThrowOnError> => (options?.client ?? client).get<ReadSettingsResponses, ReadSettingsErrors, ThrowOnError>({ url: '/api/settings', ...options });
 
 /**
  * Update Settings
@@ -99,4 +99,4 @@ export const updateSettings = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Get Calendar Status
  */
-export const getCalendarStatus = <ThrowOnError extends boolean = false>(options?: Options<GetCalendarStatusData, ThrowOnError>): RequestResult<GetCalendarStatusResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetCalendarStatusResponses, unknown, ThrowOnError>({ url: '/api/calendar/status', ...options });
+export const getCalendarStatus = <ThrowOnError extends boolean = false>(options?: Options<GetCalendarStatusData, ThrowOnError>): RequestResult<GetCalendarStatusResponses, GetCalendarStatusErrors, ThrowOnError> => (options?.client ?? client).get<GetCalendarStatusResponses, GetCalendarStatusErrors, ThrowOnError>({ url: '/api/calendar/status', ...options });

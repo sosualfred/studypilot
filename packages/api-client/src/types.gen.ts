@@ -15,15 +15,15 @@ export type CalendarStatus = {
     /**
      * Study Calendar Id
      */
-    study_calendar_id?: string | null;
+    study_calendar_id: string | null;
     /**
      * Busy Calendar Ids
      */
-    busy_calendar_ids?: Array<string>;
+    busy_calendar_ids: Array<string>;
     /**
      * Last Synced At
      */
-    last_synced_at?: string | null;
+    last_synced_at: string | null;
 };
 
 /**
@@ -47,16 +47,6 @@ export type Features = {
 };
 
 /**
- * HTTPValidationError
- */
-export type HttpValidationError = {
-    /**
-     * Detail
-     */
-    detail?: Array<ValidationError>;
-};
-
-/**
  * MeOut
  */
 export type MeOut = {
@@ -70,9 +60,59 @@ export type MeOut = {
 };
 
 /**
+ * Problem
+ *
+ * The error body of every endpoint, for the OpenAPI document and the generated client.
+ */
+export type Problem = {
+    /**
+     * Type
+     */
+    type: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Detail
+     */
+    detail?: string | null;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Errors
+     */
+    errors: Array<ProblemFieldError>;
+};
+
+/**
+ * ProblemFieldError
+ */
+export type ProblemFieldError = {
+    /**
+     * Field
+     */
+    field: string;
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
  * QuietHours
  */
-export type QuietHours = {
+export type QuietHoursInput = {
     /**
      * Start
      */
@@ -84,6 +124,20 @@ export type QuietHours = {
 };
 
 /**
+ * QuietHours
+ */
+export type QuietHoursOutput = {
+    /**
+     * Start
+     */
+    start: string;
+    /**
+     * End
+     */
+    end: string;
+};
+
+/**
  * SettingsOut
  */
 export type SettingsOut = {
@@ -91,7 +145,7 @@ export type SettingsOut = {
      * Timezone
      */
     timezone: string;
-    quiet_hours: QuietHours;
+    quiet_hours: QuietHoursOutput;
     /**
      * Max Daily Minutes
      */
@@ -104,7 +158,7 @@ export type SettingsOut = {
      * Reminder Minutes
      */
     reminder_minutes: number;
-    style: StyleSettings;
+    style: StyleSettingsOutput;
     /**
      * Desired Retention
      */
@@ -121,7 +175,7 @@ export type SettingsPatch = {
      * Timezone
      */
     timezone?: string | null;
-    quiet_hours?: QuietHours | null;
+    quiet_hours?: QuietHoursInput | null;
     /**
      * Max Daily Minutes
      */
@@ -134,7 +188,7 @@ export type SettingsPatch = {
      * Reminder Minutes
      */
     reminder_minutes?: number | null;
-    style?: StyleSettings | null;
+    style?: StyleSettingsInput | null;
     /**
      * Desired Retention
      */
@@ -144,7 +198,7 @@ export type SettingsPatch = {
 /**
  * StyleSettings
  */
-export type StyleSettings = {
+export type StyleSettingsInput = {
     /**
      * Concise
      */
@@ -153,6 +207,20 @@ export type StyleSettings = {
      * Avoid Em Dashes
      */
     avoid_em_dashes?: boolean;
+};
+
+/**
+ * StyleSettings
+ */
+export type StyleSettingsOutput = {
+    /**
+     * Concise
+     */
+    concise: boolean;
+    /**
+     * Avoid Em Dashes
+     */
+    avoid_em_dashes: boolean;
 };
 
 /**
@@ -177,40 +245,21 @@ export type UserOut = {
     timezone: string;
 };
 
-/**
- * ValidationError
- */
-export type ValidationError = {
-    /**
-     * Location
-     */
-    loc: Array<string | number>;
-    /**
-     * Message
-     */
-    msg: string;
-    /**
-     * Error Type
-     */
-    type: string;
-    /**
-     * Input
-     */
-    input?: unknown;
-    /**
-     * Context
-     */
-    ctx?: {
-        [key: string]: unknown;
-    };
-};
-
 export type HealthData = {
     body?: never;
     path?: never;
     query?: never;
     url: '/api/health';
 };
+
+export type HealthErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type HealthError = HealthErrors[keyof HealthErrors];
 
 export type HealthResponses = {
     /**
@@ -231,6 +280,15 @@ export type ReadyData = {
     query?: never;
     url: '/api/ready';
 };
+
+export type ReadyErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type ReadyError = ReadyErrors[keyof ReadyErrors];
 
 export type ReadyResponses = {
     /**
@@ -253,12 +311,21 @@ export type GoogleLoginData = {
 
 export type GoogleLoginErrors = {
     /**
-     * Validation Error
+     * RFC 9457 problem details
      */
-    422: HttpValidationError;
+    default: Problem;
 };
 
 export type GoogleLoginError = GoogleLoginErrors[keyof GoogleLoginErrors];
+
+export type GoogleLoginResponses = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GoogleLoginResponse = GoogleLoginResponses[keyof GoogleLoginResponses];
 
 export type GoogleCallbackData = {
     body?: never;
@@ -278,12 +345,21 @@ export type GoogleCallbackData = {
 
 export type GoogleCallbackErrors = {
     /**
-     * Validation Error
+     * RFC 9457 problem details
      */
-    422: HttpValidationError;
+    default: Problem;
 };
 
 export type GoogleCallbackError = GoogleCallbackErrors[keyof GoogleCallbackErrors];
+
+export type GoogleCallbackResponses = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GoogleCallbackResponse = GoogleCallbackResponses[keyof GoogleCallbackResponses];
 
 export type CalendarConnectData = {
     body?: never;
@@ -291,6 +367,24 @@ export type CalendarConnectData = {
     query?: never;
     url: '/api/calendar/connect';
 };
+
+export type CalendarConnectErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type CalendarConnectError = CalendarConnectErrors[keyof CalendarConnectErrors];
+
+export type CalendarConnectResponses = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type CalendarConnectResponse = CalendarConnectResponses[keyof CalendarConnectResponses];
 
 export type CalendarCallbackData = {
     body?: never;
@@ -310,12 +404,21 @@ export type CalendarCallbackData = {
 
 export type CalendarCallbackErrors = {
     /**
-     * Validation Error
+     * RFC 9457 problem details
      */
-    422: HttpValidationError;
+    default: Problem;
 };
 
 export type CalendarCallbackError = CalendarCallbackErrors[keyof CalendarCallbackErrors];
+
+export type CalendarCallbackResponses = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type CalendarCallbackResponse = CalendarCallbackResponses[keyof CalendarCallbackResponses];
 
 export type CalendarDisconnectData = {
     body?: never;
@@ -323,6 +426,15 @@ export type CalendarDisconnectData = {
     query?: never;
     url: '/api/calendar/disconnect';
 };
+
+export type CalendarDisconnectErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type CalendarDisconnectError = CalendarDisconnectErrors[keyof CalendarDisconnectErrors];
 
 export type CalendarDisconnectResponses = {
     /**
@@ -340,6 +452,15 @@ export type LogoutData = {
     url: '/api/auth/logout';
 };
 
+export type LogoutErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type LogoutError = LogoutErrors[keyof LogoutErrors];
+
 export type LogoutResponses = {
     /**
      * Successful Response
@@ -355,6 +476,15 @@ export type LogoutAllData = {
     query?: never;
     url: '/api/auth/logout-all';
 };
+
+export type LogoutAllErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type LogoutAllError = LogoutAllErrors[keyof LogoutAllErrors];
 
 export type LogoutAllResponses = {
     /**
@@ -372,6 +502,15 @@ export type GetCsrfTokenData = {
     url: '/api/auth/csrf';
 };
 
+export type GetCsrfTokenErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetCsrfTokenError = GetCsrfTokenErrors[keyof GetCsrfTokenErrors];
+
 export type GetCsrfTokenResponses = {
     /**
      * Successful Response
@@ -388,6 +527,15 @@ export type GetMeData = {
     url: '/api/me';
 };
 
+export type GetMeErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetMeError = GetMeErrors[keyof GetMeErrors];
+
 export type GetMeResponses = {
     /**
      * Successful Response
@@ -403,6 +551,15 @@ export type ReadSettingsData = {
     query?: never;
     url: '/api/settings';
 };
+
+export type ReadSettingsErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type ReadSettingsError = ReadSettingsErrors[keyof ReadSettingsErrors];
 
 export type ReadSettingsResponses = {
     /**
@@ -422,9 +579,9 @@ export type UpdateSettingsData = {
 
 export type UpdateSettingsErrors = {
     /**
-     * Validation Error
+     * RFC 9457 problem details
      */
-    422: HttpValidationError;
+    default: Problem;
 };
 
 export type UpdateSettingsError = UpdateSettingsErrors[keyof UpdateSettingsErrors];
@@ -444,6 +601,15 @@ export type GetCalendarStatusData = {
     query?: never;
     url: '/api/calendar/status';
 };
+
+export type GetCalendarStatusErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetCalendarStatusError = GetCalendarStatusErrors[keyof GetCalendarStatusErrors];
 
 export type GetCalendarStatusResponses = {
     /**

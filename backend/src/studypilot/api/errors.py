@@ -6,9 +6,34 @@ from http import HTTPStatus
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from studypilot.core.errors import AppError, FieldError, ValidationFailed
+
+
+class ProblemFieldError(BaseModel):
+    field: str
+    message: str
+
+
+class Problem(BaseModel):
+    """The error body of every endpoint, for the OpenAPI document and the generated client."""
+
+    type: str
+    title: str
+    status: int
+    detail: str | None = None
+    code: str
+    instance: str
+    errors: list[ProblemFieldError]
+
+
+# Every route documents this instead of FastAPI's default 422 body. OpenAPI lists it under
+# application/json; the responses are sent as application/problem+json.
+PROBLEM_RESPONSES: dict[int | str, dict[str, object]] = {
+    "default": {"model": Problem, "description": "RFC 9457 problem details"}
+}
 
 
 def problem(

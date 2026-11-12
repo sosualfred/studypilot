@@ -12,11 +12,15 @@ HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
 
 
 class QuietHours(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
     start: str = Field(default="23:00", pattern=HHMM)
     end: str = Field(default="07:00", pattern=HHMM)
 
 
 class StyleSettings(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
     concise: bool = True
     avoid_em_dashes: bool = True
 
