@@ -10,13 +10,17 @@ dependencies = [
     "boto3>=1.44.1",
     "cryptography>=50.0.2",
     "dbos==3.5.0",
+    "docling-slim[convert-core,feat-chunking,format-docx,format-markdown,format-pdf,format-pptx,models-local]==2.150.0",
     "fastapi>=0.162.5",
+    "fastembed>=0.9.1",
     "filetype>=1.2.0",
     "httpx>=0.28.1",
     "joserfc>=1.8.0",
     "limits>=5.8.0",
+    "opencv-python-headless>=5.0.0",
     "opentelemetry-exporter-otlp-proto-http>=1.45.2",
     "opentelemetry-sdk>=1.45.2",
+    "pgvector>=0.5.1",
     "pillow>=13.0.0",
     "pillow-heif>=1.8.1",
     "pydantic>=2.14.3",
@@ -27,6 +31,8 @@ dependencies = [
     "pyyaml>=6.0.3",
     "sqlalchemy[asyncio]>=2.1.8",
     "structlog>=26.1.0",
+    "torch>=2.15.0",
+    "torchvision>=0.29.2",
     "uuid-utils>=1.2.0",
     "uvicorn[standard]>=0.54.0",
 ]
@@ -98,3 +104,14 @@ source_modules = ["studypilot.courses", "studypilot.capture", "studypilot.materi
 forbidden_modules = ["studypilot.*.models", "studypilot.*.workflows", "studypilot.*.consumers"]
 allow_indirect_imports = true
 # import-linter skips overlapping pairs, so a module may still import its own models.
+
+# Docling's layout and table models need torch. On Linux (the worker image) take the CPU-only
+# wheels: PyPI's default Linux torch bundles CUDA, several GB the VPS cannot use.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

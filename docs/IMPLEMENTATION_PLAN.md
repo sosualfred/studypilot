@@ -875,6 +875,25 @@ Scope: the Docling parse with provenance, low-text and math detection, `page_tra
 
 Acceptance: a sample deck yields chunks with slide numbers. A math-heavy page is transcribed and its KaTeX renders. A forced failure emits `MaterialFailed` and can be retried. Memory stays within the worker limit on a 400-page file.
 
+Progress (part 1: dependencies, parsing and chunking)
+- Docling is `docling-slim` 2.150.0, pinned exactly, with only the extras used: PDF, PPTX, DOCX, Markdown, local models and chunking. That leaves out OCR engines, mail, spreadsheets and audio.
+  - The PDF layout and table models need torch either way: the ONNX layout engine still loads its image processor through torchvision.
+  - TableFormer needs `opencv-python-headless`.
+  - On Linux, torch and torchvision come from PyTorch's CPU index (`tool.uv.sources`), because PyPI's Linux torch bundles CUDA. macOS takes PyPI's wheels.
+- Spike on real files:
+  - The SOEN 6431 outline (4 pages): 12.6 s including the first model load, 780 MB RSS, with section headers and 3 tables.
+  - A 21-slide SOEN 6431 lecture PPTX: 0.3 s, with slide numbers.
+- `materials/parsing.py`:
+  - Body items become pieces in reading order, with the heading path (title, then sections by level) and a 0-to-1 top-left box. Page headers and footers are dropped, tables become Markdown, and formulas are left to `page_transcriber`.
+  - Chunks fill per heading section, or per slide for PPTX and landscape (slide) PDFs. A PPTX chunk has only `slide_no`, and a slide PDF has both numbers.
+  - A long piece is cut at sentence ends, or between words in a run-on sentence. Code stays whole.
+  - Code files split on blank lines. Plain text parses as Markdown.
+- Deviations:
+  - Chunks stop at 500 tokens, not 800, because `bge-base-en-v1.5` embeds only 512 and would cut the rest.
+  - OCR stays off, and transcription is narrower than "under 200 characters": a page goes to `page_transcriber` when it has a formula, or under 200 characters that are blank or mostly picture. Docling already read a sparse slide's text exactly, so paying a vision model for it would waste the ingest budget.
+- `ai/embeddings.py`: FastEmbed `bge-base-en-v1.5` from `SP_FASTEMBED_CACHE`, passage and query embedding in batches of 64, and token counts from the model's tokenizer. Everything loads lazily.
+- Tests in `tests/unit/test_material_parsing.py`, offline: documents built in code, plus real Markdown and generated PPTX conversions, which need no models.
+
 ### M-06 Topics and tagging (4 h)
 - [ ] Done
 
