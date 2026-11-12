@@ -1,0 +1,10 @@
+# The context is the repo root (see web/Dockerfile). Send only what the web build reads.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!web
+!packages/api-client
+**/node_modules
+web/dist
+web/.tanstack
