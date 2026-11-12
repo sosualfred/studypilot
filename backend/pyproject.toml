@@ -40,6 +40,7 @@ dev = [
     "hypothesis>=6.170.15",
     "import-linter>=2.16",
     "pip-audit>=2.10.1",
+    "pydantic-evals==2.68.0",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.4.1.post1",
@@ -61,7 +62,7 @@ select = ["E", "W", "F", "I", "UP", "B", "SIM", "RUF", "ASYNC", "DTZ", "S", "PT"
 "migrations/versions/**" = ["E501"]
 
 [tool.pyright]
-include = ["src", "tests"]
+include = ["src", "tests", "evals"]
 strict = ["src"]
 pythonVersion = "3.12"
 venvPath = "."
@@ -69,6 +70,7 @@ venv = ".venv"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # the evals package
 asyncio_mode = "auto"
 # One event loop for the session, so cached engines and pools are reused across tests.
 asyncio_default_fixture_loop_scope = "session"

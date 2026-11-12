@@ -579,6 +579,15 @@ Build
 
 Acceptance: the report shows per-field accuracy. Record the baseline in the task notes (the target of 95% is tracked, not enforced, in Phase 0).
 
+Progress (the harness is done; the baseline waits for real cases and an API key)
+- `backend/evals/`: `deadline_extraction.py` (inputs, scoring, evaluators), `__main__.py` (`just evals`), `sync.py` (`just evals-sync`) and `datasets/deadline_extraction/cases.yaml`. The format is documented at the top of that file. `AI.md` section 13 describes how suites run.
+- The task reuses the production path: `check_file` re-encodes images as uploads do, and the prompt comes from `extraction_context` and `prompt_parts`, now pure functions in `capture/inputs.py` that the extraction workflow also calls. It runs through `ai.run.run_unmetered`, which skips the budget and the ledger because an eval has no user. Found events go through `event_times` to UTC and back, so the scoring sees what the calendar would get.
+- Matching is greedy by pair score: title similarity, plus 0.5 for the same day and 0.25 for the same type. A pair counts when the titles are at least 0.5 similar, or when the day and type match. The report evaluator micro-averages precision, recall and field accuracy over every event in the run. `pydantic-evals==2.68.0` was added to the dev group, matching Pydantic AI as `ARCHITECTURE.md` asks.
+- `cases.yaml` holds one synthetic text case, a smoke test that needs no private file. Delete it once the real cases are in, or keep it; it barely moves the totals.
+- `just evals-sync` uses the `SP_S3_*` settings and the `evals/data/` prefix, with no new variables. With the dev `.env` it syncs with MinIO, and with R2 values (P0-17) it backs the files up. It never deletes. `evals/reports/` is git-ignored.
+- Tests: `tests/unit/test_eval_deadlines.py` (matching and scoring cases, the committed cases load, the whole task on a TestModel with the report saved, reloaded and printed against itself) and `tests/integration/test_evals_sync.py` (MinIO). The `minio` fixture moved to the integration conftest.
+- To finish: put 10 real captures in `backend/evals/data/deadline_extraction/`, add their cases with the expected events, set `ANTHROPIC_API_KEY` in `.env`, run `just evals deadline_extraction` and record the baseline here.
+
 ### P0-17 Deploy to Dokploy with backups (2.5 h)
 - [ ] Done
 

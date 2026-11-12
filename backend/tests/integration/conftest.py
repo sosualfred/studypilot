@@ -1,6 +1,7 @@
 """Integration fixtures: one pgvector Postgres container per session, migrated to head."""
 
 import os
+import time
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
@@ -11,8 +12,10 @@ from alembic import command
 from alembic.config import Config
 from dbos import DBOS
 from joserfc.jwk import RSAKey
+from pydantic import SecretStr
 from sqlalchemy.engine import make_url
 from testcontainers.community.postgres import PostgresContainer
+from testcontainers.core.container import DockerContainer
 
 import studypilot.models  # FK targets must be on Base.metadata before any flush
 import studypilot.worker.__main__  # noqa: F401  # every consumer the worker runs, before launch
@@ -20,6 +23,7 @@ from studypilot.auth import google
 from studypilot.core import config, db
 from studypilot.core.ids import new_id
 from studypilot.events.consumers import register_queues
+from studypilot.storage.s3 import S3Storage
 
 from .google_fake import (
     BASE,
@@ -44,6 +48,45 @@ def migrate(url: str, revision: str = "head", *, down: bool = False) -> None:
     cfg = Config(str(ALEMBIC_INI))
     cfg.attributes.update(database_url=url, configure_logger=False)
     (command.downgrade if down else command.upgrade)(cfg, revision)
+
+
+# Same image as infra/compose.dev.yml.
+MINIO_IMAGE = (
+    "cgr.dev/chainguard/minio"
+    "@sha256:db3f583fa49121942168bd6383a773b2cde3384c9a99bf7193560b9a0f3a28fd"
+)
+
+
+@pytest.fixture(scope="session")
+def minio() -> Iterator[S3Storage]:
+    container = (
+        DockerContainer(MINIO_IMAGE)
+        .with_command("server /data")
+        .with_env("MINIO_ROOT_USER", "sp-test")
+        .with_env("MINIO_ROOT_PASSWORD", "sp-test-password")
+        .with_exposed_ports(9000)
+    )
+    with container:
+        url = f"http://{container.get_container_host_ip()}:{container.get_exposed_port(9000)}"
+        deadline = time.monotonic() + 60
+        while True:
+            try:
+                if httpx.get(f"{url}/minio/health/live", timeout=2).status_code == 200:
+                    break
+            except httpx.HTTPError:
+                pass
+            assert time.monotonic() < deadline, "MinIO did not start"
+            time.sleep(0.2)
+        settings = config.Settings.model_construct(
+            s3_endpoint_url=url,
+            s3_bucket="contract",
+            s3_access_key_id=SecretStr("sp-test"),
+            s3_secret_access_key=SecretStr("sp-test-password"),
+            s3_region="us-east-1",
+        )
+        storage = S3Storage.from_settings(settings)
+        storage.client.create_bucket(Bucket="contract")
+        yield storage
 
 
 @pytest.fixture(scope="session")

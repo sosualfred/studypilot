@@ -71,11 +71,11 @@ gen-client:
     cd backend && uv run python -c 'import json; from studypilot.api.app import create_app; print(json.dumps(create_app().openapi(), indent=2))' > ../packages/api-client/openapi.json
     pnpm --filter @studypilot/api-client generate
 
-# Run pydantic-evals suites against real models (needs API keys); suite runner lands in P0-16
+# Run pydantic-evals suites against real models (needs API keys): `just evals deadline_extraction`
 evals suite="":
     cd backend && uv run python -m evals {{ suite }}
 
-# Sync private eval data (backend/evals/data) with its R2 prefix; lands in P0-16
+# Sync private eval data (backend/evals/data) with evals/data/ in the SP_S3_* bucket (R2 for backups)
 evals-sync:
     cd backend && uv run python -m evals.sync
 

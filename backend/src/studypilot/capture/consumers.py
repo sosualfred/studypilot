@@ -1,13 +1,10 @@
 """Capture consumers: deadline extraction (AI.md 7.1, INTEGRATIONS.md 3)."""
 
 from dataclasses import dataclass
-from datetime import datetime
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 import structlog
 from dbos import DBOS
-from pydantic_ai import BinaryContent
 from pydantic_ai.exceptions import AgentRunError, ModelAPIError
 from pydantic_ai.messages import UserContent
 from sqlalchemy import select
@@ -18,10 +15,17 @@ from studypilot.capture import service
 from studypilot.capture.agents import deadline_extractor
 from studypilot.capture.ai_schemas import DeadlineExtraction
 from studypilot.capture.events import CaptureReceived
-from studypilot.capture.inputs import PageText, model_image, render_pdf, untrusted
+from studypilot.capture.inputs import (
+    PageText,
+    extraction_context,
+    model_image,
+    prompt_parts,
+    render_pdf,
+)
 from studypilot.capture.models import Capture, CaptureKind, CaptureStatus
 from studypilot.core.db import transaction
 from studypilot.core.errors import BudgetExhausted
+from studypilot.core.time import utc_now
 from studypilot.courses import service as courses
 from studypilot.events import consumer, load_event
 from studypilot.storage import base as storage
@@ -65,12 +69,11 @@ async def start_extraction(capture_id: UUID, user_id: UUID) -> Job | None:
         tz = await auth_service.user_timezone(db, user_id)
         briefs = await courses.course_briefs(db, user_id)
         terms = await courses.known_terms(db, user_id)
-    today = datetime.now(ZoneInfo(tz))
-    listed = ", ".join(f"{c.code} ({c.title})" if c.title else c.code for c in briefs) or "none"
-    dated = "; ".join(f"{t.key}: {t.starts_on} to {t.ends_on}" for t in terms) or "none known"
-    context = (
-        f"Today is {today:%A} {today:%Y-%m-%d} in {tz}.\n"
-        f"The student's courses: {listed}.\nTerm dates: {dated}."
+    context = extraction_context(
+        utc_now(),
+        tz,
+        [(c.code, c.title) for c in briefs],
+        [(t.key, t.starts_on, t.ends_on) for t in terms],
     )
     return Job(
         capture_id,
@@ -99,25 +102,21 @@ async def render_pages(job: Job) -> int:
 
 
 async def _prompt(job: Job, page_count: int) -> tuple[list[UserContent], dict[int, PageText]]:
-    """The context, then the capture as untrusted data. Reads stored objects only, so a replay
-    builds the same prompt."""
-    parts: list[UserContent] = [job.context]
-    pages: dict[int, PageText] = {}
+    """The prompt and the PDF text layers. Reads stored objects only, so a replay builds the
+    same prompt."""
     if job.kind == CaptureKind.text:
-        parts.append(untrusted("text", " ".join((job.text or "").split())))
-    elif job.kind == CaptureKind.image:
-        parts.append(untrusted("image", "The capture is the image that follows."))
-        parts.append(model_image(await _read(_file_key(job)), job.mime or "image/jpeg"))
-    else:
-        for n in range(1, page_count + 1):
-            png = await _read(service.page_key(job.user_id, job.capture_id, n, "png"))
-            pages[n] = PageText.from_json(
-                await _read(service.page_key(job.user_id, job.capture_id, n, "json"))
-            )
-            parts.append(f"Page {n}")
-            parts.append(BinaryContent(data=png, media_type="image/png"))
-            parts.append(untrusted("pdf_text", pages[n].text, page=n))
-    return parts, pages
+        return prompt_parts(job.context, text=job.text or ""), {}
+    if job.kind == CaptureKind.image:
+        image = model_image(await _read(_file_key(job)), job.mime or "image/jpeg")
+        return prompt_parts(job.context, image=image), {}
+    pngs: list[bytes] = []
+    pages: dict[int, PageText] = {}
+    for n in range(1, page_count + 1):
+        pngs.append(await _read(service.page_key(job.user_id, job.capture_id, n, "png")))
+        pages[n] = PageText.from_json(
+            await _read(service.page_key(job.user_id, job.capture_id, n, "json"))
+        )
+    return prompt_parts(job.context, pages=list(zip(pngs, pages.values(), strict=True))), pages
 
 
 @DBOS.step()  # DBOS records step outputs, not inputs, so passing the extraction costs nothing

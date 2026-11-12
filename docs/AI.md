@@ -523,3 +523,9 @@ Retrieve the top 12 chunks for the topic, run `note_writer`, then check that eve
 | resource_relevance | Human-rated relevance of the top 5 | 0.8 or more on 20 topics | V1 |
 
 Run the matching suite before merging any change to prompts, models, the registry roles, Pydantic AI or DBOS.
+
+How suites run
+- A suite's task calls the same code as the app: for `deadline_extraction`, the upload check and re-encode, `extraction_context` and `prompt_parts` from `capture/inputs.py`, the agent with its production model and settings, and the UTC conversion from `capture/normalize.py`. Cases are written in local wall time and compared after the round trip.
+- Tasks call `ai.run.run_unmetered`: the same model, settings and limits as `run_structured`, with no budget check and no `ai_runs` row, because an eval has no user. Nothing else may call it.
+- `deadline_extraction` pairs expected and found events (a similar title, or the same day and type), then reports precision and recall over all events, per-field accuracy over matched events, and mean title similarity. A case whose task fails counts as finding nothing.
+- Reports (`evals/reports/`) are git-ignored like `evals/data/`, since outputs quote course material. `just evals-sync` copies missing files both ways between `evals/data/` and the `evals/data/` prefix of the bucket that `SP_S3_*` names. It never deletes or overwrites, and it reports files that differ on the two sides.

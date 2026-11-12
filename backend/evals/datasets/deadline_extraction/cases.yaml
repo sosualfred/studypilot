@@ -1,0 +1,22 @@
+# deadline_extraction cases (AI.md 13). One case per capture:
+#   inputs.file   a screenshot, photo or PDF under backend/evals/data/deadline_extraction/
+#                 (git-ignored; back it up with `just evals-sync`), or inputs.text for pasted text
+#   inputs.today  the day it was captured, so "next Friday" resolves the same way every run
+#   inputs.courses and inputs.terms   what the app would know (optional)
+#   expected_output.events   every event as you would enter it, in local wall time.
+#                 `due` for submissions, `start` for sittings. A date with no time is all day.
+# Scored: precision and recall of events, then date, time, type, weight and title similarity.
+cases:
+  - name: synthetic-text # needs no private file: a smoke test for the keys and the pipeline
+    inputs:
+      text: >-
+        COMP 6411 schedule. Assignment 1 is due Friday, September 25 at 11:59 PM (10%).
+        Midterm on Thursday October 15, 6:00 to 8:00 PM in H-110, worth 25%.
+        The final exam is on December 10; time and room to be announced.
+      today: 2026-09-02
+      courses: [{ code: COMP 6411, title: Comparative Study of Programming Languages }]
+    expected_output:
+      events:
+        - { type: assignment, title: Assignment 1, due: "2026-09-25T23:59", weight_pct: 10 }
+        - { type: midterm, title: Midterm, start: "2026-10-15T18:00", weight_pct: 25 }
+        - { type: exam, title: Final exam, start: 2026-12-10 }

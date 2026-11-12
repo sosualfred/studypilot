@@ -1,58 +1,13 @@
 """Storage contract: the same tests against the local adapter and MinIO (P0-07)."""
 
 import os
-import time
-from collections.abc import Iterator
 from pathlib import Path
 
-import httpx
 import pytest
-from pydantic import SecretStr
-from testcontainers.core.container import DockerContainer
 
-from studypilot.core.config import Settings
 from studypilot.core.ids import new_id
 from studypilot.storage.base import ObjectNotFound, Storage, object_key, user_prefix
 from studypilot.storage.local import LocalStorage
-from studypilot.storage.s3 import S3Storage
-
-# Same image as infra/compose.dev.yml.
-MINIO_IMAGE = (
-    "cgr.dev/chainguard/minio"
-    "@sha256:db3f583fa49121942168bd6383a773b2cde3384c9a99bf7193560b9a0f3a28fd"
-)
-
-
-@pytest.fixture(scope="session")
-def minio() -> Iterator[S3Storage]:
-    container = (
-        DockerContainer(MINIO_IMAGE)
-        .with_command("server /data")
-        .with_env("MINIO_ROOT_USER", "sp-test")
-        .with_env("MINIO_ROOT_PASSWORD", "sp-test-password")
-        .with_exposed_ports(9000)
-    )
-    with container:
-        url = f"http://{container.get_container_host_ip()}:{container.get_exposed_port(9000)}"
-        deadline = time.monotonic() + 60
-        while True:
-            try:
-                if httpx.get(f"{url}/minio/health/live", timeout=2).status_code == 200:
-                    break
-            except httpx.HTTPError:
-                pass
-            assert time.monotonic() < deadline, "MinIO did not start"
-            time.sleep(0.2)
-        settings = Settings.model_construct(
-            s3_endpoint_url=url,
-            s3_bucket="contract",
-            s3_access_key_id=SecretStr("sp-test"),
-            s3_secret_access_key=SecretStr("sp-test-password"),
-            s3_region="us-east-1",
-        )
-        storage = S3Storage.from_settings(settings)
-        storage.client.create_bucket(Bucket="contract")
-        yield storage
 
 
 @pytest.fixture(params=["local", "s3"])

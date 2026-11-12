@@ -44,6 +44,10 @@ def _model_settings(spec: AgentSpec, model: ModelSpec) -> ModelSettings:
     return settings
 
 
+def _limits(spec: AgentSpec) -> UsageLimits:
+    return UsageLimits(request_limit=4, output_tokens_limit=spec.max_output_tokens)
+
+
 def _trace_id() -> str | None:
     context = trace.get_current_span().get_span_context()
     return format(context.trace_id, "032x") if context.is_valid else None
@@ -89,7 +93,7 @@ async def run_structured[DepsT, OutputT](
             deps=deps,
             model=model.pydantic_ai_id,
             usage=usage,
-            usage_limits=UsageLimits(request_limit=4, output_tokens_limit=spec.max_output_tokens),
+            usage_limits=_limits(spec),
             model_settings=_model_settings(spec, model),
         )
         return result.output
@@ -113,3 +117,20 @@ async def run_structured[DepsT, OutputT](
                 trace_id=_trace_id(),
             )
         )
+
+
+async def run_unmetered[DepsT, OutputT](
+    agent: Agent[DepsT, OutputT], prompt: str | Sequence[UserContent], *, deps: DepsT
+) -> OutputT:
+    """The role's model with the production settings and limits, but no budget check and no
+    `ai_runs` row. Only for `just evals`, which runs on the developer's keys with no user."""
+    spec = agent_info(agent).spec
+    _, model = get_registry().model(spec.role)
+    result = await agent.run(
+        prompt,
+        deps=deps,
+        model=model.pydantic_ai_id,
+        usage_limits=_limits(spec),
+        model_settings=_model_settings(spec, model),
+    )
+    return result.output
