@@ -1,0 +1,34 @@
+# outline_extraction cases (AI.md 13). One case per course outline:
+#   inputs.file    the outline PDF under backend/evals/data/outline_extraction/
+#                  (git-ignored; back it up with `just evals-sync`)
+#   inputs.today   a day in the term, as when the outline was uploaded
+#   inputs.course  the course's code and title, as the app would know them
+#   expected_output.components      every graded component as you would enter it.
+#                  item_count defaults to 1 and is_bonus to false.
+#   expected_output.letter_cutoffs  the outline's cutoffs; leave it out when there are none
+# Scored: components found with the right weight, extra components, item counts, the weight
+# sum and the cutoffs. The target is 100% on 5 outlines.
+cases:
+  - name: soen6431-fall-2026 # curved, so no cutoffs; the schedule lists week 4 twice
+    inputs:
+      file: soen6431-fall-2026.pdf
+      today: 2026-09-08
+      course: { code: SOEN 6431, title: Software Comprehension and Maintenance }
+    expected_output:
+      components:
+        - { name: Assignments, weight_pct: 4, item_count: 4 }
+        - { name: Case studies, weight_pct: 6, item_count: 3 }
+        - { name: Report/Presentation, weight_pct: 10 }
+        - { name: Midterm, weight_pct: 35 }
+        - { name: Final exam, weight_pct: 45 }
+  - name: soen6461-fall-2026 # a bulleted scheme; the schedule says 2025 for a Fall 2026 course
+    inputs:
+      file: soen6461-fall-2026.pdf
+      today: 2026-09-08
+      course: { code: SOEN 6461, title: Software Design Methodologies }
+    expected_output:
+      components:
+        - { name: Quizzes, weight_pct: 20, item_count: 7 }
+        - { name: Exercises, weight_pct: 20, item_count: 7 }
+        - { name: Project, weight_pct: 20 }
+        - { name: Final exam, weight_pct: 40 }

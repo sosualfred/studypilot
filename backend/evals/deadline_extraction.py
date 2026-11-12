@@ -80,7 +80,7 @@ def _time(event: Event) -> time | None:
     return when.time() if isinstance(when, datetime) else None
 
 
-def _similarity(a: str, b: str) -> float:
+def similarity(a: str, b: str) -> float:
     return SequenceMatcher(
         None, " ".join(a.casefold().split()), " ".join(b.casefold().split())
     ).ratio()
@@ -123,7 +123,7 @@ def score(expected: list[Event], predicted: list[Event]) -> Score:
     pairs = sorted(
         (
             (
-                _similarity(e.title, p.title)
+                similarity(e.title, p.title)
                 + 0.5 * (_day(e) == _day(p))
                 + 0.25 * (e.type == p.type),
                 i,
@@ -143,7 +143,7 @@ def score(expected: list[Event], predicted: list[Event]) -> Score:
         if (
             i in used_e
             or j in used_p
-            or not (same_slot or _similarity(e.title, p.title) >= SAME_TITLE)
+            or not (same_slot or similarity(e.title, p.title) >= SAME_TITLE)
         ):
             continue
         used_e.add(i)
@@ -154,7 +154,7 @@ def score(expected: list[Event], predicted: list[Event]) -> Score:
             time=_time(e) == _time(p),
             type=e.type == p.type,
             weight=e.weight_pct == p.weight_pct,
-            title=_similarity(e.title, p.title),
+            title=similarity(e.title, p.title),
         )
     return total
 

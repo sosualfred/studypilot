@@ -791,6 +791,21 @@ Progress (part 3: web)
   - Review events carry `type` as an event type, not a free string.
   - On confirm, a null `ai_policy_text`, `letter_cutoffs` or `allowed_aids` keeps the course's value. Before, a second outline without cutoffs cleared them. `API.md` 4.2 is updated, with a test.
 - Tests in `outline.test.tsx`: the upload and its type check, the full edit and save body, the named error and a failed outline.
+- Checked in Chrome on the real SOEN 6431 outline, through the app:
+  - The upload opened the review, which filled in about 10 s later.
+  - It showed the 5 components with their page-3 quotes, the model's warnings (curved grading, no dates, a duplicated week 4), 11 topics and policy "limited" with its text.
+  - Saving kept the course's 5 existing component rows (matched by name), added 10 topics (the duplicated week was deduped), set the policy and emitted `GradingSchemeSet`, `TopicsUpdated`, `CourseUpdated` and `OutlineConfirmed`.
+
+Progress (part 4: eval)
+- `just evals outline_extraction` (`evals/outline_extraction.py`, cases in `evals/datasets/outline_extraction/cases.yaml`):
+  - The task builds the prompt like the workflow and runs the production agent.
+  - Scores: components found with the right weight, component precision, item counts, the weight sum, and cutoffs (none must stay none).
+- Two real outlines, read from Alfred's Downloads into git-ignored `evals/data/outline_extraction/`. The expected schemes were checked against each PDF's text layer.
+  - SOEN 6431: a table, curved, no cutoffs.
+  - SOEN 6461: a bulleted list, no cutoffs.
+- First run: 1.0 on every metric for both, with Sonnet 5.5, 6 to 11 s each.
+- Not done: acceptance asks for 3 to 5 outlines, and only 2 were found on disk. The next real outline (SOEN 6441's, or a past term's) completes it.
+- Unit tests in `tests/unit/test_eval_outlines.py`: scoring, the committed cases, and the task on a fake model, including a case that fails.
 
 ### M-03 Credit balances and usage page (2 h)
 - [ ] Done
