@@ -261,7 +261,23 @@ Acceptance
 - An `invalid_grant` response sets `needs_reconnect`.
 
 ### P0-07 Object storage adapter (1 h)
-- [ ] Done
+- [x] Done
+
+Notes
+- `storage/base.py`: the `Storage` protocol (`put`, `get_stream`, `exists`, `delete_prefix`), plus `object_key()` and `user_prefix()` for the `AUTH_SECURITY.md` section 12 layout.
+  - Keys are checked: every segment starts with a letter or digit, so there are no empty, `.` or `..` segments and no backslashes.
+  - `delete_prefix` needs a folder prefix ending in `/`, so `u/1/` never matches `u/10/` and `""` can never delete a bucket.
+- `get_storage()`:
+  - S3 when `SP_S3_ENDPOINT_URL` is set, otherwise local disk at `backend/.data/storage` (git-ignored)
+  - in prod, a missing endpoint is an error, since a container disk would lose uploads on redeploy
+- `put` takes bytes. The largest upload is 50 MB (`API.md` section 9), so streaming uploads can wait.
+- `storage/s3.py`: boto3 in worker threads, with path-style addressing. Checksums are set to `when_required`, because boto3's default CRC headers are not supported by every S3-compatible store.
+- `storage/local.py`: atomic writes (temp file then `os.replace`) and `shutil.rmtree` for prefixes.
+- Tests:
+  - `tests/integration/test_storage.py` runs one contract against the local adapter and a MinIO testcontainer. It uses a generic container with the compose image digest, because `testcontainers.minio` needs the `minio` client package.
+  - `tests/unit/test_storage.py` covers adapter selection.
+  - The root test conftest now drops `SP_S3_*` from `.env`, so `just test` never touches the dev MinIO.
+- Verified against the dev MinIO bucket: put, exists, stream and `delete_prefix` work with the `.env` settings.
 
 Build: `storage/base.py` (`put`, `get_stream`, `delete_prefix`, `exists`), `storage/s3.py` (boto3 with R2 or MinIO endpoints) and `storage/local.py`. Keys follow `AUTH_SECURITY.md` section 12.
 

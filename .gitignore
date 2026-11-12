@@ -15,3 +15,6 @@ backend/evals/data/
 
 # Claude Code agent worktrees
 .claude/worktrees/
+
+# Local storage adapter (dev)
+backend/.data/

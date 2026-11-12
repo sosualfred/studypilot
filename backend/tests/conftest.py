@@ -21,5 +21,8 @@ for _secret in (
     "GOOGLE_OAUTH_CLIENT_SECRET",
     "OTEL_EXPORTER_OTLP_ENDPOINT",
     "OTEL_EXPORTER_OTLP_HEADERS",
+    "SP_S3_ENDPOINT_URL",  # tests use the local adapter or their own MinIO, never the dev one
+    "SP_S3_ACCESS_KEY_ID",
+    "SP_S3_SECRET_ACCESS_KEY",
 ):
     os.environ.pop(_secret, None)
