@@ -69,7 +69,17 @@ Acceptance
 - CI is green on the first commit.
 
 ### P0-02 Core backend foundation (2.5 h)
-- [ ] Done
+- [x] Done
+
+Notes
+- `core/config.py` came with P0-01. Settings now ignore empty env values, so blank `.env` entries fall back to defaults.
+- Problem responses drop null members (`detail` when there is none). Routing errors (`HTTPException`) take their code from the status phrase (`not_found`, `method_not_allowed`).
+- Unhandled exceptions are caught in the pure-ASGI request middleware. They return a generic 500 problem with `X-Request-ID` and log the traceback with the request ID; no exception text reaches the client.
+- The redaction processor also runs on stdlib loggers (uvicorn, DBOS, httpx). It scrubs `key=value`, `"key": "value"` and `Bearer x` inside free text, and keeps numbers under token-like keys (token counts). uvicorn's access log is replaced by one request line with the request ID and the path without its query string, which can carry OAuth codes.
+- `configure_logging` runs before `DBOS()`, so DBOS logs are structured and redacted too.
+- Swagger UI and ReDoc are off, because their CDN scripts would need a looser API CSP. `/api/openapi.json` stays. Operation IDs are route names (`health`, `ready`), and the client was regenerated.
+- `tests/conftest.py` forces hermetic settings (closed-port database, test key) and drops API keys, because `just test` loads the dev `.env`.
+- `/api/ready`: the unit test covers the unreachable-database 503. The 200 path was checked manually against dev Postgres; its automated test comes with the P0-03 testcontainers fixture.
 
 Read: `CLAUDE.md` Conventions, `AUTH_SECURITY.md` section 8, `API.md` section 2.
 

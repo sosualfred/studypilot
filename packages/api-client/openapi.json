@@ -8,7 +8,8 @@
     "/api/health": {
       "get": {
         "summary": "Health",
-        "operationId": "health_api_health_get",
+        "description": "200 when the process is up.",
+        "operationId": "health",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -19,8 +20,25 @@
                     "type": "string"
                   },
                   "type": "object",
-                  "title": "Response Health Api Health Get"
+                  "title": "Response Health"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ready": {
+      "get": {
+        "summary": "Ready",
+        "description": "200 when the database is reachable and migrations are current.",
+        "operationId": "ready",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           }

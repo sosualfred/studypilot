@@ -1,19 +1,69 @@
 """App factory: `uvicorn studypilot.api.app:create_app --factory`."""
 
-from fastapi import FastAPI
+import asyncio
+from functools import lru_cache
+from pathlib import Path
+
+import structlog
+from alembic.config import Config
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
+from fastapi import APIRouter, FastAPI
+from fastapi.responses import JSONResponse
+from sqlalchemy import Connection
+
+from studypilot.api.errors import install_error_handlers
+from studypilot.api.middleware import RequestContextMiddleware
+from studypilot.core.config import get_settings
+from studypilot.core.db import get_engine
+from studypilot.core.logging import configure_logging
+
+log = structlog.get_logger("studypilot.api")
+ALEMBIC_INI = Path(__file__).resolve().parents[3] / "alembic.ini"
+
+router = APIRouter(prefix="/api")
+
+
+@router.get("/health")
+async def health() -> dict[str, str]:
+    """200 when the process is up."""
+    return {"status": "ok"}
+
+
+@lru_cache
+def _migration_heads() -> frozenset[str]:
+    return frozenset(ScriptDirectory.from_config(Config(str(ALEMBIC_INI))).get_heads())
+
+
+def _migrations_current(conn: Connection) -> bool:
+    return frozenset(MigrationContext.configure(conn).get_current_heads()) == _migration_heads()
+
+
+@router.get("/ready")
+async def ready() -> JSONResponse:
+    """200 when the database is reachable and migrations are current."""
+    try:
+        async with asyncio.timeout(3), get_engine().connect() as conn:
+            current = await conn.run_sync(_migrations_current)
+    except Exception as e:
+        log.warning("not_ready", error=type(e).__name__)
+        return JSONResponse({"status": "database_unavailable"}, status_code=503)
+    if not current:
+        return JSONResponse({"status": "migrations_pending"}, status_code=503)
+    return JSONResponse({"status": "ready"})
 
 
 def create_app() -> FastAPI:
+    settings = get_settings()
+    configure_logging(settings.log_level, json=settings.env != "dev")
     app = FastAPI(
         title="StudyPilot",
         openapi_url="/api/openapi.json",
-        docs_url="/api/docs",
+        docs_url=None,
         redoc_url=None,
         generate_unique_id_function=lambda route: route.name,
     )
-
-    @app.get("/api/health")
-    async def health() -> dict[str, str]:  # pyright: ignore[reportUnusedFunction]
-        return {"status": "ok"}
-
+    app.add_middleware(RequestContextMiddleware)
+    install_error_handlers(app)
+    app.include_router(router)
     return app

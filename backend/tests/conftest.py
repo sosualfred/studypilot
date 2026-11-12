@@ -1,0 +1,25 @@
+"""Hermetic test settings: `just test` loads the dev .env, which must never reach tests."""
+
+import base64
+import os
+
+os.environ.update(
+    {
+        "SP_ENV": "test",
+        # Closed port: unit tests never reach a database. Integration fixtures override these.
+        "SP_DATABASE_URL": "postgresql+asyncpg://sp:sp@127.0.0.1:1/unused",
+        "SP_DBOS_SYSTEM_DATABASE_URL": "postgresql://sp:sp@127.0.0.1:1/unused",
+        "SP_ENC_KEYS": f'{{"t1": "{base64.b64encode(bytes(32)).decode()}"}}',
+        "SP_ENC_ACTIVE_KID": "t1",
+    }
+)
+for _secret in (
+    "ANTHROPIC_API_KEY",
+    "GEMINI_API_KEY",
+    "YOUTUBE_API_KEY",
+    "BRAVE_SEARCH_API_KEY",
+    "GOOGLE_OAUTH_CLIENT_SECRET",
+    "OTEL_EXPORTER_OTLP_ENDPOINT",
+    "OTEL_EXPORTER_OTLP_HEADERS",
+):
+    os.environ.pop(_secret, None)

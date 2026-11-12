@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { healthApiHealthGet, type Options } from '../sdk.gen';
-import type { HealthApiHealthGetData, HealthApiHealthGetResponse } from '../types.gen';
+import { health, type Options, ready } from '../sdk.gen';
+import type { HealthData, HealthResponse, ReadyData } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -39,14 +39,16 @@ const createQueryKey = <TOptions extends Options>(id: string, options?: TOptions
     return [params];
 };
 
-export const healthApiHealthGetQueryKey = (options?: Options<HealthApiHealthGetData>) => createQueryKey('healthApiHealthGet', options);
+export const healthQueryKey = (options?: Options<HealthData>) => createQueryKey('health', options);
 
 /**
  * Health
+ *
+ * 200 when the process is up.
  */
-export const healthApiHealthGetOptions = (options?: Options<HealthApiHealthGetData>) => queryOptions<HealthApiHealthGetResponse, DefaultError, HealthApiHealthGetResponse, ReturnType<typeof healthApiHealthGetQueryKey>>({
+export const healthOptions = (options?: Options<HealthData>) => queryOptions<HealthResponse, DefaultError, HealthResponse, ReturnType<typeof healthQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
-        const { data } = await healthApiHealthGet({
+        const { data } = await health({
             ...options,
             ...queryKey[0],
             signal,
@@ -54,5 +56,25 @@ export const healthApiHealthGetOptions = (options?: Options<HealthApiHealthGetDa
         });
         return data;
     },
-    queryKey: healthApiHealthGetQueryKey(options)
+    queryKey: healthQueryKey(options)
+});
+
+export const readyQueryKey = (options?: Options<ReadyData>) => createQueryKey('ready', options);
+
+/**
+ * Ready
+ *
+ * 200 when the database is reachable and migrations are current.
+ */
+export const readyOptions = (options?: Options<ReadyData>) => queryOptions<unknown, DefaultError, unknown, ReturnType<typeof readyQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await ready({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readyQueryKey(options)
 });
