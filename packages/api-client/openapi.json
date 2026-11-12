@@ -127,6 +127,81 @@
         }
       }
     },
+    "/api/calendar/connect": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Calendar Connect",
+        "description": "Incremental consent for the calendar scopes (AUTH_SECURITY.md 4).",
+        "operationId": "calendar_connect",
+        "responses": {
+          "302": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/calendar/callback": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Calendar Callback",
+        "operationId": "calendar_callback",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "State"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/disconnect": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Calendar Disconnect",
+        "operationId": "calendar_disconnect",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
     "/api/auth/logout": {
       "post": {
         "tags": [
@@ -256,6 +331,27 @@
           }
         }
       }
+    },
+    "/api/calendar/status": {
+      "get": {
+        "tags": [
+          "calendar"
+        ],
+        "summary": "Get Calendar Status",
+        "operationId": "get_calendar_status",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarStatus"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -290,6 +386,18 @@
             "type": "array",
             "title": "Busy Calendar Ids",
             "default": []
+          },
+          "last_synced_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Synced At"
           }
         },
         "type": "object",

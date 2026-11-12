@@ -1,8 +1,10 @@
-"""Sign-in, sign-out, CSRF token, current user and settings (API.md 3.1, AUTH_SECURITY.md 3)."""
+"""Sign-in, sign-out, calendar consent, CSRF token, current user and settings
+(API.md 3.1 and 3.2, AUTH_SECURITY.md 3 and 4)."""
 
 from datetime import timedelta
 from typing import Annotated, Any
 from urllib.parse import urlencode
+from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, Query, Request, Response
@@ -10,14 +12,13 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from studypilot.auth import google, sessions
+from studypilot.auth import google, service, sessions
 from studypilot.auth.deps import DB, CurrentUser, client_meta
 from studypilot.auth.google import GoogleError, random_token, sha256
 from studypilot.auth.models import (
     AuditLog,
-    CredentialPurpose,
+    CredentialStatus,
     Identity,
-    OAuthCredential,
     OAuthPurpose,
     OAuthState,
     Provider,
@@ -25,7 +26,6 @@ from studypilot.auth.models import (
     UserSettings,
 )
 from studypilot.auth.schemas import (
-    CalendarStatus,
     CsrfOut,
     Features,
     MeOut,
@@ -33,6 +33,7 @@ from studypilot.auth.schemas import (
     SettingsPatch,
     UserOut,
 )
+from studypilot.calendar import service as calendar_service
 from studypilot.core.config import get_settings
 from studypilot.core.errors import FieldError, UpstreamUnavailable, ValidationFailed
 from studypilot.core.time import utc_now
@@ -40,6 +41,8 @@ from studypilot.core.time import utc_now
 log = structlog.get_logger("studypilot.auth")
 router = APIRouter(tags=["auth"])
 STATE_TTL = timedelta(minutes=10)
+LOGIN_CALLBACK = "/api/auth/google/callback"
+CALENDAR_CALLBACK = "/api/calendar/callback"
 
 
 def safe_next(path: str) -> str | None:
@@ -49,8 +52,83 @@ def safe_next(path: str) -> str | None:
     return path if ok and path.isprintable() else None
 
 
-def _to_login(error: str) -> RedirectResponse:
-    response = RedirectResponse(f"/login?{urlencode({'error': error})}", status_code=302)
+def _new_state(
+    purpose: OAuthPurpose, *, next_path: str, user_id: UUID | None = None
+) -> tuple[OAuthState, str]:
+    """A handshake row (state, nonce, PKCE verifier) and the binding value for its cookie."""
+    binding = random_token()
+    handshake = OAuthState(
+        state=random_token(),
+        purpose=purpose,
+        nonce=random_token(),
+        code_verifier=random_token(),
+        browser_binding_hash=sha256(binding),
+        user_id=user_id,
+        next_path=next_path,
+        expires_at=utc_now() + STATE_TTL,
+    )
+    return handshake, binding
+
+
+async def _start(
+    db: AsyncSession, handshake: OAuthState, binding: str, params: dict[str, str], callback: str
+) -> RedirectResponse:
+    """Store the handshake and redirect to Google with the binding cookie set."""
+    try:
+        url = await google.authorize_url(
+            params,
+            state=handshake.state,
+            nonce=handshake.nonce,
+            code_verifier=handshake.code_verifier,
+            callback=callback,
+        )
+    except GoogleError as e:
+        log.warning("google_unavailable", reason=str(e))
+        raise UpstreamUnavailable() from None
+    async with db.begin():
+        db.add(handshake)
+    response = RedirectResponse(url, status_code=302)
+    sessions.set_cookie(response, sessions.OAUTH_COOKIE, binding, STATE_TTL)
+    return response
+
+
+async def _claim_state(
+    db: AsyncSession,
+    request: Request,
+    state: str,
+    purpose: OAuthPurpose,
+    user_id: UUID | None = None,
+) -> tuple[str, str, str]:
+    """Mark the handshake used and return (nonce, code_verifier, next_path). Single use: only an
+    unused, unexpired handshake of this purpose, bound to this browser, is claimed."""
+    binding = request.cookies.get(sessions.OAUTH_COOKIE)
+    if not (state and binding):
+        raise GoogleError("missing state or binding cookie")
+    conditions = [
+        OAuthState.state == state,
+        OAuthState.purpose == purpose,
+        OAuthState.used_at.is_(None),
+        OAuthState.expires_at > func.now(),
+        OAuthState.browser_binding_hash == sha256(binding),
+    ]
+    if user_id is not None:
+        conditions.append(OAuthState.user_id == user_id)
+    async with db.begin():
+        claimed = await db.execute(
+            update(OAuthState)
+            .where(*conditions)
+            .values(used_at=func.now())
+            .returning(OAuthState.nonce, OAuthState.code_verifier, OAuthState.next_path)
+        )
+        row = claimed.one_or_none()
+    if row is None:
+        raise GoogleError("unknown, used, expired or unbound state")
+    nonce, code_verifier, next_path = row
+    return nonce, code_verifier, next_path
+
+
+def _redirect(path: str, **query: str) -> RedirectResponse:
+    response = RedirectResponse(f"{path}?{urlencode(query)}", status_code=302)
     sessions.clear_cookie(response, sessions.OAUTH_COOKIE)
     return response
 
@@ -60,27 +138,8 @@ async def google_login(db: DB, next: Annotated[str, Query()] = "/") -> RedirectR
     next_path = safe_next(next)
     if next_path is None:
         raise ValidationFailed(errors=[FieldError(field="next", message="must be a relative path")])
-    state, nonce, code_verifier, binding = (random_token() for _ in range(4))
-    try:
-        url = await google.authorize_url(state=state, nonce=nonce, code_verifier=code_verifier)
-    except GoogleError as e:
-        log.warning("google_unavailable", reason=str(e))
-        raise UpstreamUnavailable() from None
-    async with db.begin():
-        db.add(
-            OAuthState(
-                state=state,
-                purpose=OAuthPurpose.login,
-                nonce=nonce,
-                code_verifier=code_verifier,
-                browser_binding_hash=sha256(binding),
-                next_path=next_path,
-                expires_at=utc_now() + STATE_TTL,
-            )
-        )
-    response = RedirectResponse(url, status_code=302)
-    sessions.set_cookie(response, sessions.OAUTH_COOKIE, binding, STATE_TTL)
-    return response
+    handshake, binding = _new_state(OAuthPurpose.login, next_path=next_path)
+    return await _start(db, handshake, binding, google.LOGIN_PARAMS, LOGIN_CALLBACK)
 
 
 async def _user_for(db: AsyncSession, claims: dict[str, Any]) -> User:
@@ -111,32 +170,15 @@ async def _user_for(db: AsyncSession, claims: dict[str, Any]) -> User:
 async def google_callback(
     request: Request, db: DB, code: str = "", state: str = ""
 ) -> RedirectResponse:
-    binding = request.cookies.get(sessions.OAUTH_COOKIE)
     try:
-        if not (code and state and binding):
-            raise GoogleError("missing code, state or binding cookie")
-        async with db.begin():  # single use: claimed only if unused, unexpired and bound
-            claimed = await db.execute(
-                update(OAuthState)
-                .where(
-                    OAuthState.state == state,
-                    OAuthState.purpose == OAuthPurpose.login,
-                    OAuthState.used_at.is_(None),
-                    OAuthState.expires_at > func.now(),
-                    OAuthState.browser_binding_hash == sha256(binding),
-                )
-                .values(used_at=func.now())
-                .returning(OAuthState.nonce, OAuthState.code_verifier, OAuthState.next_path)
-            )
-            row = claimed.one_or_none()
-        if row is None:
-            raise GoogleError("unknown, used, expired or unbound state")
-        nonce, code_verifier, next_path = row
-        tokens = await google.exchange_code(code, code_verifier)
+        if not code:
+            raise GoogleError("missing code")
+        nonce, code_verifier, next_path = await _claim_state(db, request, state, OAuthPurpose.login)
+        tokens = await google.exchange_code(code, code_verifier, LOGIN_CALLBACK)
         claims = await google.verify_id_token(str(tokens.get("id_token", "")), nonce)
     except GoogleError as e:
         log.warning("sign_in_failed", reason=str(e))
-        return _to_login("failed")
+        return _redirect("/login", error="failed")
 
     meta = client_meta(request)
     allowed = {e.lower() for e in get_settings().allowed_google_emails}
@@ -151,11 +193,73 @@ async def google_callback(
             token = sessions.create(db, user.id, **meta)
             db.add(AuditLog(user_id=user.id, kind="sign_in", **meta))
     if token is None:
-        return _to_login("not_allowed")
+        return _redirect("/login", error="not_allowed")
     response = RedirectResponse(next_path, status_code=302)
     sessions.clear_cookie(response, sessions.OAUTH_COOKIE)
     sessions.set_cookie(response, sessions.SESSION_COOKIE, token, sessions.ABSOLUTE)
     return response
+
+
+@router.get("/calendar/connect", response_class=RedirectResponse, status_code=302)
+async def calendar_connect(auth: CurrentUser, db: DB) -> RedirectResponse:
+    """Incremental consent for the calendar scopes (AUTH_SECURITY.md 4)."""
+    async with db.begin():
+        current = await service.calendar_status(db, auth.user.id)
+    params = {
+        "scope": " ".join(("openid", "email", *google.CALENDAR_SCOPES)),
+        "access_type": "offline",
+        "include_granted_scopes": "true",
+        "login_hint": auth.user.email,
+    }
+    if current != CredentialStatus.active:
+        # Only then: Google keeps at most 100 refresh tokens per account and client.
+        params["prompt"] = "consent"
+    handshake, binding = _new_state(
+        OAuthPurpose.calendar, next_path="/settings", user_id=auth.user.id
+    )
+    return await _start(db, handshake, binding, params, CALENDAR_CALLBACK)
+
+
+@router.get("/calendar/callback", response_class=RedirectResponse, status_code=302)
+async def calendar_callback(
+    auth: CurrentUser, request: Request, db: DB, code: str = "", state: str = ""
+) -> RedirectResponse:
+    try:
+        if not code:
+            raise GoogleError("missing code")
+        nonce, code_verifier, _ = await _claim_state(
+            db, request, state, OAuthPurpose.calendar, auth.user.id
+        )
+        tokens = await google.exchange_code(code, code_verifier, CALENDAR_CALLBACK)
+        claims = await google.verify_id_token(str(tokens.get("id_token", "")), nonce)
+        async with db.begin():
+            same_account = await db.scalar(
+                select(Identity.id).where(
+                    Identity.user_id == auth.user.id,
+                    Identity.provider == Provider.google,
+                    Identity.subject == claims["sub"],
+                )
+            )
+        if same_account is None:
+            raise GoogleError("calendar consent came from another Google account")
+    except GoogleError as e:
+        log.warning("calendar_connect_failed", reason=str(e))
+        return _redirect("/settings", calendar="failed")
+    scopes = set(str(tokens.get("scope", "")).split())
+    if not scopes.issuperset(google.CALENDAR_SCOPES):
+        return _redirect("/settings", calendar="missing_scopes")
+    if not await service.save_calendar_credential(
+        auth.user.id, tokens, scopes, **client_meta(request)
+    ):
+        log.warning("calendar_connect_failed", reason="no refresh token")
+        return _redirect("/settings", calendar="failed")
+    return _redirect("/settings", calendar="connected")
+
+
+@router.post("/calendar/disconnect", status_code=204)
+async def calendar_disconnect(auth: CurrentUser, request: Request) -> Response:
+    await service.disconnect_calendar(auth.user.id, **client_meta(request))
+    return Response(status_code=204)
 
 
 @router.post("/auth/logout", status_code=204)
@@ -190,19 +294,13 @@ async def get_csrf_token(auth: CurrentUser) -> CsrfOut:
 @router.get("/me")
 async def get_me(auth: CurrentUser, db: DB) -> MeOut:
     async with db.begin():
-        credential = await db.scalar(
-            select(OAuthCredential.status).where(
-                OAuthCredential.user_id == auth.user.id,
-                OAuthCredential.purpose == CredentialPurpose.calendar,
-            )
-        )
+        calendar = await calendar_service.status(db, auth.user.id)
     user = auth.user
     return MeOut(
         user=UserOut(
             id=user.id, email=user.email, display_name=user.display_name, timezone=user.timezone
         ),
-        # P0-06 adds the Study calendar and busy calendar IDs.
-        calendar=CalendarStatus.model_validate({"status": credential or "not_connected"}),
+        calendar=calendar,
         csrf_token=sessions.csrf_token_for(auth.token),
         features=Features(multi_user=get_settings().multi_user),
     )

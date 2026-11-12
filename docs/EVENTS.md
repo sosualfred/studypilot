@@ -79,6 +79,8 @@ Consumers load the envelope with the `load_event(event_id)` step, which applies 
 
 ```python
 # capture/consumers.py (illustrative)
+from studypilot.events import consumer, load_event  # the package API, never events.consumers
+
 @consumer("CaptureReceived", name="capture.extract_deadlines", queue="llm")
 @DBOS.workflow()
 async def extract_deadlines(event_id: str) -> None:
@@ -86,6 +88,7 @@ async def extract_deadlines(event_id: str) -> None:
     await run_deadline_extraction(event)       # steps and transactions inside
 ```
 
+- Domain modules import `consumer`, `load_event`, `emit`, `new_event`, `event_payload` and `Actor` from `studypilot.events`. The import-linter rule against other packages' `*.consumers` modules also matches `studypilot.events.consumers`.
 - The handler receives only the event ID and loads the envelope inside a step.
 - External calls are steps: LLM calls through durable agents, Google APIs, storage, HTTP.
 - State changes happen in DBOS transactions or steps that open a DB session, and they emit follow-up events in the same transaction.
@@ -128,8 +131,8 @@ Phase is when the event first exists. Consumers listed as "UI" only drive SSE in
 
 | Event | Producer | Consumers | Key payload | Phase |
 |---|---|---|---|---|
-| CalendarConnected | auth (calendar callback) | calendar.ensure_study_calendar | scopes | Ph0 |
-| CalendarDisconnected | auth (user, or invalid_grant on refresh) | calendar.stop_sync, UI | reason | Ph0 |
+| CalendarConnected | auth (calendar callback) | calendar.ensure_study_calendar | scopes (granted, sorted) | Ph0 |
+| CalendarDisconnected | auth (user, or invalid_grant on refresh) | calendar.stop_sync (V1), UI | reason (`user` or `invalid_grant`) | Ph0 |
 
 ### Courses
 

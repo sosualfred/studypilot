@@ -18,8 +18,23 @@ ISSUERS = ["https://accounts.google.com", "accounts.google.com"]
 LEEWAY_SECONDS = 60
 
 
+LOGIN_PARAMS = {
+    "scope": "openid email profile",
+    "access_type": "online",
+    "prompt": "select_account",
+}
+CALENDAR_SCOPES = (
+    "https://www.googleapis.com/auth/calendar.app.created",  # the Study calendar and its events
+    "https://www.googleapis.com/auth/calendar.events.freebusy",  # availability across calendars
+)
+
+
 class GoogleError(Exception):
-    """Sign-in failed. The message is for logs only; redirects say `error=failed`."""
+    """A Google OAuth call failed. The message is for logs only, never for redirects."""
+
+    def __init__(self, message: str, *, oauth_error: str | None = None) -> None:
+        super().__init__(message)
+        self.oauth_error = oauth_error  # e.g. "invalid_grant"
 
 
 def random_token() -> str:
@@ -35,8 +50,16 @@ def pkce_challenge(code_verifier: str) -> str:
     return base64.urlsafe_b64encode(sha256(code_verifier)).rstrip(b"=").decode()
 
 
-def redirect_uri() -> str:
-    return f"{get_settings().base_url.rstrip('/')}/api/auth/google/callback"
+def redirect_uri(path: str) -> str:
+    return f"{get_settings().base_url.rstrip('/')}{path}"
+
+
+def _oauth_error(response: httpx.Response) -> str | None:
+    try:
+        error = response.json().get("error")
+    except ValueError:
+        return None
+    return error if isinstance(error, str) else None
 
 
 async def _request(method: str, url: str, **kwargs: Any) -> dict[str, Any]:
@@ -44,9 +67,12 @@ async def _request(method: str, url: str, **kwargs: Any) -> dict[str, Any]:
         async with httpx.AsyncClient(timeout=10) as client:
             response = await client.request(method, url, **kwargs)
             response.raise_for_status()
-            return response.json()
-    except httpx.HTTPStatusError as e:  # never the body: it can echo the code
-        raise GoogleError(f"{method} {url} returned {e.response.status_code}") from None
+            return response.json() if response.content else {}  # revoke answers 200, no body
+    except httpx.HTTPStatusError as e:  # only the OAuth error code: the body can echo secrets
+        error = _oauth_error(e.response)
+        raise GoogleError(
+            f"{method} {url} returned {e.response.status_code} {error}", oauth_error=error
+        ) from None
     except (httpx.HTTPError, ValueError) as e:
         raise GoogleError(f"{method} {url} failed: {type(e).__name__}") from None
 
@@ -72,36 +98,55 @@ async def _key_set(*, refresh: bool = False) -> KeySet:
     return _keys
 
 
-async def authorize_url(*, state: str, nonce: str, code_verifier: str) -> str:
-    params = {
+async def authorize_url(
+    params: dict[str, str], *, state: str, nonce: str, code_verifier: str, callback: str
+) -> str:
+    """`params` adds scope, access_type, prompt and the like; `callback` is our callback path."""
+    query = {
         "response_type": "code",
         "client_id": get_settings().google_oauth_client_id,
-        "redirect_uri": redirect_uri(),
-        "scope": "openid email profile",
+        "redirect_uri": redirect_uri(callback),
         "state": state,
         "nonce": nonce,
         "code_challenge": pkce_challenge(code_verifier),
         "code_challenge_method": "S256",
-        "access_type": "online",
-        "prompt": "select_account",
+        **params,
     }
-    return f"{(await discovery())['authorization_endpoint']}?{urlencode(params)}"
+    return f"{(await discovery())['authorization_endpoint']}?{urlencode(query)}"
 
 
-async def exchange_code(code: str, code_verifier: str) -> dict[str, Any]:
+def _client_auth() -> dict[str, str]:
     settings = get_settings()
-    return await _request(
-        "POST",
-        (await discovery())["token_endpoint"],
-        data={
-            "grant_type": "authorization_code",
-            "code": code,
-            "code_verifier": code_verifier,
-            "client_id": settings.google_oauth_client_id,
-            "client_secret": settings.google_oauth_client_secret.get_secret_value(),
-            "redirect_uri": redirect_uri(),
-        },
-    )
+    return {
+        "client_id": settings.google_oauth_client_id,
+        "client_secret": settings.google_oauth_client_secret.get_secret_value(),
+    }
+
+
+async def exchange_code(code: str, code_verifier: str, callback: str) -> dict[str, Any]:
+    data = {
+        "grant_type": "authorization_code",
+        "code": code,
+        "code_verifier": code_verifier,
+        "redirect_uri": redirect_uri(callback),
+        **_client_auth(),
+    }
+    return await _request("POST", (await discovery())["token_endpoint"], data=data)
+
+
+async def refresh_access_token(refresh_token: str) -> dict[str, Any]:
+    """Raises GoogleError with oauth_error "invalid_grant" when the grant is gone."""
+    data = {"grant_type": "refresh_token", "refresh_token": refresh_token, **_client_auth()}
+    return await _request("POST", (await discovery())["token_endpoint"], data=data)
+
+
+async def revoke(token: str) -> None:
+    """Revoke a refresh token. A token Google no longer knows counts as revoked."""
+    try:
+        await _request("POST", (await discovery())["revocation_endpoint"], data={"token": token})
+    except GoogleError as e:
+        if e.oauth_error != "invalid_token":
+            raise
 
 
 async def verify_id_token(id_token: str, nonce: str) -> dict[str, Any]:

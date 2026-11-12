@@ -165,9 +165,10 @@ type = "forbidden"
 source_modules = ["studypilot.courses", "studypilot.capture", "studypilot.materials", "studypilot.practice", "studypilot.learning", "studypilot.planning", "studypilot.calendar", "studypilot.resources", "studypilot.tutor"]
 forbidden_modules = ["studypilot.*.models", "studypilot.*.workflows", "studypilot.*.consumers"]
 allow_indirect_imports = true
-# A module may import its own models; express that with ignore_imports per module, or replace this
-# contract with a small custom check in tests/unit/test_boundaries.py if wildcards are not supported.
+# import-linter skips overlapping pairs, so a module may still import its own models.
 ```
+
+`studypilot.*.consumers` also matches the framework module `studypilot.events.consumers`, so domain modules import the events API from the package: `from studypilot.events import consumer, load_event, emit, new_event`.
 
 ## 6. Runtime processes
 

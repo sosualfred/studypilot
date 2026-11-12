@@ -1,123 +1,19 @@
 """Google sign-in, sessions and CSRF against mocked Google endpoints (P0-05 acceptance)."""
 
-import time
-from collections.abc import AsyncIterator, Iterator
-from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
-import respx
-from joserfc import jwt
 from joserfc.jwk import RSAKey
 from sqlalchemy import func, select, update
 
-from studypilot.api.app import create_app
-from studypilot.auth import google
 from studypilot.auth.models import AuditLog, Identity, UserSession
 from studypilot.auth.sessions import OAUTH_COOKIE, SESSION_COOKIE
-from studypilot.core import config
 from studypilot.core.db import transaction
-from studypilot.core.ids import new_id
 from studypilot.core.time import utc_now
 
-BASE = "https://testserver"
-CLIENT_ID = "test-client.apps.googleusercontent.com"
-TOKEN_URL = "https://oauth2.example.test/token"
-JWKS_URL = "https://oauth2.example.test/certs"
-
-
-@dataclass
-class FakeGoogle:
-    key: RSAKey
-    email: str
-    sub: str
-    token_route: respx.Route
-
-    def id_token(
-        self, nonce: str, *, key: RSAKey | None = None, exp_in: int = 3600, **claims: Any
-    ) -> str:
-        now = int(time.time())
-        payload = {
-            "iss": "https://accounts.google.com",
-            "aud": CLIENT_ID,
-            "sub": self.sub,
-            "email": self.email,
-            "email_verified": True,
-            "name": "Test Student",
-            "iat": now,
-            "exp": now + exp_in,
-            "nonce": nonce,
-            **claims,
-        }
-        return jwt.encode({"alg": "RS256", "kid": "k1"}, payload, key or self.key)
-
-
-@pytest.fixture
-def fake_google(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeGoogle]:
-    email, sub = f"{new_id().hex}@example.test", new_id().hex
-    monkeypatch.setenv("SP_BASE_URL", BASE)
-    monkeypatch.setenv("SP_ALLOWED_GOOGLE_EMAILS", f"other@example.test, {email.upper()}")
-    monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", CLIENT_ID)
-    monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_SECRET", "test-secret")
-    monkeypatch.setattr(google, "_discovery", None)
-    monkeypatch.setattr(google, "_keys", None)
-    config.get_settings.cache_clear()
-    key = RSAKey.generate_key(2048, parameters={"kid": "k1"})
-    with respx.mock(assert_all_called=False) as mock:
-        mock.get(google.DISCOVERY_URL).respond(
-            json={
-                "authorization_endpoint": "https://accounts.example.test/auth",
-                "token_endpoint": TOKEN_URL,
-                "jwks_uri": JWKS_URL,
-            }
-        )
-        mock.get(JWKS_URL).respond(json={"keys": [key.as_dict(private=False)]})
-        yield FakeGoogle(key, email, sub, mock.post(TOKEN_URL))
-    config.get_settings.cache_clear()
-
-
-@pytest.fixture
-async def client(fake_google: FakeGoogle) -> AsyncIterator[httpx.AsyncClient]:
-    async with new_client() as c:
-        yield c
-
-
-def new_client() -> httpx.AsyncClient:
-    transport = httpx.ASGITransport(app=create_app())
-    return httpx.AsyncClient(transport=transport, base_url=BASE, headers={"origin": BASE})
-
-
-async def start_login(client: httpx.AsyncClient, next_path: str = "/capture") -> dict[str, str]:
-    r = await client.get("/api/auth/google/login", params={"next": next_path})
-    assert r.status_code == 302, r.text
-    assert OAUTH_COOKIE in client.cookies
-    return {k: v[0] for k, v in parse_qs(urlsplit(r.headers["location"]).query).items()}
-
-
-async def finish_login(
-    client: httpx.AsyncClient, fake: FakeGoogle, params: dict[str, str], **token_args: Any
-) -> httpx.Response:
-    def token_endpoint(request: httpx.Request) -> httpx.Response:
-        form = {k: v[0] for k, v in parse_qs(request.content.decode()).items()}
-        assert google.pkce_challenge(form["code_verifier"]) == params["code_challenge"]
-        assert (form["code"], form["client_secret"]) == ("auth-code", "test-secret")
-        return httpx.Response(
-            200, json={"id_token": fake.id_token(**{"nonce": params["nonce"], **token_args})}
-        )
-
-    fake.token_route.side_effect = token_endpoint
-    return await client.get(
-        "/api/auth/google/callback", params={"code": "auth-code", "state": params["state"]}
-    )
-
-
-async def sign_in(client: httpx.AsyncClient, fake: FakeGoogle) -> str:
-    r = await finish_login(client, fake, await start_login(client))
-    assert r.headers["location"] == "/capture"
-    return (await client.get("/api/auth/csrf")).json()["csrf_token"]
+from .google_fake import BASE, FakeGoogle, finish_login, new_client, sign_in, start_login
 
 
 async def test_valid_login_creates_user_identity_and_session(
@@ -141,6 +37,7 @@ async def test_valid_login_creates_user_identity_and_session(
         "status": "not_connected",
         "study_calendar_id": None,
         "busy_calendar_ids": [],
+        "last_synced_at": None,
     }
     assert me["csrf_token"] == (await client.get("/api/auth/csrf")).json()["csrf_token"]
     async with transaction() as db:

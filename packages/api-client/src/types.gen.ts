@@ -20,6 +20,10 @@ export type CalendarStatus = {
      * Busy Calendar Ids
      */
     busy_calendar_ids?: Array<string>;
+    /**
+     * Last Synced At
+     */
+    last_synced_at?: string | null;
 };
 
 /**
@@ -281,6 +285,54 @@ export type GoogleCallbackErrors = {
 
 export type GoogleCallbackError = GoogleCallbackErrors[keyof GoogleCallbackErrors];
 
+export type CalendarConnectData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/calendar/connect';
+};
+
+export type CalendarCallbackData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Code
+         */
+        code?: string;
+        /**
+         * State
+         */
+        state?: string;
+    };
+    url: '/api/calendar/callback';
+};
+
+export type CalendarCallbackErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CalendarCallbackError = CalendarCallbackErrors[keyof CalendarCallbackErrors];
+
+export type CalendarDisconnectData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/calendar/disconnect';
+};
+
+export type CalendarDisconnectResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type CalendarDisconnectResponse = CalendarDisconnectResponses[keyof CalendarDisconnectResponses];
+
 export type LogoutData = {
     body?: never;
     path?: never;
@@ -385,3 +437,19 @@ export type UpdateSettingsResponses = {
 };
 
 export type UpdateSettingsResponse = UpdateSettingsResponses[keyof UpdateSettingsResponses];
+
+export type GetCalendarStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/calendar/status';
+};
+
+export type GetCalendarStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: CalendarStatus;
+};
+
+export type GetCalendarStatusResponse = GetCalendarStatusResponses[keyof GetCalendarStatusResponses];

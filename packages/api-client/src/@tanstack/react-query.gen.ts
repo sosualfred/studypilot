@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { getCsrfToken, getMe, googleCallback, googleLogin, health, logout, logoutAll, type Options, readSettings, ready, updateSettings } from '../sdk.gen';
-import type { GetCsrfTokenData, GetCsrfTokenResponse, GetMeData, GetMeResponse, GoogleCallbackData, GoogleCallbackError, GoogleLoginData, GoogleLoginError, HealthData, HealthResponse, LogoutAllData, LogoutAllResponse, LogoutData, LogoutResponse, ReadSettingsData, ReadSettingsResponse, ReadyData, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse } from '../types.gen';
+import { calendarCallback, calendarConnect, calendarDisconnect, getCalendarStatus, getCsrfToken, getMe, googleCallback, googleLogin, health, logout, logoutAll, type Options, readSettings, ready, updateSettings } from '../sdk.gen';
+import type { CalendarCallbackData, CalendarCallbackError, CalendarConnectData, CalendarDisconnectData, CalendarDisconnectResponse, GetCalendarStatusData, GetCalendarStatusResponse, GetCsrfTokenData, GetCsrfTokenResponse, GetMeData, GetMeResponse, GoogleCallbackData, GoogleCallbackError, GoogleLoginData, GoogleLoginError, HealthData, HealthResponse, LogoutAllData, LogoutAllResponse, LogoutData, LogoutResponse, ReadSettingsData, ReadSettingsResponse, ReadyData, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -115,6 +115,61 @@ export const googleCallbackOptions = (options?: Options<GoogleCallbackData>) => 
     queryKey: googleCallbackQueryKey(options)
 });
 
+export const calendarConnectQueryKey = (options?: Options<CalendarConnectData>) => createQueryKey('calendarConnect', options);
+
+/**
+ * Calendar Connect
+ *
+ * Incremental consent for the calendar scopes (AUTH_SECURITY.md 4).
+ */
+export const calendarConnectOptions = (options?: Options<CalendarConnectData>) => queryOptions<unknown, DefaultError, unknown, ReturnType<typeof calendarConnectQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await calendarConnect({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: calendarConnectQueryKey(options)
+});
+
+export const calendarCallbackQueryKey = (options?: Options<CalendarCallbackData>) => createQueryKey('calendarCallback', options);
+
+/**
+ * Calendar Callback
+ */
+export const calendarCallbackOptions = (options?: Options<CalendarCallbackData>) => queryOptions<unknown, CalendarCallbackError, unknown, ReturnType<typeof calendarCallbackQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await calendarCallback({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: calendarCallbackQueryKey(options)
+});
+
+/**
+ * Calendar Disconnect
+ */
+export const calendarDisconnectMutation = (options?: Partial<Options<CalendarDisconnectData>>): UseMutationOptions<CalendarDisconnectResponse, DefaultError, Options<CalendarDisconnectData>> => {
+    const mutationOptions: UseMutationOptions<CalendarDisconnectResponse, DefaultError, Options<CalendarDisconnectData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await calendarDisconnect({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
 /**
  * Logout
  */
@@ -219,3 +274,21 @@ export const updateSettingsMutation = (options?: Partial<Options<UpdateSettingsD
     };
     return mutationOptions;
 };
+
+export const getCalendarStatusQueryKey = (options?: Options<GetCalendarStatusData>) => createQueryKey('getCalendarStatus', options);
+
+/**
+ * Get Calendar Status
+ */
+export const getCalendarStatusOptions = (options?: Options<GetCalendarStatusData>) => queryOptions<GetCalendarStatusResponse, DefaultError, GetCalendarStatusResponse, ReturnType<typeof getCalendarStatusQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getCalendarStatus({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getCalendarStatusQueryKey(options)
+});

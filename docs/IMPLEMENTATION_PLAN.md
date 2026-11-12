@@ -210,7 +210,41 @@ Acceptance (with respx-mocked Google endpoints and a test JWKS)
 - Revoked or expired sessions get 401. `next=//evil.com` is rejected.
 
 ### P0-06 Calendar connect and Study calendar (2.5 h)
-- [ ] Done
+- [x] Done
+
+Notes
+- Routes:
+  - Connect, callback and disconnect live in the auth router, since the handshake and the credential belong to auth.
+  - `/api/calendar/status` is in `calendar/router.py`, and `/api/me` embeds the same `calendar.service.status()`.
+  - `CalendarStatus` moved to `calendar/schemas.py` and gained `last_synced_at`.
+- The calendar handshake must belong to the signed-in user, and the ID token's `sub` must be that user's Google identity.
+- Tokens: `auth.service.store_tokens` encrypts the refresh and access tokens together under the active key, so one `key_id` covers both. The AAD is `oauth_credentials:<column>:<user_id>:<row_id>`, and a raw-SQL test checks that no plaintext is stored.
+- Refresh token: there is no "retry with `prompt=consent`" loop.
+  - Connect already asks for consent whenever no active credential exists, and a refresh token missing there fails the connect.
+  - A repeat consent on an active credential keeps the stored token.
+  - `AUTH_SECURITY.md` section 4 is updated to match.
+- `auth.service.google_access_token(user_id, force_refresh=False)`:
+  - returns the cached access token (stored expiry is Google's minus 60 s), or refreshes it
+  - on `invalid_grant`: sets `needs_reconnect`, wipes the cache, audits, emits `CalendarDisconnected(reason="invalid_grant")` and raises `CalendarNotConnected`
+  - other failures raise `UpstreamUnavailable`
+  - network calls run outside transactions; a concurrent double refresh is harmless
+- `calendar/google_client.py`: refreshes once on a 401. DBOS steps retry transient failures (`should_retry=is_transient`: 429, 5xx, 403 rate limits, network errors) with DBOS's exponential backoff, up to 5 attempts. DBOS adds no jitter, unlike `INTEGRATIONS.md` section 2.7; fine for one user.
+- `calendar.ensure_study_calendar` runs on the `calendar` queue (ordered) as three steps: find (a GET; 404 means gone), create, save.
+  - Shortcut (`ponytail:` comment): a crash after Google creates the calendar but before DBOS records the step can create a duplicate, since `calendars.insert` takes no idempotency key.
+  - A credential disconnected before the consumer runs is logged and skipped.
+- Disconnect wipes the ciphertext and keeps the row as `revoked`; `API.md` said "deletes the credential" and now matches `AUTH_SECURITY.md` section 4.
+- `just rotate-keys` (`worker/rotate_keys.py`) re-encrypts every credential not on the active key and skips revoked rows, which hold no ciphertext. It is tested with a second key and then with the old key removed. On dev it reports 0.
+- `studypilot/events/__init__.py` now re-exports `consumer`, `load_event`, `emit`, `new_event`, `event_payload`, `upcaster`, `Actor` and `EventEnvelope`. The import-linter wildcard `studypilot.*.consumers` also matches `studypilot.events.consumers`, so domain modules import from the package (`ARCHITECTURE.md` section 5, `EVENTS.md` section 5).
+- Not built yet:
+  - re-auth freshness for disconnect (`AUTH_SECURITY.md` section 5: a sign-in within 10 minutes); not in this task, decide with account export and delete
+  - re-mirroring deadlines when the Study calendar is recreated (deadline mirror task)
+  - `calendar_links.status` updates on disconnect (V1 sync; the UI status comes from the credential)
+- Tests:
+  - The fake Google moved to `tests/integration/google_fake.py`, with its fixtures in conftest.
+  - The integration conftest imports the worker entry module, so tests register exactly the worker's consumers.
+  - Each calendar connect drains, so no events leak between tests. A leaked event once failed `test_events` after the key-rotation test.
+  - `test_calendar.py` covers all 4 acceptance cases, plus scope and account checks, refresh on demand and on 401, and rotation. `tests/unit/test_calendar_client.py` covers retry classification.
+- A real connect needs the OAuth client's redirect URI `http://localhost:5173/api/calendar/callback` and the calendar scopes on the consent screen (`INTEGRATIONS.md` section 1).
 
 Read: `AUTH_SECURITY.md` section 4, `INTEGRATIONS.md` sections 1, 2.1 and 2.7.
 

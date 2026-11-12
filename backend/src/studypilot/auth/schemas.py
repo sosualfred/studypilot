@@ -1,11 +1,12 @@
 """Auth and settings value objects and API models."""
 
 from decimal import Decimal
-from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from studypilot.calendar.schemas import CalendarStatus
 
 HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
 
@@ -25,12 +26,6 @@ class UserOut(BaseModel):
     email: str
     display_name: str | None
     timezone: str
-
-
-class CalendarStatus(BaseModel):
-    status: Literal["not_connected", "active", "needs_reconnect", "revoked"]
-    study_calendar_id: str | None = None
-    busy_calendar_ids: list[str] = []
 
 
 class Features(BaseModel):

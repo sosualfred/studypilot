@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetCsrfTokenData, GetCsrfTokenResponses, GetMeData, GetMeResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleLoginData, GoogleLoginErrors, HealthData, HealthResponses, LogoutAllData, LogoutAllResponses, LogoutData, LogoutResponses, ReadSettingsData, ReadSettingsResponses, ReadyData, ReadyResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses } from './types.gen';
+import type { CalendarCallbackData, CalendarCallbackErrors, CalendarConnectData, CalendarDisconnectData, CalendarDisconnectResponses, GetCalendarStatusData, GetCalendarStatusResponses, GetCsrfTokenData, GetCsrfTokenResponses, GetMeData, GetMeResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleLoginData, GoogleLoginErrors, HealthData, HealthResponses, LogoutAllData, LogoutAllResponses, LogoutData, LogoutResponses, ReadSettingsData, ReadSettingsResponses, ReadyData, ReadyResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -43,6 +43,23 @@ export const googleLogin = <ThrowOnError extends boolean = false>(options?: Opti
 export const googleCallback = <ThrowOnError extends boolean = false>(options?: Options<GoogleCallbackData, ThrowOnError>): RequestResult<unknown, GoogleCallbackErrors, ThrowOnError> => (options?.client ?? client).get<unknown, GoogleCallbackErrors, ThrowOnError>({ url: '/api/auth/google/callback', ...options });
 
 /**
+ * Calendar Connect
+ *
+ * Incremental consent for the calendar scopes (AUTH_SECURITY.md 4).
+ */
+export const calendarConnect = <ThrowOnError extends boolean = false>(options?: Options<CalendarConnectData, ThrowOnError>): RequestResult<unknown, unknown, ThrowOnError> => (options?.client ?? client).get<unknown, unknown, ThrowOnError>({ url: '/api/calendar/connect', ...options });
+
+/**
+ * Calendar Callback
+ */
+export const calendarCallback = <ThrowOnError extends boolean = false>(options?: Options<CalendarCallbackData, ThrowOnError>): RequestResult<unknown, CalendarCallbackErrors, ThrowOnError> => (options?.client ?? client).get<unknown, CalendarCallbackErrors, ThrowOnError>({ url: '/api/calendar/callback', ...options });
+
+/**
+ * Calendar Disconnect
+ */
+export const calendarDisconnect = <ThrowOnError extends boolean = false>(options?: Options<CalendarDisconnectData, ThrowOnError>): RequestResult<CalendarDisconnectResponses, unknown, ThrowOnError> => (options?.client ?? client).post<CalendarDisconnectResponses, unknown, ThrowOnError>({ url: '/api/calendar/disconnect', ...options });
+
+/**
  * Logout
  */
 export const logout = <ThrowOnError extends boolean = false>(options?: Options<LogoutData, ThrowOnError>): RequestResult<LogoutResponses, unknown, ThrowOnError> => (options?.client ?? client).post<LogoutResponses, unknown, ThrowOnError>({ url: '/api/auth/logout', ...options });
@@ -78,3 +95,8 @@ export const updateSettings = <ThrowOnError extends boolean = false>(options: Op
         ...options.headers
     }
 });
+
+/**
+ * Get Calendar Status
+ */
+export const getCalendarStatus = <ThrowOnError extends boolean = false>(options?: Options<GetCalendarStatusData, ThrowOnError>): RequestResult<GetCalendarStatusResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetCalendarStatusResponses, unknown, ThrowOnError>({ url: '/api/calendar/status', ...options });

@@ -96,10 +96,10 @@ PATCH bounds: `timezone` is an IANA zone, `max_daily_minutes` 25 to 720, `sessio
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/calendar/connect` | 302 to Google with calendar scopes (incremental consent) |
-| GET | `/api/calendar/callback` | Stores the encrypted refresh token, emits `CalendarConnected`, then 302 to `/settings?calendar=connected` |
-| POST | `/api/calendar/disconnect` | 204. Revokes at Google, deletes the credential, emits `CalendarDisconnected` |
-| GET | `/api/calendar/status` | `{status, study_calendar_id, busy_calendar_ids, last_synced_at}` |
+| GET | `/api/calendar/connect` | Needs a session. 302 to Google with calendar scopes (incremental consent); `prompt=consent` only when no active credential exists |
+| GET | `/api/calendar/callback` | Stores the encrypted tokens, emits `CalendarConnected`, then 302 to `/settings?calendar=connected`. Otherwise 302 to `/settings?calendar=missing_scopes` (a calendar scope was not granted) or `/settings?calendar=failed` |
+| POST | `/api/calendar/disconnect` | 204. Revokes at Google, wipes the stored tokens, marks the credential `revoked` and emits `CalendarDisconnected`. 409 `calendar_not_connected` without a credential; 503 `upstream_unavailable` when Google's revoke fails |
+| GET | `/api/calendar/status` | `{status, study_calendar_id, busy_calendar_ids, last_synced_at}`; `status` is `not_connected`, `active`, `needs_reconnect` or `revoked`. `/api/me` embeds the same object |
 
 ### 3.3 Courses (basic)
 

@@ -17,6 +17,7 @@ from studypilot.api.errors import install_error_handlers
 from studypilot.api.middleware import RequestContextMiddleware
 from studypilot.auth.csrf import check_origin
 from studypilot.auth.router import router as auth_router
+from studypilot.calendar.router import router as calendar_router
 from studypilot.core.config import get_settings
 from studypilot.core.db import get_engine
 from studypilot.core.logging import configure_logging
@@ -57,6 +58,7 @@ async def ready() -> JSONResponse:
 
 
 router.include_router(auth_router)
+router.include_router(calendar_router)
 
 
 def create_app() -> FastAPI:

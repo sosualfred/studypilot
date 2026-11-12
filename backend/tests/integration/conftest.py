@@ -4,16 +4,33 @@ import os
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
+import httpx
 import pytest
+import respx
 from alembic import command
 from alembic.config import Config
 from dbos import DBOS
+from joserfc.jwk import RSAKey
 from sqlalchemy.engine import make_url
 from testcontainers.community.postgres import PostgresContainer
 
-import studypilot.models  # noqa: F401  # FK targets must be on Base.metadata before any flush
+import studypilot.models  # FK targets must be on Base.metadata before any flush
+import studypilot.worker.__main__  # noqa: F401  # every consumer the worker runs, before launch
+from studypilot.auth import google
 from studypilot.core import config, db
+from studypilot.core.ids import new_id
 from studypilot.events.consumers import register_queues
+
+from .google_fake import (
+    BASE,
+    CLIENT_ID,
+    DISCOVERY,
+    JWKS_URL,
+    REVOKE_URL,
+    TOKEN_URL,
+    FakeGoogle,
+    new_client,
+)
 
 # Same image as infra/compose.dev.yml.
 PG_IMAGE = (
@@ -63,3 +80,30 @@ async def dbos_worker(database_url: str) -> AsyncIterator[None]:
     await register_queues()
     yield
     DBOS.destroy()
+
+
+@pytest.fixture
+def fake_google(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeGoogle]:
+    """Google's OAuth endpoints, mocked, for a fresh allowlisted account."""
+    email, sub = f"{new_id().hex}@example.test", new_id().hex
+    monkeypatch.setenv("SP_BASE_URL", BASE)
+    monkeypatch.setenv("SP_ALLOWED_GOOGLE_EMAILS", f"other@example.test, {email.upper()}")
+    monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", CLIENT_ID)
+    monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_SECRET", "test-secret")
+    monkeypatch.setattr(google, "_discovery", None)
+    monkeypatch.setattr(google, "_keys", None)
+    config.get_settings.cache_clear()
+    key = RSAKey.generate_key(2048, parameters={"kid": "k1"})
+    with respx.mock(assert_all_called=False) as mock:
+        mock.get(google.DISCOVERY_URL).respond(json=DISCOVERY)
+        mock.get(JWKS_URL).respond(json={"keys": [key.as_dict(private=False)]})
+        yield FakeGoogle(
+            mock, key, email, sub, mock.post(TOKEN_URL), mock.post(REVOKE_URL).respond(200)
+        )
+    config.get_settings.cache_clear()
+
+
+@pytest.fixture
+async def client(fake_google: FakeGoogle) -> AsyncIterator[httpx.AsyncClient]:
+    async with new_client() as c:
+        yield c

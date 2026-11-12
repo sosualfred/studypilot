@@ -12,3 +12,6 @@ __pycache__/
 .hypothesis/
 .cache/
 backend/evals/data/
+
+# Claude Code agent worktrees
+.claude/worktrees/
