@@ -10,6 +10,7 @@ import pytest
 from PIL import ExifTags, Image
 from sqlalchemy import func, select
 
+from studypilot.core import ratelimit
 from studypilot.core.db import transaction
 from studypilot.events.models import EventRow
 from studypilot.storage import base as storage_base
@@ -215,3 +216,14 @@ async def test_chunked_uploads_stop_at_the_stream_cap(
     r = await client.post("/api/captures", content=body(), headers=headers)
     assert (r.status_code, r.json()["code"]) == (413, "payload_too_large")
     assert sent < 40  # reading stopped early
+
+
+async def test_uploads_are_limited_to_60_an_hour_per_user(
+    client: httpx.AsyncClient, csrf: dict[str, str]
+) -> None:
+    user_id = (await client.get("/api/me")).json()["user"]["id"]
+    for _ in range(60):
+        ratelimit.hit(ratelimit.CAPTURES, "captures", user_id)
+    r = await client.post("/api/captures", data={"text": "Quiz Friday"}, headers=csrf)
+    assert (r.status_code, r.json()["code"]) == (429, "rate_limited")
+    assert int(r.headers["retry-after"]) > 0

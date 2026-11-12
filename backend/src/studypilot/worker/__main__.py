@@ -3,12 +3,13 @@
 import asyncio
 import signal
 
-from dbos import DBOS
+from dbos import DBOS, ScheduleInput
 
 import studypilot.calendar.consumers  # pyright: ignore[reportUnusedImport]
 import studypilot.capture.consumers  # pyright: ignore[reportUnusedImport]
 import studypilot.models  # noqa: F401  # pyright: ignore[reportUnusedImport]  # full metadata
 from studypilot.ai.telemetry import configure_tracing
+from studypilot.auth.workflows import purge_expired
 from studypilot.core.config import get_settings
 from studypilot.core.logging import configure_logging
 from studypilot.events.consumers import register_queues
@@ -20,6 +21,11 @@ from studypilot.events.dispatcher import run_dispatcher
 # Pinned so a restarted worker recovers workflows started by the previous release. A change to the
 # steps a workflow runs needs DBOS.patch_async() (DBOS docs, "Upgrading workflow code").
 APPLICATION_VERSION = "1"
+
+# Cron in UTC. Applied at every start: entries are created or replaced by name.
+SCHEDULES: list[ScheduleInput] = [
+    {"schedule_name": "auth.purge_expired", "workflow_fn": purge_expired, "schedule": "0 * * * *"},
+]
 
 
 async def run() -> None:
@@ -35,6 +41,7 @@ async def run() -> None:
     )
     DBOS.launch()  # inside the running loop, so DBOS runs queued coroutine workflows on it
     await register_queues()
+    await DBOS.apply_schedules_async(SCHEDULES)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):

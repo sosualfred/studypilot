@@ -762,5 +762,5 @@ DBOS keeps its own tables in the `studypilot_dbos` database. Never read or write
 
 - `events`: kept forever in v1. Large values are referenced, not stored.
 - `captures` files: kept until the user deletes them. V2 adds a configurable expiry.
-- `sessions`, `oauth_states`, `ext_auth_codes`: expired rows are purged hourly.
+- `sessions`, `oauth_states`, `ext_auth_codes`: expired rows are purged hourly (`AUTH_SECURITY.md` section 5). Revoked sessions go once their idle expiry passes.
 - `ai_runs`: 13 months, then aggregated monthly.

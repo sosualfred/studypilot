@@ -28,6 +28,7 @@ from studypilot.capture.schemas import (
     SemesterOverview,
 )
 from studypilot.capture.uploads import REQUEST_MAX_BYTES, TEXT_MAX_CHARS, check_file
+from studypilot.core import ratelimit
 from studypilot.core.errors import FieldError, NotFound, PayloadTooLarge, ValidationFailed
 from studypilot.courses import service as courses
 from studypilot.storage import base as storage
@@ -89,6 +90,7 @@ async def create_capture(
             existing = await service.by_idempotency_key(db, auth.user.id, idempotency_key)
         if existing is not None:
             return CaptureOut.model_validate(existing)
+    ratelimit.hit(ratelimit.CAPTURES, "captures", str(auth.user.id))  # replays above are free
     if int(request.headers.get("content-length") or 0) > REQUEST_MAX_BYTES:
         raise PayloadTooLarge("Uploads can be up to 25 MB.")
     capped = Request(request.scope, _capped(request.receive, REQUEST_MAX_BYTES))
@@ -194,6 +196,7 @@ async def get_capture_page(
 @router.post("/captures/{capture_id}/retry", status_code=202)
 async def retry_capture(auth: CurrentUser, capture_id: UUID, db: DB) -> CaptureOut:
     """Extract a failed capture again. 409 unless it failed."""
+    ratelimit.hit(ratelimit.AI, "ai", str(auth.user.id))
     return CaptureOut.model_validate(await service.retry_capture(db, auth.user.id, capture_id))
 
 

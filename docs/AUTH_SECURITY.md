@@ -57,7 +57,7 @@ Errors never reveal details in the redirect. Use `error=failed` or `error=not_al
 - On each request: look up by hash and reject if revoked or expired, then attach the user to the request state.
 - Logout revokes the session and clears the cookie. "Sign out everywhere" revokes every session, and the UI also offers to revoke all extension device families.
 - Re-authentication freshness: account export, account delete and calendar disconnect need a sign-in within the last 10 minutes. The fresh sign-in uses Google with `max_age=0`.
-- An hourly job purges expired sessions and OAuth states.
+- An hourly job purges expired sessions and OAuth states. It is the DBOS schedule `auth.purge_expired` (minute 0, UTC), applied by the worker at start (`auth/workflows.py`). It deletes sessions past either expiry and OAuth states past `expires_at`, used or not. A revoked session goes once its idle expiry passes, at most 14 days after revocation.
 - Dev runs on `http://localhost` behind the Vite proxy. Chrome and Firefox accept Secure cookies on localhost. If one refuses, run Vite over HTTPS with mkcert.
 
 ## 6. CSRF and CORS
@@ -103,6 +103,11 @@ An authorization-code-with-PKCE flow against StudyPilot's own endpoints:
 
 - Limits are in `API.md` section 8. Use the `limits` library with a moving window, in memory in v1 and Redis in V2. Keys are the IP for anonymous calls and `user_id` otherwise. Respond 429 with `Retry-After`.
 - More than 20 denied sign-ins from one IP in an hour blocks that IP for 15 minutes.
+- Implementation (`core/ratelimit.py`):
+  - The limits are counted per API process. Production runs 2 uvicorn workers, so a client can get up to twice each limit until V2 moves them to Redis.
+  - A denied sign-in is any callback that fails (bad state, Google error, consent cancelled) or ends `not_allowed`.
+  - The block refuses every `/api/auth/*` call from that IP with 429, and `Retry-After` counts down the 15 minutes.
+  - The IP is the client address uvicorn takes from Traefik's `X-Forwarded-For`.
 
 ## 11. Security headers and CSP
 

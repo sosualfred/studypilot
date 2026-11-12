@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 from uuid import UUID
 
 import structlog
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,12 +34,25 @@ from studypilot.auth.schemas import (
     UserOut,
 )
 from studypilot.calendar import service as calendar_service
+from studypilot.core import ratelimit
 from studypilot.core.config import get_settings
 from studypilot.core.errors import FieldError, UpstreamUnavailable, ValidationFailed
 from studypilot.core.time import utc_now
 
 log = structlog.get_logger("studypilot.auth")
-router = APIRouter(tags=["auth"])
+
+
+def _ip(request: Request) -> str:
+    return client_meta(request)["ip"] or "unknown"
+
+
+async def _limit_auth_calls(request: Request) -> None:
+    """/api/auth/* is limited per IP, and a blocked IP is refused (AUTH_SECURITY.md 10)."""
+    if request.url.path.startswith("/api/auth/"):
+        ratelimit.auth_call(_ip(request))
+
+
+router = APIRouter(tags=["auth"], dependencies=[Depends(_limit_auth_calls)])
 STATE_TTL = timedelta(minutes=10)
 LOGIN_CALLBACK = "/api/auth/google/callback"
 CALENDAR_CALLBACK = "/api/calendar/callback"
@@ -178,6 +191,7 @@ async def google_callback(
         claims = await google.verify_id_token(str(tokens.get("id_token", "")), nonce)
     except GoogleError as e:
         log.warning("sign_in_failed", reason=str(e))
+        ratelimit.sign_in_denied(_ip(request))
         return _redirect("/login", error="failed")
 
     meta = client_meta(request)
@@ -193,6 +207,7 @@ async def google_callback(
             token = sessions.create(db, user.id, **meta)
             db.add(AuditLog(user_id=user.id, kind="sign_in", **meta))
     if token is None:
+        ratelimit.sign_in_denied(_ip(request))
         return _redirect("/login", error="not_allowed")
     response = RedirectResponse(next_path, status_code=302)
     sessions.clear_cookie(response, sessions.OAUTH_COOKIE)

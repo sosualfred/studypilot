@@ -333,6 +333,10 @@ In-memory per process in v1 (one API instance). Redis-backed in V2.
 | Tutor and explain | 60 turns per hour per user |
 | `/api/ext/token` | 20 per hour per device |
 
+- The windows move. A refused call is not counted, and the 429 carries `Retry-After` in seconds until a slot frees.
+- Capture uploads count `POST /api/captures`, except an `Idempotency-Key` replay. `POST /api/captures/{id}/retry` counts as an AI-triggering POST.
+- Each new endpoint in a class above adds one `ratelimit.hit(...)` line (`core/ratelimit.py`). The tutor and extension limits arrive with those endpoints.
+
 ## 9. Upload limits
 
 | Kind | Max size | Types (sniffed) |

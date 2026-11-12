@@ -47,7 +47,8 @@ class FakeModel:
 
 
 @pytest.fixture
-def model(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeModel:
+async def model(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeModel:
+    await drain()  # captures earlier modules left in the outbox must not take this test's outputs
     store = LocalStorage(tmp_path)
     monkeypatch.setattr(storage_base, "get_storage", lambda: store)
     fake = FakeModel()

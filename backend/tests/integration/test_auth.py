@@ -5,13 +5,19 @@ from typing import Any
 
 import httpx
 import pytest
+from dbos import DBOS
 from joserfc.jwk import RSAKey
 from sqlalchemy import func, select, update
 
-from studypilot.auth.models import AuditLog, Identity, UserSession
+from studypilot.auth import sessions
+from studypilot.auth.google import sha256
+from studypilot.auth.models import AuditLog, Identity, OAuthState, UserSession
 from studypilot.auth.sessions import OAUTH_COOKIE, SESSION_COOKIE
+from studypilot.auth.workflows import purge_expired
+from studypilot.core import ratelimit
 from studypilot.core.db import transaction
 from studypilot.core.time import utc_now
+from studypilot.worker.__main__ import SCHEDULES
 
 from .google_fake import BASE, FakeGoogle, finish_login, new_client, sign_in, start_login
 
@@ -193,3 +199,69 @@ async def test_settings_read_and_partial_update(
     for bad in ({"timezone": "Mars/Olympus"}, {"session_minutes": 60}, {"unknown": 1}):
         r = await client.patch("/api/settings", json=bad, headers=csrf)
         assert r.status_code == 422, bad
+
+
+async def test_auth_calls_are_limited_per_ip(client: httpx.AsyncClient) -> None:
+    for _ in range(10):
+        assert (await client.get("/api/auth/csrf")).status_code == 401
+    r = await client.get("/api/auth/csrf")
+    assert (r.status_code, r.json()["code"]) == (429, "rate_limited")
+    assert r.headers["content-type"] == "application/problem+json"
+    assert 0 < int(r.headers["retry-after"]) <= 60
+    assert (await client.get("/api/me")).status_code == 401  # only /api/auth/* is limited by IP
+
+
+async def test_the_21st_denied_sign_in_in_an_hour_blocks_the_ip(
+    client: httpx.AsyncClient, fake_google: FakeGoogle
+) -> None:
+    for _ in range(20):
+        ratelimit.sign_in_denied("127.0.0.1")  # the ASGI test client's address
+    r = await finish_login(
+        client, fake_google, await start_login(client), email="stranger@example.test"
+    )
+    assert r.headers["location"] == "/login?error=not_allowed"
+    r = await client.get("/api/auth/google/login")
+    assert (r.status_code, r.json()["code"]) == (429, "rate_limited")
+    assert int(r.headers["retry-after"]) > 60  # the 15-minute block, not the per-minute limit
+
+
+@pytest.mark.usefixtures("dbos_worker")
+async def test_the_hourly_purge_deletes_only_expired_sessions_and_states(
+    client: httpx.AsyncClient, fake_google: FakeGoogle
+) -> None:
+    await sign_in(client, fake_google)
+    old_state = (await start_login(client))["state"]
+    live_state = (await start_login(client))["state"]
+    past = utc_now() - timedelta(seconds=1)
+    async with transaction() as db:
+        user_id = await db.scalar(
+            select(Identity.user_id).where(Identity.subject == fake_google.sub)
+        )
+        assert user_id is not None
+        idle, absolute = (sessions.create(db, user_id, ip=None, user_agent=None) for _ in "ab")
+        await db.flush()
+        for token, column in [(idle, "idle_expires_at"), (absolute, "absolute_expires_at")]:
+            await db.execute(
+                update(UserSession)
+                .where(UserSession.token_hash == sha256(token))
+                .values({column: past})
+            )
+        await db.execute(
+            update(OAuthState).where(OAuthState.state == old_state).values(expires_at=past)
+        )
+
+    await purge_expired(utc_now(), None)
+    async with transaction() as db:
+        left = set(await db.scalars(select(UserSession.token_hash)))
+        states = set(
+            await db.scalars(
+                select(OAuthState.state).where(OAuthState.state.in_([old_state, live_state]))
+            )
+        )
+    assert not {sha256(idle), sha256(absolute)} & left
+    assert states == {live_state}
+    assert (await client.get("/api/me")).status_code == 200  # the live session survives
+
+    await DBOS.apply_schedules_async(SCHEDULES)  # what the worker does at start
+    assert DBOS.get_schedule("auth.purge_expired") is not None
+    DBOS.delete_schedule("auth.purge_expired")  # it must not fire during the test run

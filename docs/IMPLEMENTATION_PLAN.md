@@ -187,6 +187,19 @@ Notes
   - a second Google account with an existing user's email fails on `users.email` (V2 account linking)
   - the allowlist always applies; `SP_MULTI_USER` is V2
 - Not in this task: the hourly purge of sessions and OAuth states (scheduled workflows), re-auth freshness with `max_age=0` (needed by calendar disconnect in P0-06), and rate limits (`AUTH_SECURITY.md` section 10).
+- Follow-up (2026-11-12, after the user approved it):
+  - Rate limits: `core/ratelimit.py`, using `limits` with a moving window in memory.
+    - `/api/auth/*` is limited per IP by a dependency on the auth router.
+    - Denied callbacks feed the 15-minute IP block.
+    - `POST /api/captures` and `/retry` are limited per user (`API.md` section 8).
+    - Limits are per process, so 2 uvicorn workers allow up to twice each; this is noted in `AUTH_SECURITY.md` section 10.
+  - Purge: `auth/workflows.py` `purge_expired`, an hourly DBOS schedule the worker applies at start (`worker/__main__.py` `SCHEDULES`). DBOS 3.5 has no `@DBOS.scheduled` decorator; schedules are rows created by `DBOS.apply_schedules`.
+  - Tests:
+    - `tests/unit/test_ratelimit.py`.
+    - `test_auth.py`: the 11th auth call in a minute is a 429 problem with `Retry-After`; the 21st denial blocks the IP; the purge keeps live rows and the schedule applies.
+    - `test_captures.py`: the 61st upload in an hour is a 429.
+    - An autouse fixture empties the limits before each test.
+  - Still open: re-auth freshness (`max_age=0`) for calendar disconnect, account export and delete.
 - Tests:
   - `tests/integration/test_auth.py` covers every acceptance case, plus logout-all, the session replaced on re-sign-in, a bad signature, a wrong issuer, a wrong binding cookie and settings.
   - `tests/unit/test_auth.py` checks the RFC 7636 PKCE vector and `safe_next`.
@@ -356,7 +369,7 @@ Notes
   - the key never expires for captures (`API.md` section 1 updated)
 - List: cursor pagination on UUIDv7 IDs (newest first). Detail returns candidates (none until P0-11). The file stream reads its first chunk eagerly, so a missing object is a 404 rather than a broken stream.
 - `course_id` is checked through `courses.service.get_course`, so another user's course is a 404.
-- Not in this task: `/pages/{n}` and `/retry` (P0-11), and the 60-per-hour capture rate limit (`API.md` section 8; no rate limiting exists yet).
+- Not in this task: `/pages/{n}` and `/retry` (P0-11), and the 60-per-hour capture rate limit (`API.md` section 8), which landed later with the P0-05 follow-up.
 - Tests:
   - `test_captures.py` covers each kind, a JPEG with GPS EXIF stored without EXIF, 413 for size, pages and the stream cap (including a chunked body), 415 for a mismatch, 422 text and form errors, idempotency (one event), pagination, file headers and user scoping.
   - Storage is a temp `LocalStorage`, patched in through `storage.base.get_storage`.

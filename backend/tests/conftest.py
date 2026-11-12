@@ -3,6 +3,10 @@
 import base64
 import os
 
+import pytest
+
+from studypilot.core import ratelimit  # reads no settings
+
 os.environ.update(
     {
         "SP_ENV": "test",
@@ -26,3 +30,9 @@ for _secret in (
     "SP_S3_SECRET_ACCESS_KEY",
 ):
     os.environ.pop(_secret, None)
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limits() -> None:
+    """Limits live in process memory; every test starts with empty windows."""
+    ratelimit.storage.reset()
