@@ -504,6 +504,7 @@ Notes
 - `api/sse.py` serves `GET /api/events/stream`. It sits in the api layer, like `/api/usage`, because it needs `CurrentUser`. It subscribes before replaying, then skips live notices already replayed. Replay is capped at 1,000 events.
 - `emit` now flushes before `pg_notify`, so the notice carries `global_seq`, the SSE `id`.
 - The stream is not CSRF-relevant: it is a GET with no side effects. The operation is in the OpenAPI document, but the web app uses `EventSource`, not the generated client.
+- uvicorn waits forever for open streams on shutdown, so `--reload` hung while a tab held the stream. `just dev` passes `--timeout-graceful-shutdown 1`; the browser reconnects and replays. The production command needs a small value too (P0-17), under Docker's 10 s stop timeout.
 - Tests (`tests/integration/test_sse.py`) run a real uvicorn server on the test loop, because httpx's ASGI transport buffers the whole response. respx gets a pass-through route for 127.0.0.1, and the heartbeat is patched to 0.3 s. They cover delivery within 1 second, the ping, user isolation, `Last-Event-ID` replay and the 401.
 
 ### P0-15 Web app, Phase 0 screens (5 h)
