@@ -274,6 +274,8 @@ All settings are loaded by `core.config.Settings` (pydantic-settings, prefix `SP
 | `SP_LOG_LEVEL` | `INFO` | Logging |
 | `SP_FASTEMBED_CACHE` | `/models/fastembed` | Embedding model cache |
 
+Deploy-only variables, read by `infra/compose.prod.yml` and not by the app: `STUDY_HOST` (the public host; `SP_BASE_URL` is built from it), `POSTGRES_PASSWORD` (both database URLs are built from it), and `BACKUP_AGE_RECIPIENT` and `BACKUP_S3_ENDPOINT_URL`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_S3_REGION` for the backup service. `infra/README.md` lists the full production set.
+
 ## 12. Observability
 
 - Logs: structlog JSON to stdout with `request_id`, `user_id`, `workflow_id` and `event_id`. A redaction processor drops values for keys matching `token|secret|password|authorization|cookie|code_verifier|refresh`.

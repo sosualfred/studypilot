@@ -604,6 +604,37 @@ Acceptance
 - A restore into a scratch database succeeded once (noted).
 - The CSP header is present, and `securityheaders.com` shows no missing critical headers.
 
+Progress (the stack is built and checked locally; the deploy needs a domain, R2, an `age` key and the Dokploy app)
+- Files: `backend/Dockerfile` (targets `api` and `worker`), `web/Dockerfile` and `web/nginx.conf` (built by the parallel web session as c7d507e), `infra/compose.prod.yml`, `infra/backup/` (`Dockerfile`, `backup.sh`, `restore.sh`) and `infra/README.md`. The README covers setup, deploy, rollback, key rotation and restore.
+- Backend image:
+  - The project is installed editable from `/app/src`, so `config/models.yaml`, the prompts and `alembic.ini` resolve as they do in dev.
+  - Bytecode is compiled at build, because the root filesystem is read-only.
+  - The api runs uvicorn with `--timeout-graceful-shutdown 5`, under Docker's 10 s stop timeout, because an open SSE stream blocks shutdown (P0-14). It also runs with `--proxy-headers --forwarded-allow-ips *`, since only Traefik can reach it.
+- Images build on the VPS from the compose file. GHCR and CI (`ARCHITECTURE.md` section 13) wait for a git remote.
+- Compose:
+  - The project is `studypilot-prod`, because the dev stack is `studypilot` and would share its `pgdata` volume.
+  - Each service gets explicit `${VAR}` values rather than `env_file`, so `web` and `postgres` see no app secrets, and `${VAR:?}` stops a deploy with a missing value.
+  - Networks: `db` is internal. `egress` serves the worker and backups. `dokploy-network` serves `api` and `web`.
+  - The Traefik labels are in the file, not Dokploy's Domains tab. They set `traefik.docker.network` because `api` is on two networks. The api router has priority 100, and an inline middleware redirects HTTP to HTTPS.
+  - DBOS creates `studypilot_dbos` on first launch, so production needs no init script, and so no `./` bind mount, which Dokploy advises against.
+  - The worker has no healthcheck: DBOS 3.5 served nothing on port 3001 here.
+- Backups:
+  - The image is the database's own image, so `pg_dump` matches the server, plus `age` and `curl`. `curl --aws-sigv4` does the upload and the list, with no AWS CLI.
+  - A sleep loop runs a backup at start and then every 24 hours, with no cron daemon. Deploys add extra backups, which is harmless. The 30-day retention is a lifecycle rule on a separate backups bucket that has its own token.
+  - The restore drill runs on the laptop, so the private key stays offline. A live restore streams the key over SSH into the backup container's tmpfs.
+- Checked locally on 2026-11-12, with the real compose file, a throwaway override (MinIO in place of R2) and a local Traefik v3.6 on `dokploy-network`:
+  - `migrate` exited 0, `api` was healthy, the worker launched DBOS, and `web` was healthy and sent the section 11 headers.
+  - `backup` uploaded both dumps, and `restore.sh /run/identity latest` found, decrypted and restored them into scratch databases.
+  - Through Traefik:
+    - `/api/health` and `/api/ready` reached the api.
+    - `/settings` returned the SPA.
+    - `/api/events/stream` returned the api's 401.
+    - Plain HTTP got a 301 to HTTPS.
+  - Traefik v3.5 could not talk to Docker 29 (`API returned a 400`) and v3.6 could. The README notes this, in case Dokploy's Traefik is older.
+- To finish, all of which needs the user:
+  - Setup: the domain and DNS, the two R2 buckets, their tokens and the lifecycle rule, the `age` key, the Google OAuth redirect URIs for the domain, and the Dokploy app with its environment (`infra/README.md`).
+  - Acceptance: the P0-15 demo in production, a backup object in R2, one restore drill recorded here, and the CSP and securityheaders.com checks.
+
 ## MVP
 
 Each task lists scope, the docs to read and the acceptance criteria. Break a task into smaller commits when it runs over 6 hours.

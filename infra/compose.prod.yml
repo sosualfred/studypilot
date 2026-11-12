@@ -1,0 +1,157 @@
+# Production stack for Dokploy (ARCHITECTURE.md 13, infra/README.md). Dokploy writes the app's
+# Environment settings to .env next to this file; values reach containers only through the ${VAR}
+# references below, and a missing required value stops the deploy. Dokploy's Traefik routes
+# STUDY_HOST/api to `api` and everything else on STUDY_HOST to `web`.
+name: studypilot-prod # not "studypilot": that is the dev stack, whose pgdata volume this would share
+
+x-app-env: &app-env
+  SP_ENV: prod
+  SP_BASE_URL: https://${STUDY_HOST:?}
+  SP_DATABASE_URL: postgresql+asyncpg://sp:${POSTGRES_PASSWORD:?}@postgres:5432/studypilot
+  SP_DBOS_SYSTEM_DATABASE_URL: postgresql://sp:${POSTGRES_PASSWORD:?}@postgres:5432/studypilot_dbos
+  SP_ENC_KEYS: ${SP_ENC_KEYS:?}
+  SP_ENC_ACTIVE_KID: ${SP_ENC_ACTIVE_KID:?}
+  SP_ALLOWED_GOOGLE_EMAILS: ${SP_ALLOWED_GOOGLE_EMAILS:?}
+  SP_DEFAULT_TIMEZONE: ${SP_DEFAULT_TIMEZONE:-America/Toronto}
+  SP_MONTHLY_BUDGET_USD: ${SP_MONTHLY_BUDGET_USD:-}
+  GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:?}
+  GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:?}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  SP_S3_ENDPOINT_URL: ${SP_S3_ENDPOINT_URL:?}
+  SP_S3_BUCKET: ${SP_S3_BUCKET:?}
+  SP_S3_ACCESS_KEY_ID: ${SP_S3_ACCESS_KEY_ID:?}
+  SP_S3_SECRET_ACCESS_KEY: ${SP_S3_SECRET_ACCESS_KEY:?}
+  SP_S3_REGION: ${SP_S3_REGION:-auto}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+  SP_LOG_LEVEL: ${SP_LOG_LEVEL:-INFO}
+
+# Non-root images, read-only root, no capabilities (AUTH_SECURITY.md 17), and capped log files.
+x-hardened: &hardened
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+x-api-build: &api-build
+  context: ../backend
+  target: api
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17-trixie@sha256:01215e09bd4bd582d20230e025b6c971deeeffee49ceef1aae167e839cb62a7e
+    environment:
+      POSTGRES_USER: sp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: studypilot # DBOS creates studypilot_dbos on its first launch
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [db] # never published (AUTH_SECURITY.md 17)
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sp -d studypilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    logging: *logging
+
+  migrate:
+    <<: *hardened
+    build: *api-build
+    command: ["alembic", "upgrade", "head"]
+    environment: *app-env
+    networks: [db]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    <<: *hardened
+    build: *api-build
+    environment: *app-env
+    networks: [db, dokploy-network]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.routers.studypilot-api.rule=Host(`${STUDY_HOST:?}`) && PathPrefix(`/api`)
+      - traefik.http.routers.studypilot-api.priority=100 # above the web catch-all
+      - traefik.http.routers.studypilot-api.entrypoints=websecure
+      - traefik.http.routers.studypilot-api.tls.certresolver=letsencrypt
+      - traefik.http.services.studypilot-api.loadbalancer.server.port=8000
+
+  worker:
+    <<: *hardened
+    build: { context: ../backend, target: worker }
+    environment: *app-env
+    networks: [db, egress]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    <<: *hardened
+    build: { context: .., dockerfile: web/Dockerfile }
+    tmpfs: [/tmp, /var/cache/nginx]
+    networks: [dokploy-network]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.routers.studypilot-web.rule=Host(`${STUDY_HOST:?}`)
+      - traefik.http.routers.studypilot-web.entrypoints=websecure
+      - traefik.http.routers.studypilot-web.tls.certresolver=letsencrypt
+      - traefik.http.services.studypilot-web.loadbalancer.server.port=8080
+      # Plain HTTP on any path redirects to HTTPS; HSTS (nginx) keeps browsers there.
+      - traefik.http.routers.studypilot-http.rule=Host(`${STUDY_HOST:?}`)
+      - traefik.http.routers.studypilot-http.entrypoints=web
+      - traefik.http.routers.studypilot-http.middlewares=studypilot-https
+      - traefik.http.middlewares.studypilot-https.redirectscheme.scheme=https
+      - traefik.http.middlewares.studypilot-https.redirectscheme.permanent=true
+
+  backup:
+    <<: *hardened
+    build: { context: backup }
+    environment:
+      PGHOST: postgres
+      PGUSER: sp
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:?}
+      BACKUP_S3_ENDPOINT_URL: ${BACKUP_S3_ENDPOINT_URL:?}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:?}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:?}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:?}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-auto}
+    networks: [db, egress]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+networks:
+  db:
+    internal: true # no route out: only postgres and the services that use it
+  egress: {} # outbound for the worker (Google, Anthropic, R2) and backups
+  dokploy-network:
+    external: true # Traefik's network; api also reaches Google through it
+
+volumes:
+  pgdata:
