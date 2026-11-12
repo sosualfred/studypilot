@@ -115,6 +115,7 @@ function setup(
     "GET /api/courses/c1/grading-scheme": () => json(scheme),
     "GET /api/courses/c1/results": () => json([]),
     "GET /api/courses/c1/projection": () => json(PROJECTION),
+    "GET /api/courses/c1/materials": () => json([]),
     ...extra,
   });
   render(

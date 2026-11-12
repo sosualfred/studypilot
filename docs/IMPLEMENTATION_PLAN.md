@@ -834,7 +834,7 @@ Scope: `credit_balances` CRUD, runway computation, and a usage page with feature
 Acceptance: with a $100 Anthropic balance and seeded `ai_runs`, the remaining credit and runway match a hand calculation.
 
 ### M-04 Material upload (2 h)
-- [ ] Done
+- [x] Done
 
 Scope: material upload with kinds and assignment status, limits, storage, `MaterialUploaded`, listing, PATCH of kind and status (`AssignmentSubmitted`), file streaming.
 
@@ -854,6 +854,17 @@ Progress (part 1: API)
 - Tests:
   - `tests/unit/test_material_uploads.py`: each type, macros, mismatches, size, pages, the unpacked limit
   - `tests/integration/test_materials.py`: upload per type with the event, listing, streaming headers, refusals, assignment status and its event, scoping, CSRF and archiving
+
+Progress (part 2: web)
+- The course page has a Materials section (`features/materials/materials-section.tsx`) under the outline upload:
+  - an upload form (file, kind, optional title), checked in the browser first: type, macros, 50 MB
+  - the list, with the kind and an assignment's status editable in place, an Open link to the sandboxed file, and Archive
+- Archive is one click with no undo in the UI; the file stays.
+- The upload's labels are "Material file" and "Material kind", because the scheme rows below also have a "Kind".
+- SSE `MaterialUploaded` and `AssignmentSubmitted` refresh the list.
+- Tests in `materials.test.tsx`.
+  - A multipart body sent from jsdom cannot be read back (jsdom's `File` never streams through Node's encoder), so the upload test records `FormData.append` calls instead.
+- Checked in Chrome: the section renders on the SOEN 6431 page. No file was uploaded, so the dev data stays clean.
 
 ### M-05 Ingestion workflow (8 h)
 - [ ] Done

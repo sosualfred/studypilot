@@ -30,6 +30,8 @@ const INVALIDATES: Record<string, string[]> = {
   ResultDeleted: ["listResults", "getProjection"],
   OutlineExtracted: ["getOutline"],
   OutlineFailed: ["getOutline"],
+  MaterialUploaded: ["listMaterials"],
+  AssignmentSubmitted: ["listMaterials"],
   BudgetThresholdReached: ["getUsage"],
   BudgetExhausted: ["getUsage"],
 };

@@ -30,6 +30,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { problemMessage, type Problem } from "@/lib/api";
+import { MaterialsSection } from "@/features/materials/materials-section";
 import { OutlineUpload } from "./outline";
 import { SchemeRows } from "./scheme-rows";
 import {
@@ -67,6 +68,7 @@ export function GradingPage({ id }: { id: string }) {
         {course.title && ` ${course.title}`}
       </h1>
       <OutlineUpload courseId={id} />
+      <MaterialsSection courseId={id} />
       <SchemeEditor
         key={components.map((c) => c.id).join()}
         courseId={id}
