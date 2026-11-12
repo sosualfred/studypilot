@@ -1,0 +1,7 @@
+packages:
+  - web
+  - packages/*
+
+overrides:
+  # One KaTeX for the app and rehype-katex/remark-math, so the CSS matches the renderer (GHSA-238p-pmpm-9mq7).
+  katex: ^0.19.1

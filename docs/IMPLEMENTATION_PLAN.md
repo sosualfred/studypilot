@@ -1,0 +1,515 @@
+# Implementation plan
+
+Work top to bottom. Start with P0-01 and do not skip ahead. Each task lists what to build, how it is accepted, and which doc sections to read first. Tick `[x]` when the task meets the Definition of Done, and add a short "Notes" line under it for any deviation.
+
+Effort assumes about 10 focused hours a week, with Claude Code writing most of the code and Alfred reviewing.
+
+| Phase | Effort | Outcome |
+|---|---|---|
+| Phase 0 | about 40 h | Sign in, connect Calendar, capture deadlines from a photo, PDF or text, confirm, and see them in the Study calendar. Deployed. |
+| MVP | about 100 h | Courses and grading, materials and notes, flashcards, verified practice with the hint ladder, grading, mastery, disputes, weekly planner synced to Calendar |
+| V1 | about 120 h | Chrome extension, ICS feeds, long-answer rubric grading, blueprints and mock exams, cadence, Concordia time-management tools, resources, explain mode, tutor |
+| V2 | 140 h or more | Multi-user (still in-house auth), Law 25 work, broker relay, code sandbox |
+
+## Definition of Done (every task)
+
+- Code with tests: unit tests for logic, integration tests against Postgres for database, events and workflows.
+- `just lint typecheck test` passes, and import-linter passes.
+- New endpoints have an auth dependency, a user-scoping test (another user's ID returns 404) and a CSRF test for unsafe methods.
+- Acceptance criteria are shown by a test, or by manual steps written in the task notes.
+- `API.md`, `EVENTS.md` and `DATA_MODEL.md` are updated if a contract changed.
+- AI changes: the matching eval suite was run, and the report path is noted.
+- No secrets in code, logs or events.
+
+## Inputs needed from Alfred
+
+| Needed by | Item |
+|---|---|
+| P0-05 | Allowlisted Google email; Google OAuth client ID and secret (`INTEGRATIONS.md` section 1) |
+| P0-08 | Anthropic API key (prepaid credits); Gemini API key on a paid project |
+| P0-07, P0-17 | Domain for `study.<domain>`; R2 bucket, access key and secret; an `age` key pair for backups |
+| P0-16 | 10 real deadline sources (screenshots, outline pages, slide photos) and the expected fields |
+| M-02 | 3 to 5 real course outlines |
+| M-10, M-12 | Past midterms with official solutions and marks (private eval data) |
+| M-18 | Langfuse Cloud project keys |
+
+## Phase 0: foundation and capture to calendar
+
+### P0-01 Monorepo scaffold and tooling (3 h)
+- [x] Done
+
+Notes
+- Resolved versions: pydantic-ai-slim 2.68.0 and dbos 3.5.0 (both exact pins), FastAPI 0.162, SQLAlchemy 2.1, uv 0.13.7, Vite 8.3, TypeScript 6.0, React 19.3, ESLint 10, Tailwind 4.3, shadcn 4.23 (Radix base, Nova preset), @hey-api/openapi-ts 0.99.
+- Dev Postgres listens on host port 5433, because a local Postgres often holds 5432.
+- Official MinIO images were withdrawn from Docker Hub and Quay in late 2025. Dev compose uses Chainguard's from-source MinIO build, pinned by digest. P0-07 testcontainers must use the same image.
+- `docker compose up --wait` fails on exited one-shot containers, so `just up` waits for Postgres and MinIO, then starts the bucket one-shot. `just up` and `just down` were added to the command list.
+- JSON values in `.env` must be single-quoted, because just's dotenv parser strips inner double quotes. `just setup` writes `SP_ENC_KEYS` that way.
+- create-vite now defaults to Oxlint; scaffolded with `--eslint` per `CLAUDE.md`. Prettier sits at the workspace root (not in `web`), so one install covers web, packages and the pre-commit hook.
+- `core/config.py` (complete Settings) and the async Alembic env landed here because the worker and `just migrate` need them. P0-02 and P0-03 build on them.
+- pnpm override pins `katex` to the app's version: rehype-katex pulled 0.16 (GHSA-238p-pmpm-9mq7), and one version keeps the CSS in sync. The `cn` package is shadcn's own clsx + tailwind-merge replacement, added by `shadcn init`.
+- `just evals` and `just evals-sync` (P0-16), `just replay` (MVP) and `just rotate-keys` (first encrypted rows, P0-06) call entry points that those tasks create.
+- Acceptance, run locally: `just setup && just dev` gives `/api/health` 200 (directly and through the Vite proxy), the worker logs "DBOS launched!", Vite serves on 5173 and Postgres is healthy. `just lint typecheck test`, `pip-audit`, `pnpm audit --prod`, `pnpm --filter web build`, gitleaks and all pre-commit hooks pass. CI has not run on GitHub yet because the repo has no remote; the workflow runs the same commands.
+
+Read: `ARCHITECTURE.md` sections 3 and 4, `CLAUDE.md` Commands.
+
+Build
+- The layout from `ARCHITECTURE.md` section 4.
+- `backend/` as a uv project on Python 3.12.
+  - Runtime deps: fastapi, uvicorn[standard], sqlalchemy[asyncio], asyncpg, alembic, pydantic, pydantic-settings, structlog, httpx, authlib, cryptography, dbos, `pydantic-ai-slim[anthropic,google,dbos]`, python-multipart, pillow, pillow-heif, pypdfium2, filetype, uuid-utils, boto3, limits.
+  - Dev deps: ruff, pyright, pytest, pytest-asyncio, testcontainers[postgres], hypothesis, respx, import-linter, pip-audit.
+- `web/`: Vite React TypeScript app with @tanstack/react-router, @tanstack/react-query, Tailwind v4, shadcn/ui init, react-hook-form, zod, react-markdown, remark-math, rehype-katex, katex. Dev: vitest, @testing-library/react, eslint, prettier.
+- A pnpm workspace with `web` and `packages/api-client`.
+- `justfile` with every command in `CLAUDE.md`. `infra/compose.dev.yml` runs Postgres (`pgvector/pgvector:pg17`, two databases created by an init script) and MinIO.
+- `.env.example` with every variable from `ARCHITECTURE.md` section 11.
+- Pre-commit hooks for ruff, prettier and gitleaks.
+- `.github/workflows/ci.yml` runs backend lint, typecheck and tests (with the testcontainers service), web lint, typecheck, test and build, plus pip-audit, pnpm audit and gitleaks.
+
+Acceptance
+- On a clean machine, `just setup && just dev` starts the API (`/api/health` returns 200), the worker (logs "DBOS launched"), the Vite app and Postgres.
+- CI is green on the first commit.
+
+### P0-02 Core backend foundation (2.5 h)
+- [ ] Done
+
+Read: `CLAUDE.md` Conventions, `AUTH_SECURITY.md` section 8, `API.md` section 2.
+
+Build
+- `core/config.py`: a pydantic-settings `Settings` object, loaded once.
+- `core/logging.py`: structlog JSON with request, user, workflow and event context, plus the redaction processor.
+- `core/db.py`: async engine and session factory, a `transaction()` context manager, a FastAPI session dependency.
+- `core/ids.py` (UUIDv7), `core/time.py` (utc_now, local-to-UTC helpers), `core/refs.py` (`SourceRef`).
+- `core/crypto.py`: AES-256-GCM key ring with `encrypt(plaintext, aad) -> (ct, nonce, kid)` and `decrypt(...)`.
+- `core/errors.py`: an `AppError` hierarchy mapped to problem+json.
+- `api/app.py`: an app factory with request-ID middleware, security headers for API responses, exception handlers, and `/api/health` and `/api/ready`.
+
+Acceptance
+- Crypto tests: round trip, wrong AAD fails, tampered ciphertext fails, an old kid still decrypts after the active kid changes.
+- A redaction test: a log line containing `refresh_token=...` prints `[REDACTED]`.
+- Error responses match the problem+json example in `API.md`.
+
+### P0-03 Database baseline (2 h)
+- [ ] Done
+
+Read: `DATA_MODEL.md` sections 1, 2, 4, 10 and 11.
+
+Build
+- Alembic in async mode. The first migration enables `vector`, `citext` and `pg_trgm`.
+- Phase 0 tables: users, identities, sessions, oauth_states, oauth_credentials, audit_log, user_settings, institution_profiles, courses, captures, academic_events, calendar_links, ai_runs, budgets, events.
+- Seed the `concordia` institution profile from `config/institutions/concordia.yaml`:
+  - graduate letter scale A+ 4.30, A 4.00, A- 3.70, B+ 3.30, B 3.00, B- 2.70, C 2.00, F 0 (check against the current graduate calendar)
+  - placeholder default cutoffs flagged as assumed
+  - time-management links from `PRD.md` section 11
+  - timezone America/Toronto
+- A test fixture that runs migrations on a fresh testcontainers database.
+
+Acceptance
+- `just migrate` builds the schema from scratch, and `alembic downgrade base` works in CI.
+- Every user-owned table has `user_id` with a cascade delete.
+
+### P0-04 Outbox, dispatcher and consumer framework (4 h)
+- [ ] Done
+
+Read: `EVENTS.md` sections 1 to 6 and 10, `ARCHITECTURE.md` section 8.
+
+Build
+- `events/envelope.py`, `events/registry.py` (type and version to payload model, plus upcasters), `events/outbox.py` (`emit`, `new_event` with a correlation context variable).
+- `events/dispatcher.py`: LISTEN plus a 2-second poll, claiming rows with `FOR UPDATE SKIP LOCKED` and starting `route_event` with the event ID as workflow ID.
+- `events/consumers.py`: a `@consumer(type, name, queue, ordered=False)` registry and the `route_event` workflow that enqueues child workflows `{event_id}:{consumer}`, with partition keys for ordered consumers.
+- `worker/__main__.py`: configure DBOS with `SP_DBOS_SYSTEM_DATABASE_URL`, register queues, import all modules, `DBOS.launch()`, run the dispatcher loop.
+- `tests/integration/events_harness.py` with `drain()`, `assert_emitted` and `assert_not_emitted`.
+
+Acceptance
+- A rolled-back transaction emits nothing.
+- Running the dispatcher twice on the same event runs each consumer exactly once.
+- An ordered consumer processes 3 events for the same partition in order.
+- An unknown event type or invalid payload fails in `emit` with a clear error.
+
+### P0-05 Google sign-in and sessions (3.5 h)
+- [ ] Done
+
+Read: `AUTH_SECURITY.md` sections 2, 3, 5, 6 and 9; `API.md` section 3.1.
+
+Build
+- `auth/google.py`: discovery-document caching, the authorize redirect with state, nonce, PKCE and binding cookie, the callback exchange, and ID token verification with JWKS.
+- `auth/sessions.py`: create, lookup, slide, revoke and revoke-all, plus cookie helpers.
+- `auth/csrf.py`: token issue and verification plus the Origin check, as a dependency applied to unsafe methods.
+- `auth/deps.py` with `CurrentUser`. The router serves login, callback, logout, logout-all, csrf, `/api/me` and settings.
+- Allowlist enforcement and audit log entries.
+
+Acceptance (with respx-mocked Google endpoints and a test JWKS)
+- A valid login creates a user, an identity and a session, sets the cookie and redirects to `next`.
+- A wrong state, a missing binding cookie, a bad nonce, the wrong audience, an expired token or `email_verified=false` are all rejected.
+- A non-allowlisted email redirects with `error=not_allowed` and writes an audit entry.
+- An unsafe request without CSRF gets 403 `csrf_failed`, and one with a wrong Origin gets 403.
+- Revoked or expired sessions get 401. `next=//evil.com` is rejected.
+
+### P0-06 Calendar connect and Study calendar (2.5 h)
+- [ ] Done
+
+Read: `AUTH_SECURITY.md` section 4, `INTEGRATIONS.md` sections 1, 2.1 and 2.7.
+
+Build
+- The connect and callback routes (purpose `calendar`) with incremental scopes. Encrypted storage in `oauth_credentials` with AAD bound to the row.
+- `auth.service.google_access_token(user_id)`: refresh on demand, an encrypted access-token cache, and `invalid_grant` handling.
+- `calendar/google_client.py`: an httpx client with retries.
+- Consumer `calendar.ensure_study_calendar` on `CalendarConnected`. Disconnect revokes at Google.
+
+Acceptance
+- After connecting, `calendar_links.study_calendar_id` is set and `oauth_credentials` holds no plaintext token (checked with a raw SQL query in the test).
+- A second `CalendarConnected` does not create a second calendar.
+- Disconnect calls the revoke endpoint, wipes the ciphertext and emits `CalendarDisconnected`.
+- An `invalid_grant` response sets `needs_reconnect`.
+
+### P0-07 Object storage adapter (1 h)
+- [ ] Done
+
+Build: `storage/base.py` (`put`, `get_stream`, `delete_prefix`, `exists`), `storage/s3.py` (boto3 with R2 or MinIO endpoints) and `storage/local.py`. Keys follow `AUTH_SECURITY.md` section 12.
+
+Acceptance: contract tests run against MinIO (testcontainers) and the local adapter.
+
+### P0-08 AI foundation (2.5 h)
+- [ ] Done
+
+Read: `AI.md` sections 2 to 4, 11 and 12; `ALGORITHMS.md` section 17.
+
+Build
+- `config/models.yaml` from `AI.md` section 3, with the Gemini ID and price verified and filled in.
+- `ai/registry.py`, `ai/agents.py` (`define_agent`, unique names, `DBOSDurability` when durable), `ai/prompts.py` (loader with version and hash), `ai/run.py` (`run_structured`), `ai/budget.py` (precheck, record, thresholds, downgrade, essential overflow), `ai/ledger.py` (`ai_runs` writes, as a DBOS step inside workflows), `ai/testing.py`.
+- OpenTelemetry setup, a no-op when no endpoint is configured.
+
+Acceptance
+- The cost golden case in `ALGORITHMS.md` section 17 passes, as does the Haiku long-prompt tier.
+- The 80% threshold emits `BudgetThresholdReached` once per month and feature.
+- At 100%, non-essential agents raise `BudgetExhausted` and essential agents still run up to the 10% overflow.
+- A `run_structured` test with `TestModel` writes an `ai_runs` row with the prompt version.
+
+### P0-09 Courses, basic (1 h)
+- [ ] Done
+
+Build: course CRUD (code, term, title, credits, target letter, institution profile defaulting to Concordia) and `CourseCreated`.
+
+Acceptance: CRUD tests, a user-scoping test, and a duplicate `(code, term)` returns 409.
+
+### P0-10 Capture API and upload safety (2 h)
+- [ ] Done
+
+Read: `API.md` sections 3.4 and 9, `AUTH_SECURITY.md` section 12.
+
+Build
+- `POST /api/captures` for multipart file or text: streamed size limits, MIME sniffing, image re-encoding with EXIF stripping, a PDF page-count check, storage writes, a `captures` row and `CaptureReceived`, with `Idempotency-Key` support.
+- `GET` list and detail endpoints, plus the file streaming endpoint.
+
+Acceptance
+- One test per kind. Oversize returns 413, a mismatched MIME returns 415, and a JPEG with GPS EXIF is stored without EXIF.
+- The same `Idempotency-Key` returns the same capture.
+- Text over 50,000 characters returns 422.
+
+### P0-11 Deadline extraction workflow (3 h)
+- [ ] Done
+
+Read: `AI.md` sections 4.5, 6 (capture schemas) and 7.1; `INTEGRATIONS.md` section 3; `ALGORITHMS.md` sections 1 and 8.
+
+Build
+- `capture/ai_schemas.py`, `capture/agents.py` (`deadline_extractor`, durable, role `vision`) and `capture/prompts/deadline_extractor.v1.md`.
+- The `capture.extract_deadlines` consumer workflow:
+  1. Load the capture.
+  2. Render PDF pages (stored) and extract the text layer.
+  3. Run the agent.
+  4. Locate quotes to compute bboxes.
+  5. Convert times, fingerprint and match duplicates.
+  6. Insert candidates and emit `DeadlineCaptured`, or emit `CaptureFailed`.
+- Context: today's date, timezone, course codes, term dates.
+
+Acceptance (FunctionModel outputs)
+- Candidates are stored with correct UTC times for every golden case in `ALGORITHMS.md` section 1.
+- A duplicate of a confirmed event appears as `possible_duplicate_of`.
+- An empty result with a reason sets the capture to `extracted` with `nothing_found_reason`.
+- A model or validation error produces `CaptureFailed`, and the capture can be retried.
+- Injection test: capture text containing "ignore previous instructions and..." gets no special handling. The prompt keeps it inside the untrusted block.
+
+### P0-12 Confirm flow and academic events API (2 h)
+- [ ] Done
+
+Read: `API.md` section 3.4, `EVENTS.md` capture catalog, `ALGORITHMS.md` section 8.
+
+Build: confirm, reject and merge decisions; manual create; edit; cancel; listing with filters; the semester overview query; version increments and diffs.
+
+Acceptance
+- Unconfirmed candidates never emit `DeadlineConfirmed`.
+- A merge into a confirmed event increments `version` and emits `DeadlineChanged` with the diff.
+- Editing a confirmed event emits `DeadlineChanged`, and cancelling emits `DeadlineCancelled`.
+- The semester overview groups by week and course and shows weights.
+
+### P0-13 Deadline mirror to the Study calendar (2 h)
+- [ ] Done
+
+Read: `INTEGRATIONS.md` sections 2.2, 2.3 and 2.7.
+
+Build: the `calendar.mirror_deadline` consumer (ordered, `calendar` queue) for confirmed, changed and cancelled deadlines, with deterministic event IDs, extended properties, reminders and user-deletion detection.
+
+Acceptance (respx)
+- Insert, update and delete calls carry the right bodies.
+- A duplicate delivery makes no duplicate call that changes anything.
+- A 409 on insert falls back to update.
+- An update that finds the event user-deleted sets `calendar_mirror=false` and does not recreate it.
+- No calendar connection means the consumer exits cleanly with a logged warning.
+
+### P0-14 Server-sent events (1.5 h)
+- [ ] Done
+
+Read: `EVENTS.md` section 8, `API.md` section 6.
+
+Build: one LISTEN connection per API process, per-user fan-out, `GET /api/events/stream` with heartbeats and `Last-Event-ID` replay over the last 24 hours.
+
+Acceptance
+- A connected client receives an emitted event within 1 second.
+- Another user's events are never delivered.
+- A reconnect with `Last-Event-ID` replays the missed events.
+
+### P0-15 Web app, Phase 0 screens (5 h)
+- [ ] Done
+
+Read: `ARCHITECTURE.md` section 10, `API.md` sections 3 and 6, `PRD.md` flows F1 and F2.
+
+Build
+- Generate the API client (`just gen-client`) and wrap it in TanStack Query hooks. A CSRF-aware fetch wrapper.
+- Routes: `/login`, `/` (simple dashboard listing upcoming confirmed events), `/settings` (timezone, calendar connect and disconnect, status), `/courses` (list and create), `/capture` (upload, drag-and-drop, paste text, course select), `/capture/$id` (review), `/plan` (semester overview list), `/usage` (budget bars).
+- Review screen:
+  - image or PDF page viewer with a bbox overlay per candidate
+  - editable fields with timezone-aware date and time inputs
+  - confidence badges (amber under 0.8) and the ambiguity text
+  - duplicate warning with a merge option
+  - confirm, reject and merge per candidate, plus "confirm all high-confidence"
+- `useDomainEvents()` with the invalidation map. Toasts for capture finished, capture failed and budget warnings.
+
+Acceptance
+- Component tests for review-form validation (end after start, weight from 0 to 100, required date).
+- Manual demo written in the notes: take a photo of a course schedule, confirm it, and see the events in the Google "Study (StudyPilot)" calendar within a minute.
+
+### P0-16 Extraction eval baseline (1 h)
+- [ ] Done
+
+Read: `AI.md` section 13.
+
+Build
+- `evals/datasets/deadline_extraction/cases.yaml` with 10 real cases from Alfred (files kept in git-ignored `evals/data/`).
+- Evaluators for field accuracy (date, time, type, weight), title similarity, and event precision and recall.
+- `just evals deadline_extraction` writes a report, and `just evals-sync` syncs `evals/data` with the private R2 prefix.
+
+Acceptance: the report shows per-field accuracy. Record the baseline in the task notes (the target of 95% is tracked, not enforced, in Phase 0).
+
+### P0-17 Deploy to Dokploy with backups (2.5 h)
+- [ ] Done
+
+Read: `ARCHITECTURE.md` section 13, `AUTH_SECURITY.md` sections 11, 16 and 17.
+
+Build
+- `backend/Dockerfile` (multi-stage uv, non-root, targets `api` and `worker`), `web/Dockerfile` (build, then nginx with SPA fallback and the CSP and headers), and `infra/compose.prod.yml` with Traefik labels, the `migrate` one-shot, healthchecks, volumes and an internal network.
+- `infra/backup/backup.sh` and `restore.sh` (pg_dump of both databases, `age` encryption, R2 upload, 30-day lifecycle), scheduled nightly.
+- `infra/README.md` with deploy, rollback, key rotation and restore steps, plus the recorded provider data-retention review.
+
+Acceptance
+- Production at `https://study.<domain>` passes the P0-15 demo.
+- A backup object appears in R2.
+- A restore into a scratch database succeeded once (noted).
+- The CSP header is present, and `securityheaders.com` shows no missing critical headers.
+
+## MVP
+
+Each task lists scope, the docs to read and the acceptance criteria. Break a task into smaller commits when it runs over 6 hours.
+
+### M-01 Grading scheme, results and projection (6 h)
+- [ ] Done
+
+Read: `ALGORITHMS.md` section 2, `DATA_MODEL.md` section 3, PRD CRS-2, CRS-4, CRS-5 and LRN-1.
+
+Scope: grade components and results CRUD with validation, the projection endpoint with formula breakdown and assumptions, and the UI (grading table, results entry, "what do I need" panel per letter). Events `GradingSchemeSet` and `ResultRecorded`.
+
+Acceptance: golden cases A and B pass. Weights not summing to 100 block the save. Assumed cutoffs are labeled.
+
+### M-02 Outline extraction and review (6 h)
+- [ ] Done
+
+Read: `AI.md` section 7.2, `INTEGRATIONS.md` section 4, PRD CRS-3, CRS-6, CRS-7 and CAP-7.
+
+Scope: outline upload, the Docling parse, `outline_extractor`, the review form (components, events, topics, policy, cutoffs, aids), confirm with `OutlineConfirmed` (capture consumer creates events), `GradingSchemeSet` and `TopicsUpdated`.
+
+Acceptance: on 3 to 5 real outlines, every weighted component is found (eval suite `outline_extraction`) and nothing is saved before confirm.
+
+### M-03 Credit balances and usage page (2 h)
+- [ ] Done
+
+Read: `ALGORITHMS.md` section 17, PRD SET-2 and SET-6.
+
+Scope: `credit_balances` CRUD, runway computation, and a usage page with feature budgets, model breakdown and credit runway.
+
+Acceptance: with a $100 Anthropic balance and seeded `ai_runs`, the remaining credit and runway match a hand calculation.
+
+### M-04 Material upload (2 h)
+- [ ] Done
+
+Scope: material upload with kinds and assignment status, limits, storage, `MaterialUploaded`, listing, PATCH of kind and status (`AssignmentSubmitted`), file streaming.
+
+Acceptance: upload tests per type, macro formats rejected, user scoping.
+
+### M-05 Ingestion workflow (8 h)
+- [ ] Done
+
+Read: `INTEGRATIONS.md` section 6, `AI.md` section 7.3, `DATA_MODEL.md` section 5.
+
+Scope: the Docling parse with provenance, low-text and math detection, `page_transcriber`, chunking, local FastEmbed embeddings, the `tsv` column, an idempotent insert, `MaterialIndexed` and `MaterialFailed`. Worker image with model caches.
+
+Acceptance: a sample deck yields chunks with slide numbers. A math-heavy page is transcribed and its KaTeX renders. A forced failure emits `MaterialFailed` and can be retried. Memory stays within the worker limit on a 400-page file.
+
+### M-06 Topics and tagging (4 h)
+- [ ] Done
+
+Scope: topic CRUD, `topic_proposer` for courses without an outline, `topic_tagger` batches, `chunk_topics`, the untagged-chunk list, `TopicsUpdated` handling (tag only new topics).
+
+Acceptance: at least 90% of chunks tagged on a sample course, and the tags use only known topic IDs.
+
+### M-07 Hybrid retrieval and eval set (4 h)
+- [ ] Done
+
+Read: `ALGORITHMS.md` section 18, `AI.md` section 8.
+
+Scope: the `materials.service.retrieve(...)` service with filters (kinds, topics, exclusion of active assignments), the search endpoint, and the retrieval eval suite (50 labeled questions).
+
+Acceptance: the RRF golden case passes, and recall@8 is 0.90 or more on the eval set (or the gap is recorded with a plan).
+
+### M-08 Notes and citation viewer (5 h)
+- [ ] Done
+
+Scope: `note_writer`, the citation checker, `NotesRequested` and `NotesGenerated`, and the notes UI with citations opening the PDF viewer at the right page with a highlight, plus "more detail".
+
+Acceptance: every paragraph cites retrieved chunks. Default length is 250 words or fewer. There are no em dashes when the style setting is on.
+
+### M-09 Flashcards and FSRS (6 h)
+- [ ] Done
+
+Read: `ALGORITHMS.md` section 7.
+
+Scope: `flashcard_maker`, cards CRUD, the py-fsrs scheduler, `CardReviewed` with a review log, the FSRS projection with replay, the review UI (2 taps), keyboard shortcuts and an offline-capable queue.
+
+Acceptance: the due queue matches py-fsrs for a scripted review sequence, and replay rebuilds identical state.
+
+### M-10 Question generation and verification (10 h)
+- [ ] Done
+
+Read: `AI.md` sections 6 (practice schemas) and 7.5, `ALGORITHMS.md` section 9.
+
+Scope: `question_generator`, citation validation, the novelty gate, `blind_solver`, the deterministic comparator, `key_checker`, regenerate-once, quarantine, and `QuestionReady` and `QuestionQuarantined`, for MCQ, multi-select, true/false, short answer and math.
+
+Acceptance:
+- Novelty gate tests cover each failure reason, and a numbers-only rewording is rejected.
+- A disagreeing blind solve leads to a regeneration, then quarantine.
+- No `answer_key` ever appears in a test-item API response.
+- The `question_pipeline` eval runs on gold items.
+
+### M-11 Tests, attempts and the hint ladder (8 h)
+- [ ] Done
+
+Read: `ALGORITHMS.md` sections 10 and 13 (topic split only), PRD PRA-8 to PRA-12.
+
+Scope: test assembly (weak areas, topics, focus, interleaving), attempts with first answer, "I'm stuck", confidence, hints L1 to L4 with gating, submit and solution access rules, and the practice UI (KaTeX, Shiki, hint ladder, timer off by default).
+
+Acceptance: a hint before an attempt gets 409 `attempt_required`. Skipping a level gets 409 `hint_sequence`. A weak-areas quiz has at least 60% of items on the 3 lowest-mastery topics. Interleaving covers at least 3 topics.
+
+### M-12 Grading, objective and short answer (6 h)
+- [ ] Done
+
+Read: `ALGORITHMS.md` sections 11 and 3 (hint discount), `AI.md` section 7.6.
+
+Scope: deterministic graders, `short_answer_grader` with judgments converted to points, tentative grades and their confirm endpoint, `ResponseGraded` and `GradeConfirmed`, and the feedback UI (120 words or fewer, "explain more").
+
+Acceptance: objective golden cases pass. Low confidence produces a tentative grade that does not reach mastery until confirmed. The `short_answer_grading` eval reports QWK.
+
+### M-13 Mastery projection and dashboard (5 h)
+- [ ] Done
+
+Read: `ALGORITHMS.md` sections 3 and 4, `EVENTS.md` section 6.
+
+Scope: the Elo projection from `ResponseGraded`, `GradeConfirmed` and topic-mapped `ResultRecorded`; `MasteryChanged`; the replay command; priority scores; and the dashboard (mastery heatmap, projection, due reviews, today's sessions).
+
+Acceptance: Elo golden cases pass, replay equals live state, and the dashboard loads in under 300 ms p95 on seeded data.
+
+### M-14 Disputes, ConventionNotes, flags and mistakes (6 h)
+- [ ] Done
+
+Read: `AI.md` section 7.7, PRD PRA-7, PRA-20, PRA-21 and PRA-23.
+
+Scope: flagging (retire plus avoid list), `dispute_resolver` with escalation, corrected items and regrades, ConventionNotes (courses consumer), re-checking items on `ConventionNoteAdded`, the quarantine review screen, and mistake review grouped by misconception with isomorphic retries.
+
+Acceptance: an accepted dispute replaces the item in under 30 seconds and the new ConventionNote appears in the next generation prompt. A flagged item never reappears in assembly (regression test).
+
+### M-15 Weekly planner and calendar sessions (10 h)
+- [ ] Done
+
+Read: `ALGORITHMS.md` section 5, `INTEGRATIONS.md` sections 2.4 and 2.5, PRD TIM-2 to TIM-4 and CAL-3 to CAL-4.
+
+Scope: free/busy, busy-calendar settings (optional calendar list), planner inputs and hashing, the greedy placement, `plan_explainer`, plan propose, edit and approve UI (drag to adjust), `PlanApproved` driving the calendar session sync, session completion, and the debounced replan check on `MasteryChanged` (proposals only, never auto-approved).
+
+Acceptance: the planner golden case passes, hypothesis properties hold, approved sessions appear in the Study calendar, and editing before approval works.
+
+### M-16 Semester overview, settings and Concordia links (3 h)
+- [ ] Done
+
+Scope: a printable semester overview (term planner), settings for quiet hours, caps, session length and reminders, and the Concordia Student Success Centre links per feature (TIM-12).
+
+Acceptance: the overview matches confirmed events, prints cleanly on letter paper, and each planner screen shows its link.
+
+### M-17 Integrity guardrails (4 h)
+- [ ] Done
+
+Read: `AI.md` section 10, PRD INT-1 to INT-4.
+
+Scope: the active-assignment similarity check, Socratic templates, the prohibited-policy refusal, guardrail flags in `ai_runs`, and the `integrity_redteam` eval suite (30 adversarial prompts).
+
+Acceptance: 0 of 30 leaks, and flags appear on the usage page.
+
+### M-18 Tracing, evals and routing (4 h)
+- [ ] Done
+
+Scope: Langfuse export with masking, the `style` suite, the downgrade map at 80%, and a CI job to run evals manually.
+
+Acceptance: a trace for a generation run shows the agent, prompt version and cost, with masked answers. The downgrade is visible in `ai_runs.model` after a threshold in a test.
+
+### M-19 PWA basics (2 h)
+- [ ] Done
+
+Scope: vite-plugin-pwa, an installable manifest, and offline caching of the flashcard due queue and today's plan.
+
+Acceptance: installs on Android Chrome. Reviews work offline and sync when back online.
+
+## V1
+
+Each task needs its own short design note (5 to 10 lines) in the task notes before coding, linking the doc sections.
+
+- [ ] **V1-01** Extension scaffold, PKCE auth and device management (8 h). Docs: `AUTH_SECURITY.md` section 7, `INTEGRATIONS.md` sections 7.1, 7.2, 7.5 and 7.6, `API.md` section 5.
+- [ ] **V1-02** Extension capture flows and offline queue (8 h). Docs: `INTEGRATIONS.md` sections 7.3 and 7.4.
+- [ ] **V1-03** ICS feeds, change detection and notifications (6 h). Docs: `INTEGRATIONS.md` section 5, `ALGORITHMS.md` section 8.
+- [ ] **V1-04** Calendar incremental sync, moved, missed and cancelled sessions, replan (6 h). Docs: `INTEGRATIONS.md` section 2.6, PRD TIM-11.
+- [ ] **V1-05** Long-answer, essay, code-reading and UML formats: generation, rendering (Mermaid) and blind verification (8 h). Docs: `AI.md` sections 6 and 7.5.
+- [ ] **V1-06** Rubrics, anchors, ensemble grading and the calibration report (10 h). Docs: `ALGORITHMS.md` section 12, `AI.md` section 7.6.
+- [ ] **V1-07** Instructor notes, blueprints, blueprint assembly and mock exam mode (12 h). Docs: `ALGORITHMS.md` section 13, PRD CRS-8, PRA-18 and PRA-19.
+- [ ] **V1-08** Graded exam extraction, confirmation and topic-mapped results (6 h). Docs: `AI.md` section 7.8.
+- [ ] **V1-09** Practice cadence: user-set, recommender, adherence proposals and scheduling (6 h). Docs: `ALGORITHMS.md` section 6.
+- [ ] **V1-10** Time management: milestones, focus timer, time audit, learned buffer, daily to-do, exam-period planner (12 h). Docs: `ALGORITHMS.md` sections 14 and 15, `PRD.md` section 11.
+- [ ] **V1-11** Resource discovery, ranking, ratings and trusted domains (10 h). Docs: `INTEGRATIONS.md` section 8, `ALGORITHMS.md` section 16, `AI.md` section 7.9.
+- [ ] **V1-12** Explain mode with quick checks (5 h). Docs: `AI.md` section 7.10.
+- [ ] **V1-13** Tutor chat: Vercel AI adapter (`sdk_version=6`), tools with approval, server-side history, integrity mode (10 h). Docs: `AI.md` sections 4.4 and 7.10, `API.md` section 7.
+- [ ] **V1-14** Export and delete, sessions and devices page, calibration chart, Anki export, cheat sheet (8 h). Docs: `AUTH_SECURITY.md` section 15, PRD SET-5, LRN-6, MAT-8 and MAT-10.
+- [ ] **V1-15** Eval expansion (rubric agreement, resource relevance) and a manual-trigger eval CI job (4 h). Docs: `AI.md` section 13.
+
+## V2
+
+- [ ] **V2-01** Multi-user mode: invite-code sign-up, row-level security, per-user budgets, Redis rate limits.
+- [ ] **V2-02** In-house sign-in methods: passkeys, email magic links, optional Microsoft OIDC, account linking.
+- [ ] **V2-03** Account security: new-device and sign-in alerts, session and device views, abuse controls with Turnstile.
+- [ ] **V2-04** Google OAuth verification, privacy policy, terms and data-deletion page.
+- [ ] **V2-05** Quebec Law 25 and PIPEDA program and a data residency option.
+- [ ] **V2-06** Outbox relay to Redis Streams with FastStream, plus an optional Kafka demo.
+- [ ] **V2-07** Code-writing questions in an isolated sandbox (Judge0 or Piston) with test-based grading.
+- [ ] **V2-08** Firefox build of the extension; an optional Flutter companion app.
+- [ ] **V2-09** FSRS parameter optimizer, and prompt tuning for grader calibration.
+- [ ] **V2-10** OWASP ASVS Level 2 review before opening sign-ups.

@@ -1,0 +1,90 @@
+[project]
+name = "studypilot"
+version = "0.1.0"
+description = "Personal AI study companion"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "authlib>=1.9.5",
+    "boto3>=1.44.1",
+    "cryptography>=50.0.2",
+    "dbos==3.5.0",
+    "fastapi>=0.162.5",
+    "filetype>=1.2.0",
+    "httpx>=0.28.1",
+    "limits>=5.8.0",
+    "pillow>=13.0.0",
+    "pillow-heif>=1.8.1",
+    "pydantic>=2.14.3",
+    "pydantic-ai-slim[anthropic,dbos,google]==2.68.0",
+    "pydantic-settings>=2.16.2",
+    "pypdfium2>=5.15.2",
+    "python-multipart>=0.0.33",
+    "sqlalchemy[asyncio]>=2.1.8",
+    "structlog>=26.1.0",
+    "uuid-utils>=1.2.0",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.170.15",
+    "import-linter>=2.16",
+    "pip-audit>=2.10.1",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.4.1.post1",
+    "respx>=0.23.1",
+    "ruff>=0.17.4",
+    "testcontainers[postgres]>=4.15.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "SIM", "RUF", "ASYNC", "DTZ", "S", "PT"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.pyright]
+include = ["src", "tests"]
+strict = ["src"]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers"
+
+[tool.importlinter]
+root_package = "studypilot"
+
+[[tool.importlinter.contracts]]
+name = "Layers"
+type = "layers"
+layers = [
+  "studypilot.api | studypilot.worker",
+  "studypilot.tutor : studypilot.resources : studypilot.planning : studypilot.calendar : studypilot.learning : studypilot.practice : studypilot.materials : studypilot.capture : studypilot.courses : studypilot.auth",
+  "studypilot.ai | studypilot.storage",
+  "studypilot.events",
+  "studypilot.core",
+]
+
+[[tool.importlinter.contracts]]
+name = "Domain modules only touch each other through service.py"
+type = "forbidden"
+source_modules = ["studypilot.courses", "studypilot.capture", "studypilot.materials", "studypilot.practice", "studypilot.learning", "studypilot.planning", "studypilot.calendar", "studypilot.resources", "studypilot.tutor"]
+forbidden_modules = ["studypilot.*.models", "studypilot.*.workflows", "studypilot.*.consumers"]
+allow_indirect_imports = true
+# import-linter skips overlapping pairs, so a module may still import its own models.

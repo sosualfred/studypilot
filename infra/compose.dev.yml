@@ -1,0 +1,43 @@
+# Dev services. Host ports bind to localhost only; 5433 avoids a local Postgres on 5432.
+name: studypilot
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17-trixie@sha256:01215e09bd4bd582d20230e025b6c971deeeffee49ceef1aae167e839cb62a7e
+    environment:
+      POSTGRES_USER: sp
+      POSTGRES_PASSWORD: sp
+      POSTGRES_DB: studypilot
+    ports: ["127.0.0.1:5433:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sp -d studypilot"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Official MinIO images were withdrawn in late 2025; Chainguard builds MinIO from source.
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:db3f583fa49121942168bd6383a773b2cde3384c9a99bf7193560b9a0f3a28fd
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: sp-dev
+      MINIO_ROOT_PASSWORD: sp-dev-password
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes:
+      - miniodata:/data
+
+  # One-shot: creates the dev bucket, retrying until MinIO accepts connections.
+  minio-init:
+    image: cgr.dev/chainguard/minio-client@sha256:6630e209cc3d49ec347ddeba55f581c1af6c8b708b65d11435c69115607e458b
+    command: ["mb", "--ignore-existing", "local/studypilot-dev"]
+    environment:
+      MC_HOST_local: http://sp-dev:sp-dev-password@minio:9000
+    depends_on: [minio]
+    restart: on-failure
+
+volumes:
+  pgdata:
+  miniodata:

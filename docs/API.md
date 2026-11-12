@@ -1,0 +1,318 @@
+# API
+
+FastAPI under `/api`. JSON in and out unless noted. The OpenAPI schema is the contract. `just gen-client` regenerates `packages/api-client` with @hey-api/openapi-ts.
+
+## 1. Conventions
+
+- Auth
+  - Web: the `__Host-sp_session` cookie. Unsafe methods (POST, PUT, PATCH, DELETE) need an `X-CSRF-Token` header and an `Origin` matching `SP_BASE_URL`.
+  - Extension (V1): `Authorization: Bearer <token>`, only on `/api/ext/*`.
+  - Details: `AUTH_SECURITY.md`.
+- IDs are UUIDv7 strings. Timestamps are ISO 8601 UTC with `Z`. Wall-clock context comes as a separate IANA `timezone` field.
+- Decimals (weights, scores, money) are JSON strings (`"25.00"`), so no float drift.
+- Pagination: `?limit=50&cursor=<opaque>`, with responses shaped `{"items": [...], "next_cursor": "..."}`.
+- Async work returns `202 Accepted` with the resource ID and `status`. Progress arrives over SSE, and the client refetches.
+- Idempotency: `POST /api/captures`, `POST /api/ext/captures`, `POST /api/attempts` and `POST /api/attempts/{id}/submit` accept `Idempotency-Key`. The API stores the key with the response for 24 hours and replays it for repeats.
+- Every query is scoped to the current user. Another user's resource returns 404.
+
+## 2. Errors
+
+RFC 9457 `application/problem+json`:
+
+```json
+{
+  "type": "/problems/attempt_required",
+  "title": "Attempt required",
+  "status": 409,
+  "detail": "Submit an answer or tap \"I'm stuck\" before requesting a hint.",
+  "code": "attempt_required",
+  "instance": "/api/attempts/0193.../hints/1",
+  "errors": []
+}
+```
+
+| Code | HTTP | When |
+|---|---|---|
+| `unauthenticated` | 401 | No or expired session or token |
+| `reauth_required` | 401 | A sensitive action needs a sign-in within the last 10 minutes |
+| `not_allowed` | 403 | Google account not on the allowlist |
+| `csrf_failed` | 403 | Missing or wrong CSRF token, or bad Origin |
+| `not_found` | 404 | Missing, or owned by someone else |
+| `conflict` | 409 | Version or state conflict |
+| `attempt_required` | 409 | Hint or solution before an attempt |
+| `hint_sequence` | 409 | Requested hint level skips a level |
+| `calendar_not_connected` | 409 | Calendar action without a connection |
+| `payload_too_large` | 413 | Upload over the limit |
+| `unsupported_media_type` | 415 | MIME sniff mismatch or unsupported type |
+| `validation_error` | 422 | Schema or business validation; `errors[]` lists `{field, message}` |
+| `budget_exhausted` | 402 | Monthly AI budget reached for that feature |
+| `rate_limited` | 429 | Rate limit hit; `Retry-After` set |
+| `upstream_unavailable` | 503 | Google or model provider down after retries |
+
+## 3. Phase 0 endpoints (full detail)
+
+### 3.1 Auth and account
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/auth/google/login?next=/capture` | 302 to Google. Sets the `__Host-sp_oauth` binding cookie. `next` must be a relative path. |
+| GET | `/api/auth/google/callback?code=&state=` | Validates state, PKCE, nonce and ID token, then checks the allowlist, creates a session, sets the cookie and redirects (302) to `next`. On deny: 302 to `/login?error=not_allowed`. |
+| POST | `/api/auth/logout` | 204. Revokes the current session. |
+| POST | `/api/auth/logout-all` | 204. Revokes all of the user's sessions. |
+| GET | `/api/auth/csrf` | `{"csrf_token": "..."}` |
+| GET | `/api/me` | Current user, calendar status and CSRF token |
+| GET, PATCH | `/api/settings` | Timezone, quiet hours, max daily minutes, session minutes, reminder minutes, style, desired retention |
+
+`GET /api/me`
+
+```json
+{
+  "user": {"id": "0193a1...", "email": "alfred@example.com", "display_name": "Alfred", "timezone": "America/Toronto"},
+  "calendar": {"status": "active", "study_calendar_id": "c_abc@group.calendar.google.com", "busy_calendar_ids": ["primary"]},
+  "csrf_token": "q9...",
+  "features": {"multi_user": false}
+}
+```
+
+### 3.2 Calendar connection
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/calendar/connect` | 302 to Google with calendar scopes (incremental consent) |
+| GET | `/api/calendar/callback` | Stores the encrypted refresh token, emits `CalendarConnected`, then 302 to `/settings?calendar=connected` |
+| POST | `/api/calendar/disconnect` | 204. Revokes at Google, deletes the credential, emits `CalendarDisconnected` |
+| GET | `/api/calendar/status` | `{status, study_calendar_id, busy_calendar_ids, last_synced_at}` |
+
+### 3.3 Courses (basic)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/courses` | Active courses |
+| POST | `/api/courses` | `{code, term, title?, credits?, target_letter?}`, returns 201 and emits `CourseCreated` |
+| PATCH | `/api/courses/{id}` | Partial update, emits `CourseUpdated` (MVP) |
+| DELETE | `/api/courses/{id}` | Archives, 204 |
+
+### 3.4 Captures and academic events
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/captures` | `multipart/form-data`: `file` or `text`, optional `course_id`. Returns 202 and emits `CaptureReceived`. |
+| GET | `/api/captures` | Recent captures, paginated |
+| GET | `/api/captures/{id}` | Capture with its candidates |
+| GET | `/api/captures/{id}/file` | Streams the original file from storage (same origin, see `AUTH_SECURITY.md` section 11) |
+| GET | `/api/captures/{id}/pages/{n}` | Streams the page image rendered during extraction (PDFs) |
+| POST | `/api/captures/{id}/retry` | Re-runs extraction for a failed capture, returns 202 |
+| POST | `/api/captures/{id}/confirm` | Applies decisions per candidate |
+| GET | `/api/academic-events?from=&to=&course_id=&status=confirmed&type=` | List |
+| POST | `/api/academic-events` | Manual entry, confirmed immediately, emits `DeadlineConfirmed` |
+| PATCH | `/api/academic-events/{id}` | Edits a candidate, or a confirmed event (emits `DeadlineChanged`) |
+| DELETE | `/api/academic-events/{id}` | Cancels, emits `DeadlineCancelled` |
+| GET | `/api/semester-overview?term=2027-winter` | Events grouped by week and course with weights |
+
+`POST /api/captures` returns `202`:
+
+```json
+{"id": "0193b2...", "status": "received", "kind": "image", "course_id": null, "created_at": "2026-11-12T02:10:00Z"}
+```
+
+`GET /api/captures/{id}`:
+
+```json
+{
+  "id": "0193b2...",
+  "status": "extracted",
+  "kind": "pdf",
+  "page_count": 3,
+  "candidates": [
+    {
+      "id": "0193b3...",
+      "type": "midterm",
+      "title": "Midterm exam",
+      "course_id": "0193a9...",
+      "start_at": "2027-02-20T23:00:00Z",
+      "end_at": "2027-02-21T01:00:00Z",
+      "due_at": null,
+      "all_day": false,
+      "timezone": "America/Toronto",
+      "location": "H-110",
+      "weight_pct": "25.00",
+      "source": {"kind": "pdf", "page": 2, "bbox": [0.12, 0.40, 0.88, 0.47], "quote": "Midterm Feb 20, 6-8pm, H-110 (25%)"},
+      "field_confidence": {"type": 0.98, "start": 0.93, "end": 0.9, "weight_pct": 0.81},
+      "ambiguity": null,
+      "possible_duplicate_of": null,
+      "supersedes_id": null
+    }
+  ],
+  "nothing_found_reason": null
+}
+```
+
+`POST /api/captures/{id}/confirm`:
+
+```json
+{
+  "decisions": [
+    {"candidate_id": "0193b3...", "action": "confirm",
+     "fields": {"title": "Midterm exam", "start_at": "2027-02-20T23:00:00Z", "end_at": "2027-02-21T01:00:00Z", "weight_pct": "25.00", "course_id": "0193a9..."}},
+    {"candidate_id": "0193b4...", "action": "reject"},
+    {"candidate_id": "0193b5...", "action": "merge", "target_event_id": "0193a0..."}
+  ]
+}
+```
+
+Response `200`: `{"confirmed": ["..."], "rejected": ["..."], "merged": [{"candidate_id": "...", "target_event_id": "..."}]}`. Confirm emits `DeadlineConfirmed` per new event. A merge that changes fields on a confirmed event emits `DeadlineChanged`.
+
+### 3.5 Usage, streaming, health
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/usage?month=2026-11` | Budgets by feature, totals, credit runway, recent runs |
+| GET | `/api/events/stream` | SSE (section 6). Supports `Last-Event-ID`. |
+| GET | `/api/health` | 200 when the process is up |
+| GET | `/api/ready` | 200 when the database is reachable and migrations are current |
+
+## 4. MVP endpoints
+
+| Area | Method and path | Notes and events |
+|---|---|---|
+| Credits | `GET, POST /api/credits` | `{provider, starting_usd, as_of, expires_on?}` |
+| Outline | `POST /api/courses/{id}/outline` (multipart) | 202, `OutlineSubmitted` |
+| | `GET /api/outline-extractions/{id}` | Extraction result |
+| | `POST /api/outline-extractions/{id}/confirm` | Edited payload. `OutlineConfirmed`, `GradingSchemeSet`, `TopicsUpdated` |
+| Grading | `GET, PUT /api/courses/{id}/grading-scheme` | Components. `GradingSchemeSet` |
+| | `GET, POST /api/courses/{id}/results`; `PATCH, DELETE /api/results/{id}` | `ResultRecorded` |
+| | `GET /api/courses/{id}/projection?target=A-&assume=current` | Deterministic projection with formula breakdown |
+| Topics | `GET, POST /api/courses/{id}/topics`; `PATCH, DELETE /api/topics/{id}` | `TopicsUpdated` |
+| Conventions | `GET, POST /api/courses/{id}/convention-notes`; `PATCH /api/convention-notes/{id}` | `ConventionNoteAdded` |
+| Materials | `POST /api/courses/{id}/materials` (multipart) | 202, `MaterialUploaded` |
+| | `GET /api/courses/{id}/materials`; `GET, PATCH, DELETE /api/materials/{id}` | PATCH sets kind and `assignment_status` (`AssignmentSubmitted`) |
+| | `GET /api/materials/{id}/file?page=` | Streams the file, or one rendered page |
+| | `GET /api/courses/{id}/search?q=` | Hybrid retrieval with citations |
+| Notes | `POST /api/topics/{id}/notes:generate`; `GET /api/topics/{id}/notes` | 202, `NotesRequested` |
+| Flashcards | `POST /api/topics/{id}/flashcards:generate` | 202, `CardsRequested` |
+| | `GET /api/flashcards/due?course_id=` | Due queue |
+| | `POST /api/flashcards/{id}/review` | `{rating: 1..4, duration_ms}`, `CardReviewed` |
+| | `PATCH /api/flashcards/{id}` | Edit or suspend |
+| Tests | `POST /api/tests` | `{course_id, mode, topic_ids?, formats?, difficulty_mix?, n_items}`, 202, `TestRequested` |
+| | `GET /api/tests/{id}` | Items without keys |
+| | `POST /api/tests/{id}/start`, `POST /api/tests/{id}/submit` | |
+| Attempts | `POST /api/attempts` | `{test_id, question_id}` |
+| | `PATCH /api/attempts/{id}` | `{first_answer?, final_answer?, confidence?}` |
+| | `POST /api/attempts/{id}/stuck` | Records "I'm stuck" |
+| | `POST /api/attempts/{id}/hints/{level}` | Gated (`ALGORITHMS.md` section 10), `HintUsed` |
+| | `POST /api/attempts/{id}/submit` | 202, `AttemptSubmitted` |
+| | `GET /api/attempts/{id}/grade` | Grade, feedback, criterion results |
+| | `GET /api/attempts/{id}/solution` | Worked solution and Convention check; only after submit, or after L3 |
+| | `POST /api/grades/{id}/confirm` | `{score?}`, `GradeConfirmed` |
+| Quality | `POST /api/questions/{id}/flag` | `{reason}`, `QuestionFlagged` |
+| | `GET /api/courses/{id}/quarantine`; `POST /api/questions/{id}/review` | `{action: approve or retire}` |
+| | `POST /api/attempts/{id}/disputes` | `{claim, citation}`, 202, `DisputeOpened` |
+| | `GET /api/disputes/{id}` | Resolution |
+| | `GET /api/courses/{id}/mistakes?group_by=misconception` | Mistake review |
+| Learning | `GET /api/courses/{id}/mastery`; `GET /api/courses/{id}/priorities`; `GET /api/dashboard` | |
+| Planning | `POST /api/plans` | `{week_start}`, 202, `PlanRequested` |
+| | `GET, PATCH /api/plans/{id}` | PATCH edits proposed sessions |
+| | `POST /api/plans/{id}/approve` | `PlanApproved` |
+| | `GET /api/study-sessions?from=&to=`; `PATCH /api/study-sessions/{id}` | `{status: done or missed, actual_minutes}`, `SessionCompleted` |
+| Calendar | `PUT /api/calendar/busy-calendars` | `{calendar_ids}` |
+
+## 5. V1 endpoints
+
+| Area | Method and path | Notes and events |
+|---|---|---|
+| Extension auth | `GET /api/ext/authorize` | PKCE authorize page, needs a web session; shows consent |
+| | `POST /api/ext/authorize` | Consent submit, then redirect to `https://<ext-id>.chromiumapp.org/cb?code=&state=` |
+| | `POST /api/ext/token` | `grant_type=authorization_code` (with `code_verifier`) or `refresh_token` |
+| | `POST /api/ext/revoke` | Revokes the token family |
+| | `GET /api/devices`; `DELETE /api/devices/{family_id}` | Device management (web session) |
+| Extension data | `GET /api/ext/me`, `GET /api/ext/courses` | Bearer, scope `courses:read` |
+| | `POST /api/ext/captures` | Bearer, scope `capture:write`, `Idempotency-Key` required, `CaptureReceived` |
+| | `GET /api/ext/captures/{id}`, `POST /api/ext/captures/{id}/confirm` | Bearer, scope `capture:write`; same payloads as the web endpoints |
+| | `POST /api/ext/resources` | Bearer, scope `resources:write`, `ResourceSaved` |
+| ICS | `GET, POST /api/ics-feeds`; `DELETE /api/ics-feeds/{id}`; `POST /api/ics-feeds/{id}/sync` | `IcsFeedAdded` |
+| Graded exams | `POST /api/courses/{id}/graded-exams` (multipart) | 202, `GradedExamSubmitted` |
+| | `GET /api/graded-exam-extractions/{id}`; `POST .../confirm` | `ResultRecorded` per item |
+| Instructor notes | `GET, POST /api/courses/{id}/instructor-notes`; `DELETE /api/instructor-notes/{id}` | `InstructorNoteAdded` |
+| Blueprints | `POST /api/courses/{id}/blueprints:draft` | 202, `BlueprintDraftRequested` |
+| | `GET, PUT /api/blueprints/{id}`; `POST /api/blueprints/{id}/tests` | `BlueprintCreated`, `TestRequested` |
+| Rubrics | `GET, POST /api/courses/{id}/rubrics`; `GET, PUT, DELETE /api/rubrics/{id}` | |
+| | `POST /api/rubrics/{id}/anchors`; `GET /api/rubrics/{id}/calibration` | `RubricAnchorAdded` |
+| Cadence | `GET, PUT /api/courses/{id}/cadence`; `POST /api/courses/{id}/cadence:recommend` | `PracticeCadenceSet` |
+| Time | `GET /api/academic-events/{id}/milestones`; `POST .../milestones:generate`; `PATCH /api/milestones/{id}` | `MilestonesCreated` |
+| | `POST /api/focus-sessions`; `PATCH /api/focus-sessions/{id}` | Start and stop, `FocusSessionCompleted` |
+| | `GET /api/time-audit?week=`; `GET /api/today` | |
+| Resources | `POST /api/topics/{id}/resources:discover`; `GET /api/topics/{id}/resources` | 202, `ResourceDiscoveryRequested` |
+| | `POST /api/resource-recommendations/{id}/rating` | `{value: 1 or -1}`, `ResourceRated` |
+| | `GET, POST /api/resources`; `GET, POST, DELETE /api/courses/{id}/trusted-domains` | Save by URL, `ResourceSaved` |
+| Explain | `POST /api/explain` | Vercel AI data stream; `{course_id, topic_id?, question}` |
+| | `POST /api/explain/checks/{id}/answer` | Returns the check answer only after an answer is posted |
+| Tutor | `POST /api/tutor/chat` | Vercel AI data stream (`sdk_version=6`), body from `useChat` with `id` as conversation ID |
+| | `GET /api/tutor/conversations`; `GET, DELETE /api/tutor/conversations/{id}` | |
+| Account | `GET /api/sessions`; `DELETE /api/sessions/{id}` | |
+| | `POST /api/account/export`; `GET /api/account/exports/{id}` | 202, then a presigned download |
+| | `POST /api/account/delete` | Needs `reauth_required` freshness; deletes everything |
+
+## 6. Server-sent events
+
+`GET /api/events/stream` (cookie auth). Each message:
+
+```
+id: 18342
+event: domain
+data: {"event_id":"0193c...","type":"DeadlineConfirmed","aggregate_type":"academic_event","aggregate_id":"0193b3...","course_id":"0193a9..."}
+```
+
+A heartbeat comment `: ping` goes out every 25 seconds. On reconnect, `Last-Event-ID` replays up to 24 hours of the user's events.
+
+Invalidation map (`web/src/lib/sse.ts`):
+
+| Event types | Query keys to invalidate |
+|---|---|
+| DeadlineCaptured, CaptureFailed | `['captures', aggregate_id]`, `['captures']` |
+| DeadlineConfirmed, DeadlineChanged, DeadlineCancelled | `['academic-events']`, `['semester-overview']`, `['dashboard']` |
+| CalendarConnected, CalendarDisconnected | `['me']`, `['calendar-status']` |
+| CourseCreated, CourseUpdated | `['courses']` |
+| OutlineExtracted | `['outline-extractions', aggregate_id]` |
+| GradingSchemeSet, ResultRecorded | `['courses', course_id, 'grading']`, `['courses', course_id, 'projection']`, `['dashboard']` |
+| TopicsUpdated | `['courses', course_id, 'topics']` |
+| MaterialIndexed, MaterialFailed | `['courses', course_id, 'materials']` |
+| NotesGenerated | `['topics', aggregate_id, 'notes']` |
+| CardsCreated, CardReviewed | `['flashcards', 'due']` |
+| QuestionReady, TestAssembled | `['tests', aggregate_id]` |
+| QuestionQuarantined | `['courses', course_id, 'quarantine']` |
+| ResponseGraded, GradeConfirmed | `['attempts', aggregate_id]`, `['courses', course_id, 'mistakes']` |
+| DisputeResolved | `['disputes', aggregate_id]`, `['attempts']` |
+| MasteryChanged | `['courses', course_id, 'mastery']`, `['dashboard']` |
+| PlanProposed | `['plans', aggregate_id]` |
+| PlanApproved, SessionCompleted, SessionMissed, SessionMoved, SessionCancelled | `['study-sessions']`, `['dashboard']` |
+| ResourceRecommended | `['topics', aggregate_id, 'resources']` |
+| BudgetThresholdReached, BudgetExhausted | `['usage']`, plus a toast |
+
+## 7. Streaming chat (V1)
+
+- `POST /api/tutor/chat` and `POST /api/explain` call `VercelAIAdapter.dispatch_request(request, agent=..., sdk_version=6)` after the endpoint has authenticated the session, checked CSRF, loaded the server-side history and applied integrity mode.
+- The frontend uses AI SDK v6 `useChat` with a transport pointing at these endpoints, with `credentials: "include"` and the CSRF header.
+- Tool approval: `propose_study_session` is an approval-required tool. The UI renders an approval card, and only an approved call writes through the planning service.
+
+## 8. Rate limits
+
+In-memory per process in v1 (one API instance). Redis-backed in V2.
+
+| Class | Limit |
+|---|---|
+| `/api/auth/*` | 10 per minute per IP |
+| Capture uploads | 60 per hour per user |
+| AI-triggering POSTs (tests, notes, cards, disputes, discover) | 120 per hour per user |
+| Tutor and explain | 60 turns per hour per user |
+| `/api/ext/token` | 20 per hour per device |
+
+## 9. Upload limits
+
+| Kind | Max size | Types (sniffed) |
+|---|---|---|
+| Capture image | 15 MB | JPEG, PNG, WebP, HEIC |
+| Capture PDF | 25 MB, 20 pages | PDF |
+| Capture text | 50,000 characters | text |
+| Material | 50 MB, 400 pages | PDF, PPTX, DOCX, MD, TXT, code files (.java, .py, .ts, .js, .c, .cpp) |
+| Outline | 10 MB | PDF, DOCX |
+| Graded exam | 25 MB, 20 pages | PDF, JPEG, PNG, HEIC |
