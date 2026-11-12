@@ -58,6 +58,9 @@ function Shell() {
           >
             Home
           </Link>
+          <Link to="/courses" className="[&.active]:font-semibold">
+            Courses
+          </Link>
           <Link to="/settings" className="[&.active]:font-semibold">
             Settings
           </Link>

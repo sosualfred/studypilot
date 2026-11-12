@@ -19,14 +19,17 @@ import {
   type ParsedValues,
 } from "./schema";
 import type { SettingsOut } from "@studypilot/api-client";
+import { CalendarSection } from "@/features/calendar/calendar-section";
+import type { CalendarResult } from "@/features/calendar/results";
 
 const TIMEZONES = Intl.supportedValuesOf("timeZone");
 
-export function SettingsPage() {
+export function SettingsPage({ calendar }: { calendar?: CalendarResult } = {}) {
   const { data, isPending, isError } = useQuery(readSettingsOptions());
   return (
     <>
       <h1 className="mb-4 text-xl font-semibold">Settings</h1>
+      <CalendarSection result={calendar} />
       {isPending && <p>Loading...</p>}
       {isError && <p role="alert">Could not load settings.</p>}
       {data && <SettingsForm settings={data} />}

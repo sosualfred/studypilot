@@ -448,7 +448,12 @@ Progress (part 1 done, built by a parallel agent: app shell, sign-in, auth guard
   - PATCH sends only changed fields, and 422 `errors[]` are mapped onto form fields.
   - Timezone is a native select over `Intl.supportedValuesOf("timeZone")`, and the style options are native checkboxes.
 - shadcn components added: `input` and `label`. Tests cover settings validation, the CSRF header on PATCH, login errors and the 401 redirect.
-- Still to build: the dashboard list, courses, capture and review, plan, usage, calendar connect on `/settings`, `useDomainEvents()` and toasts.
+- Part 2 (parallel agent): `/courses` and the calendar section of `/settings`.
+  - The course form uses the same zod resolver approach. The term is free text with a `YYYY-winter|summer|fall` hint, lowercased before validation. Empty optional fields are left out of the POST.
+  - A 409 shows "You already have this course for this term." 422 `errors[]` map to fields. Archive confirms inline, with no browser dialog.
+  - The calendar section words each status, links to `/api/calendar/connect` (connect or reconnect), and offers Disconnect when active. It shows the `?calendar=connected|missing_scopes|failed` result; the values live in `features/calendar/results.ts` because of the react-refresh lint rule.
+  - The test fixtures `ME` and `SETTINGS` are typed with `satisfies MeOut` and `SettingsOut`, so API drift fails `tsc`. A stale `status: "disconnected"` was caught that way.
+- Still to build: the dashboard list, capture upload and review, plan, usage, `useDomainEvents()` and toasts.
 
 Read: `ARCHITECTURE.md` section 10, `API.md` sections 3 and 6, `PRD.md` flows F1 and F2.
 

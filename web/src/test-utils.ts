@@ -1,3 +1,4 @@
+import type { MeOut, SettingsOut } from "@studypilot/api-client";
 import { vi } from "vitest";
 
 type Handler = (req: Request) => Response | Promise<Response>;
@@ -33,13 +34,14 @@ export const ME = {
     timezone: "America/Toronto",
   },
   calendar: {
-    status: "disconnected",
+    status: "not_connected",
     study_calendar_id: null,
     busy_calendar_ids: [],
+    last_synced_at: null,
   },
   csrf_token: "tok-123",
   features: { multi_user: false },
-};
+} satisfies MeOut;
 
 export const SETTINGS = {
   timezone: "America/Toronto",
@@ -49,4 +51,4 @@ export const SETTINGS = {
   reminder_minutes: 15,
   style: { concise: true, avoid_em_dashes: true },
   desired_retention: "0.90",
-};
+} satisfies SettingsOut;
