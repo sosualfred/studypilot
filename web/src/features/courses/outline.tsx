@@ -28,6 +28,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { problemMessage, type Problem } from "@/lib/api";
 import { formatInZone } from "@/lib/time";
+import { DropPrompt, FileDrop } from "@/features/materials/file-drop";
+import { Section } from "./section";
 import {
   draftRows,
   emptyRow,
@@ -55,11 +57,18 @@ const POLICIES: [AiPolicy, string][] = [
   ["unknown", "Not stated"],
 ];
 
-/** On the course page: upload the outline PDF, then review it. */
-export function OutlineUpload({ courseId }: { courseId: string }) {
+/** On the course page: upload the outline PDF, then review it. `replace` once a scheme is set. */
+export function OutlineUpload({
+  courseId,
+  replace,
+}: {
+  courseId: string;
+  replace: boolean;
+}) {
   const navigate = useNavigate();
   const upload = useMutation(uploadOutlineMutation());
   const [error, setError] = useState("");
+  const [name, setName] = useState("");
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
@@ -70,6 +79,7 @@ export function OutlineUpload({ courseId }: { courseId: string }) {
     }
     if (file.size > MAX_BYTES) return setError("Outlines can be up to 10 MB.");
     setError("");
+    setName(file.name);
     try {
       const outline = await upload.mutateAsync({
         path: { course_id: courseId },
@@ -82,31 +92,35 @@ export function OutlineUpload({ courseId }: { courseId: string }) {
   };
 
   return (
-    <section aria-labelledby="outline" className="mb-8">
-      <h2 id="outline" className="mb-1 font-medium">
-        Course outline
-      </h2>
-      <p className="mb-2 text-sm text-muted-foreground">
-        Fill in the grading scheme, dated assessments, topics and AI policy from
-        the outline. You review everything before it is saved.
-      </p>
-      <div className="grid max-w-sm gap-1">
-        <Label htmlFor="outline-file">Outline PDF</Label>
-        <Input
-          id="outline-file"
-          type="file"
-          accept="application/pdf"
-          disabled={upload.isPending}
-          onChange={(e) => void pick(e.target.files?.[0])}
-        />
-      </div>
-      {upload.isPending && <p className="mt-2 text-sm">Uploading...</p>}
+    <Section
+      id="outline"
+      title="Course outline"
+      description={
+        replace
+          ? "A newer outline updates the scheme, dates and topics. You review it before anything changes."
+          : "Start here. The outline fills in the grading scheme, dated assessments, topics and AI policy. You review everything before it is saved."
+      }
+    >
+      <FileDrop
+        id="outline-file"
+        label="Outline PDF"
+        accept="application/pdf"
+        hint="PDF, up to 10 MB"
+        disabled={upload.isPending}
+        onFile={(f) => void pick(f)}
+      >
+        {upload.isPending ? (
+          `Uploading ${name}...`
+        ) : (
+          <DropPrompt what="the outline PDF" />
+        )}
+      </FileDrop>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-destructive">
+        <p role="alert" className="text-destructive">
           {error}
         </p>
       )}
-    </section>
+    </Section>
   );
 }
 
