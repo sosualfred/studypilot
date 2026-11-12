@@ -27,6 +27,181 @@ export type CalendarStatus = {
 };
 
 /**
+ * CandidateOut
+ */
+export type CandidateOut = {
+    /**
+     * Id
+     */
+    id: string;
+    status: EventStatus;
+    type: EventType;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Course Id
+     */
+    course_id: string | null;
+    /**
+     * Start At
+     */
+    start_at: string | null;
+    /**
+     * End At
+     */
+    end_at: string | null;
+    /**
+     * Due At
+     */
+    due_at: string | null;
+    /**
+     * All Day
+     */
+    all_day: boolean;
+    /**
+     * Timezone
+     */
+    timezone: string;
+    /**
+     * Location
+     */
+    location: string | null;
+    /**
+     * Weight Pct
+     */
+    weight_pct: string | null;
+    source: SourceRef;
+    /**
+     * Field Confidence
+     */
+    field_confidence: {
+        [key: string]: number;
+    };
+    /**
+     * Ambiguity
+     */
+    ambiguity: string | null;
+    /**
+     * Possible Duplicate Of
+     */
+    possible_duplicate_of: string | null;
+    /**
+     * Supersedes Id
+     */
+    supersedes_id: string | null;
+};
+
+/**
+ * CaptureDetail
+ */
+export type CaptureDetail = {
+    /**
+     * Id
+     */
+    id: string;
+    status: CaptureStatus;
+    kind: CaptureKind;
+    /**
+     * Course Id
+     */
+    course_id: string | null;
+    /**
+     * Mime
+     */
+    mime: string | null;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number | null;
+    /**
+     * Page Count
+     */
+    page_count: number | null;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Nothing Found Reason
+     */
+    nothing_found_reason: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Candidates
+     */
+    candidates: Array<CandidateOut>;
+};
+
+/**
+ * CaptureKind
+ */
+export type CaptureKind = 'image' | 'pdf' | 'text' | 'ext_selection' | 'ext_page' | 'ext_screenshot';
+
+/**
+ * CaptureOut
+ */
+export type CaptureOut = {
+    /**
+     * Id
+     */
+    id: string;
+    status: CaptureStatus;
+    kind: CaptureKind;
+    /**
+     * Course Id
+     */
+    course_id: string | null;
+    /**
+     * Mime
+     */
+    mime: string | null;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number | null;
+    /**
+     * Page Count
+     */
+    page_count: number | null;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Nothing Found Reason
+     */
+    nothing_found_reason: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * CapturePage
+ */
+export type CapturePage = {
+    /**
+     * Items
+     */
+    items: Array<CaptureOut>;
+    /**
+     * Next Cursor
+     */
+    next_cursor: string | null;
+};
+
+/**
+ * CaptureStatus
+ */
+export type CaptureStatus = 'received' | 'extracting' | 'extracted' | 'failed';
+
+/**
  * CourseIn
  */
 export type CourseIn = {
@@ -127,6 +302,16 @@ export type CsrfOut = {
      */
     csrf_token: string;
 };
+
+/**
+ * EventStatus
+ */
+export type EventStatus = 'candidate' | 'confirmed' | 'rejected' | 'cancelled';
+
+/**
+ * EventType
+ */
+export type EventType = 'exam' | 'midterm' | 'quiz' | 'assignment' | 'project' | 'lab' | 'presentation' | 'deadline' | 'other';
 
 /**
  * Features
@@ -285,6 +470,62 @@ export type SettingsPatch = {
      * Desired Retention
      */
     desired_retention?: number | string | null;
+};
+
+/**
+ * SourceRef
+ *
+ * Where a piece of extracted or generated content came from.
+ */
+export type SourceRef = {
+    /**
+     * Kind
+     */
+    kind: 'image' | 'pdf' | 'text' | 'dom' | 'ics' | 'chunk' | 'url';
+    /**
+     * Capture Id
+     */
+    capture_id?: string | null;
+    /**
+     * Chunk Id
+     */
+    chunk_id?: string | null;
+    /**
+     * Page
+     */
+    page?: number | null;
+    /**
+     * Bbox
+     */
+    bbox?: [
+        number,
+        number,
+        number,
+        number
+    ] | null;
+    /**
+     * Text Span
+     */
+    text_span?: [
+        number,
+        number
+    ] | null;
+    /**
+     * Selector
+     */
+    selector?: string | null;
+    /**
+     * Url
+     */
+    url?: string | null;
+    /**
+     * Ics Uid
+     */
+    ics_uid?: string | null;
+    /**
+     * Quote
+     */
+    quote?: string | null;
 };
 
 /**
@@ -823,3 +1064,130 @@ export type UpdateCourseResponses = {
 };
 
 export type UpdateCourseResponse = UpdateCourseResponses[keyof UpdateCourseResponses];
+
+export type ListCapturesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+    };
+    url: '/api/captures';
+};
+
+export type ListCapturesErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type ListCapturesError = ListCapturesErrors[keyof ListCapturesErrors];
+
+export type ListCapturesResponses = {
+    /**
+     * Successful Response
+     */
+    200: CapturePage;
+};
+
+export type ListCapturesResponse = ListCapturesResponses[keyof ListCapturesResponses];
+
+export type CreateCaptureData = {
+    body: {
+        file?: Blob | File;
+        text?: string;
+        course_id?: string;
+    };
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'idempotency-key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/captures';
+};
+
+export type CreateCaptureErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type CreateCaptureError = CreateCaptureErrors[keyof CreateCaptureErrors];
+
+export type CreateCaptureResponses = {
+    /**
+     * Successful Response
+     */
+    202: CaptureOut;
+};
+
+export type CreateCaptureResponse = CreateCaptureResponses[keyof CreateCaptureResponses];
+
+export type GetCaptureData = {
+    body?: never;
+    path: {
+        /**
+         * Capture Id
+         */
+        capture_id: string;
+    };
+    query?: never;
+    url: '/api/captures/{capture_id}';
+};
+
+export type GetCaptureErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetCaptureError = GetCaptureErrors[keyof GetCaptureErrors];
+
+export type GetCaptureResponses = {
+    /**
+     * Successful Response
+     */
+    200: CaptureDetail;
+};
+
+export type GetCaptureResponse = GetCaptureResponses[keyof GetCaptureResponses];
+
+export type GetCaptureFileData = {
+    body?: never;
+    path: {
+        /**
+         * Capture Id
+         */
+        capture_id: string;
+    };
+    query?: never;
+    url: '/api/captures/{capture_id}/file';
+};
+
+export type GetCaptureFileErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetCaptureFileError = GetCaptureFileErrors[keyof GetCaptureFileErrors];
+
+export type GetCaptureFileResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};

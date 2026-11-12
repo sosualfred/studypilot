@@ -341,7 +341,24 @@ Build: course CRUD (code, term, title, credits, target letter, institution profi
 Acceptance: CRUD tests, a user-scoping test, and a duplicate `(code, term)` returns 409.
 
 ### P0-10 Capture API and upload safety (2 h)
-- [ ] Done
+- [x] Done
+
+Notes
+- `POST /api/captures` parses the multipart body itself, over a byte-counting `receive`, so an oversize or chunked body stops being read at 26 MB (25 MB plus overhead) with a 413. FastAPI's own form parsing would buffer it all, and it turns non-HTTP errors into 400. A declared `Content-Length` over the cap is rejected before reading. The OpenAPI request body is declared by hand (`openapi_extra`).
+- `capture/uploads.py`:
+  - `filetype` sniffing; the extension must agree with the sniffed type, if there is one
+  - images: 15 MB, 50 MP, decoded and re-encoded with Pillow (PNG stays PNG, the rest become JPEG at quality 90), with EXIF orientation applied first, so no EXIF or GPS data survives; HEIC opens through pillow-heif
+  - PDFs: 25 MB and 20 pages, counted with pypdfium2 without rendering; damaged or password-protected PDFs are 415
+- The file goes to storage before the row and `CaptureReceived` (one transaction), so the consumer never sees a capture without its file. A failed insert can leave an orphan object (`ponytail:` comment).
+- Idempotency:
+  - a repeat key is looked up before any work; a concurrent duplicate hits the partial unique index and returns the winner
+  - the key never expires for captures (`API.md` section 1 updated)
+- List: cursor pagination on UUIDv7 IDs (newest first). Detail returns candidates (none until P0-11). The file stream reads its first chunk eagerly, so a missing object is a 404 rather than a broken stream.
+- `course_id` is checked through `courses.service.get_course`, so another user's course is a 404.
+- Not in this task: `/pages/{n}` and `/retry` (P0-11), and the 60-per-hour capture rate limit (`API.md` section 8; no rate limiting exists yet).
+- Tests:
+  - `test_captures.py` covers each kind, a JPEG with GPS EXIF stored without EXIF, 413 for size, pages and the stream cap (including a chunked body), 415 for a mismatch, 422 text and form errors, idempotency (one event), pagination, file headers and user scoping.
+  - Storage is a temp `LocalStorage`, patched in through `storage.base.get_storage`.
 
 Read: `API.md` sections 3.4 and 9, `AUTH_SECURITY.md` section 12.
 

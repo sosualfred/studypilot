@@ -12,7 +12,7 @@ FastAPI under `/api`. JSON in and out unless noted. The OpenAPI schema is the co
 - Decimals (weights, scores, money) are JSON strings (`"25.00"`), so no float drift.
 - Pagination: `?limit=50&cursor=<opaque>`, with responses shaped `{"items": [...], "next_cursor": "..."}`.
 - Async work returns `202 Accepted` with the resource ID and `status`. Progress arrives over SSE, and the client refetches.
-- Idempotency: `POST /api/captures`, `POST /api/ext/captures`, `POST /api/attempts` and `POST /api/attempts/{id}/submit` accept `Idempotency-Key`. The API stores the key with the response for 24 hours and replays it for repeats.
+- Idempotency: `POST /api/captures`, `POST /api/ext/captures`, `POST /api/attempts` and `POST /api/attempts/{id}/submit` accept `Idempotency-Key` (up to 200 characters). The API stores the key with the response for 24 hours and replays it for repeats. Captures keep the key on the capture row, so a repeat returns the first capture whatever its age.
 - Every query is scoped to the current user. Another user's resource returns 404.
 
 ## 2. Errors
@@ -116,10 +116,10 @@ Course fields: `code` is normalized to single spaces and upper case ("SOEN 6441"
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/captures` | `multipart/form-data`: `file` or `text`, optional `course_id`. Returns 202 and emits `CaptureReceived`. |
-| GET | `/api/captures` | Recent captures, paginated |
+| POST | `/api/captures` | `multipart/form-data`: `file` or `text`, optional `course_id`. Returns 202 and emits `CaptureReceived`. 413 past a size, page or pixel limit (section 9; the body stops being read at the limit), 415 when the sniffed type is not allowed or disagrees with the file extension, or the PDF is damaged or password-protected, 422 for neither or both of `file` and `text`, empty text or text over 50,000 characters, 404 for a `course_id` that is not the user's |
+| GET | `/api/captures` | Recent captures, newest first: `?limit=20&cursor=` (limit 1 to 100), `{items, next_cursor}` |
 | GET | `/api/captures/{id}` | Capture with its candidates |
-| GET | `/api/captures/{id}/file` | Streams the original file from storage (same origin, see `AUTH_SECURITY.md` section 11) |
+| GET | `/api/captures/{id}/file` | Streams the stored file from storage (same origin, see `AUTH_SECURITY.md` section 11) with `Content-Disposition: inline`, `Content-Security-Policy: sandbox` and `Cache-Control: private, max-age=300`. Images are the re-encoded copy without EXIF; text captures have no file (404) |
 | GET | `/api/captures/{id}/pages/{n}` | Streams the page image rendered during extraction (PDFs) |
 | POST | `/api/captures/{id}/retry` | Re-runs extraction for a failed capture, returns 202 |
 | POST | `/api/captures/{id}/confirm` | Applies decisions per candidate |
