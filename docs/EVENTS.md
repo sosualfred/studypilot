@@ -15,7 +15,10 @@ StudyPilot is an event-driven modular monolith. The `events` table is both the t
 ## 2. Envelope
 
 ```python
-class EventEnvelope(BaseModel, Generic[P]):
+# events/envelope.py
+class Actor(StrEnum): user, system, extension, ics, calendar
+
+class EventEnvelope(BaseModel):
     event_id: UUID                 # UUIDv7, primary key
     global_seq: int | None = None  # assigned by the database on insert
     type: str                      # "DeadlineConfirmed"
@@ -24,10 +27,12 @@ class EventEnvelope(BaseModel, Generic[P]):
     aggregate_type: str            # "academic_event", "attempt", "plan", ...
     aggregate_id: UUID
     occurred_at: datetime          # UTC
-    causation_id: UUID | None      # event that caused this one
+    causation_id: UUID | None = None  # event that caused this one
     correlation_id: UUID           # shared by everything from one user action
-    actor: Literal["user", "system", "extension", "ics", "calendar"]
-    payload: P
+    actor: Actor
+    payload: SerializeAsAny[BaseModel]  # not generic, so envelopes pickle as DBOS step outputs
+
+    def payload_as(self, model: type[M]) -> M: ...  # narrows the payload; TypeError if it is not one
 ```
 
 Table: `events` in `DATA_MODEL.md`. `global_seq` is a bigint identity used for ordering, replay and SSE resume. Identity values are assigned at insert, not commit, so two concurrent transactions can commit out of order. The dispatcher therefore selects by `dispatched_at IS NULL`, never by a high-water mark.
@@ -35,22 +40,24 @@ Table: `events` in `DATA_MODEL.md`. `global_seq` is a bigint identity used for o
 ## 3. Emitting
 
 ```python
-# events/outbox.py (illustrative)
-async def emit(session: AsyncSession, event: EventEnvelope[Any]) -> None:
-    registry.validate(event)  # type and version are registered, payload validates
-    session.add(EventRow.from_envelope(event))
-    await session.execute(
-        text("select pg_notify('sp_events', :p)"),
-        {"p": json.dumps({"event_id": str(event.event_id), "type": event.type,
-                          "user_id": str(event.user_id), "aggregate_type": event.aggregate_type,
-                          "aggregate_id": str(event.aggregate_id),
-                          "course_id": course_id_of(event)})},   # None when not course-scoped
-    )
+# capture/events.py: the payload class carries the type, version and aggregate type
+@event_payload("DeadlineConfirmed", aggregate="academic_event")  # version=1 by default
+class DeadlineConfirmed(BaseModel):
+    academic_event_id: UUID
+    course_id: UUID | None
+    ...
+
+# capture/service.py: the state change and its event in one transaction
+async with session.begin():
+    ...
+    await emit(session, new_event(DeadlineConfirmed(...), aggregate_id=ev.id, user_id=user_id))
 ```
 
+- `emit(session, event)` validates the event, adds the `events` row and runs `pg_notify('sp_events', ...)` with `{event_id, type, user_id, aggregate_type, aggregate_id, course_id}`. `course_id` is the payload's `course_id` field, or null when it has none.
 - Postgres delivers `NOTIFY` only when the transaction commits, so a rollback emits nothing.
 - The NOTIFY payload stays under 8000 bytes and carries only IDs and the type.
-- Helpers: `new_event(type, aggregate, payload, *, actor, causation=None)` fills IDs, timestamps and correlation from a context variable set per request or workflow.
+- `new_event(payload, *, aggregate_id, user_id, actor=Actor.user, causation=None)` fills the ID and timestamp. The correlation ID comes from `causation` (a consumer passes the event it handles), else the `correlation_id` context variable that the API middleware sets per request, else a new ID.
+- `emit` fails before writing anything: `UnknownEventType` when the payload class or type is not registered, `InvalidEventPayload` for an old version, the wrong payload class or invalid values.
 
 ## 4. Dispatching
 
@@ -58,13 +65,15 @@ The worker runs `events/dispatcher.py`:
 
 1. Hold a LISTEN connection on `sp_events`. Wake on a notification or every 2 seconds.
 2. In one transaction, select up to 100 rows `WHERE dispatched_at IS NULL ORDER BY global_seq FOR UPDATE SKIP LOCKED`.
-3. For each row, start the `route_event` workflow with `SetWorkflowID(str(event_id))` on the `dispatch` queue. Starting a workflow with an existing ID is a no-op, so a crash between steps 3 and 4 is safe.
+3. For each row, start the `route_event` workflow with `SetWorkflowID(str(event_id))` on the `dispatch` queue, partition `user_id` (`"system"` for system events) and priority `global_seq`. Starting a workflow with an existing ID is a no-op, so a crash between steps 3 and 4 is safe.
 4. Set `dispatched_at = now()` and commit.
 
-`route_event(event_id)` loads the event, applies upcasters, looks up the subscribers for its type and enqueues one child workflow per consumer:
+`route_event(event_id, event_type, partition, global_seq)` looks up the subscribers for the type and enqueues one child workflow per consumer:
 
 - Workflow ID `{event_id}:{consumer_name}`
-- The consumer's queue, plus a partition key (usually `user_id` or `aggregate_id`) when the consumer is ordered
+- The consumer's queue, plus partition key `user_id` and priority `global_seq` when the consumer is ordered. Partitioning by `aggregate_id` is not built; add it when a consumer needs it.
+
+Consumers load the envelope with the `load_event(event_id)` step, which applies upcasters.
 
 ## 5. Consumers
 
@@ -82,13 +91,14 @@ async def extract_deadlines(event_id: str) -> None:
 - State changes happen in DBOS transactions or steps that open a DB session, and they emit follow-up events in the same transaction.
 - A failed consumer retries per step policy. After the last retry the workflow ends in error, and `/usage` plus the logs show it. Never swallow errors silently.
 
-Queues (see `ARCHITECTURE.md` section 8): `dispatch`, `default`, `llm`, `ingest`, `calendar` (partition `user_id`), `projections` (partition `user_id`).
+Queues (see `ARCHITECTURE.md` section 8): `dispatch` (partition `user_id`), `default`, `llm`, `ingest`, `calendar` (partition `user_id`), `projections` (partition `user_id`). `@consumer` refuses an ordered consumer on an unpartitioned queue and an unordered one on a partitioned queue.
 
 ## 6. Ordering, debounce, replay
 
 Ordering
-- Only consumers marked `ordered=True` get per-partition FIFO (partition concurrency 1). Projections and calendar sync are ordered per user.
-- Projection handlers also compare `global_seq` with `projection_checkpoints` and skip events at or below the checkpoint.
+- Only consumers marked `ordered=True` get per-user order. `route_event` runs one at a time per user, because the `dispatch` queue is partitioned by `user_id`. It enqueues ordered children with priority `global_seq` on a queue with partition concurrency 1, so they run in `global_seq` order. Projections and calendar sync are ordered per user.
+- Exception: out-of-order commits (section 2). When two transactions emit for the same user at once, the lower `global_seq` can commit, and so be routed, after the higher one.
+- Projection handlers also compare `global_seq` with `projection_checkpoints` and skip events at or below the checkpoint. A late lower-numbered event from an out-of-order commit would be skipped, and live state would then differ from replay. The projection tasks (M-01, M-13 and the FSRS projection) must close this, for example by taking a per-user `pg_advisory_xact_lock` in `emit` so per-user commit order equals `global_seq` order.
 
 Debounce
 - `MasteryChanged` can fire many times in a quiz. The planning consumer enqueues `replan_check` with deduplication ID `replan:{user_id}:{10-minute window start}` and a delay until the window ends. One check runs per window.
@@ -100,7 +110,7 @@ Replay
 ## 7. Versioning and upcasting
 
 - Register each payload as `(type, version) -> model`.
-- To change a payload, add version N+1 and an upcaster `vN -> vN+1`. `route_event` and replay always upcast to the latest version before calling handlers.
+- To change a payload, add version N+1 and an upcaster `vN -> vN+1`. `load_event` and replay always upcast to the latest version before handlers see the payload.
 - Removing a field is a new version. Old rows are never rewritten.
 
 ## 8. SSE to the browser
@@ -224,8 +234,9 @@ Phase is when the event first exists. Consumers listed as "UI" only drive SSE in
 
 ## 10. Testing events
 
-- `tests/integration/events_harness.py` provides `drain()`. It runs the dispatcher once and waits for all resulting workflows in-process against the test database.
-- Assert helpers: `assert_emitted(type, **payload_subset)` and `assert_not_emitted(type)`.
+- `tests/integration/events_harness.py` provides `drain()`. With the `dbos_worker` fixture (DBOS launched in-process on the test loop), it dispatches until no event is left and no workflow is active, then fails if any workflow started during the drain ended in error.
+- Assert helpers: `assert_emitted(type, **payload_subset)` returns the latest matching row; `assert_not_emitted(type, **payload_subset)`. The `events` table is shared by the whole test session, so tests put a unique marker in the payload.
+- `tests/unit/test_events_registry.py` imports the worker, which imports every module, and asserts `registry.missing_upcasters() == []`.
 - Required tests: rollback emits nothing; duplicate dispatch runs each consumer once; ordered consumers keep order; replay equals live state for mastery and FSRS; upcasters cover every old version.
 
 ## 11. Later: broker relay

@@ -134,7 +134,27 @@ Acceptance
 - Every user-owned table has `user_id` with a cascade delete.
 
 ### P0-04 Outbox, dispatcher and consumer framework (4 h)
-- [ ] Done
+- [x] Done
+
+Notes
+- The envelope payload is `SerializeAsAny[BaseModel]`, not generic, so an envelope pickles as a DBOS step output. `payload_as(Model)` narrows it.
+- A payload class carries its type, version and aggregate type (`@event_payload("X", aggregate="...", version=N)`), so the signature is `new_event(payload, *, aggregate_id, user_id, actor=Actor.user, causation=None)`. Correlation comes from `causation`, else the context variable the API middleware now sets per request, else a new ID.
+- Upcasting happens in `load_event`, the step every consumer calls, not in `route_event`. The signature is `route_event(event_id, event_type, partition, global_seq)`, so it never reads the events table.
+- Ordering: the `dispatch` queue is partitioned by `user_id` (`"system"` for system events) with priority `global_seq`. Ordered children get the same partition and priority on a partitioned queue, and DBOS 3.5 dequeues by priority, then creation time. `@consumer` refuses ordered consumers on unpartitioned queues and the reverse.
+  - Ceiling: `route_event` runs one at a time per user, about 5 per second at 0.2-second polling.
+  - Edge case, flagged for M-01, M-13 and the FSRS projection: when two transactions for the same user commit out of order, a lower `global_seq` is routed after a higher one, and the checkpoint rule would skip it. The fix to apply is in `EVENTS.md` section 6.
+- Worker:
+  - `DBOS.launch()` runs inside `asyncio.run`, so queued coroutine workflows share the dispatcher's loop.
+  - SIGINT and SIGTERM stop the dispatcher, then `DBOS.destroy()` runs.
+  - `application_version` is pinned to `"1"`. DBOS 3.5 deprecates `enable_patching` in favor of this; workflow changes use `DBOS.patch_async()`.
+  - DBOS creates its system database on launch.
+- Tests:
+  - `events_harness.py`: `drain()` fails on errored workflows; `assert_not_emitted` also takes a payload subset.
+  - The `dbos_worker` session fixture.
+  - `test_events.py` covers the 4 acceptance cases, plus a v1 row upcast for consumers. Moving the ordered consumer to an unpartitioned queue makes the ordering test fail with `[3, 2, 1]`.
+  - `test_events_registry.py` covers unknown and invalid payloads, old versions, the upcaster chain, missing upcasters over everything the worker imports, correlation and consumer checks.
+- Verified against dev Postgres: the worker dispatched an event 0.09 s after NOTIFY, `route_event` ended in SUCCESS, and SIGINT exited 0.
+- Docs: updated `EVENTS.md` sections 2 to 7 and 10, and `ARCHITECTURE.md` section 8.
 
 Read: `EVENTS.md` sections 1 to 6 and 10, `ARCHITECTURE.md` section 8.
 

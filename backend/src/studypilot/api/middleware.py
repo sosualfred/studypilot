@@ -8,6 +8,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from studypilot.api.errors import internal_error
 from studypilot.core.ids import new_id
+from studypilot.events.outbox import correlation_id
 
 log = structlog.get_logger("studypilot.api")
 
@@ -33,7 +34,9 @@ class RequestContextMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        request_id = new_id().hex
+        rid = new_id()
+        request_id = rid.hex
+        correlation = correlation_id.set(rid)  # events emitted by this request share it
         status = 500
         started = time.perf_counter()
         response_started = False
@@ -57,6 +60,7 @@ class RequestContextMiddleware:
                 if not response_started:
                     await internal_error(scope["path"])(scope, receive, send_with_headers)
             finally:
+                correlation_id.reset(correlation)
                 log.info(
                     "request",
                     method=scope["method"],

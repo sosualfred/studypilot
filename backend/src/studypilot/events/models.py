@@ -2,21 +2,13 @@
 
 import uuid
 from datetime import datetime
-from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import BigInteger, ForeignKey, Identity, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from studypilot.core.db import Base, StrEnumType, enum_check
-
-
-class Actor(StrEnum):
-    user = "user"
-    system = "system"
-    extension = "extension"
-    ics = "ics"
-    calendar = "calendar"
+from studypilot.events.envelope import Actor
 
 
 class EventRow(Base):

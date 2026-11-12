@@ -1,23 +1,48 @@
 """Worker entry point: `python -m studypilot.worker`."""
 
-import threading
+import asyncio
+import signal
 
 from dbos import DBOS
 
 import studypilot.models  # noqa: F401  # pyright: ignore[reportUnusedImport]  # full metadata
 from studypilot.core.config import get_settings
 from studypilot.core.logging import configure_logging
+from studypilot.events.consumers import register_queues
+from studypilot.events.dispatcher import run_dispatcher
+
+# Import every module that defines consumers, workflows or durable agents above this line,
+# before DBOS.launch().
+
+# Pinned so a restarted worker recovers workflows started by the previous release. A change to the
+# steps a workflow runs needs DBOS.patch_async() (DBOS docs, "Upgrading workflow code").
+APPLICATION_VERSION = "1"
+
+
+async def run() -> None:
+    settings = get_settings()
+    configure_logging(settings.log_level, json=settings.env != "dev")  # before DBOS, see logging.py
+    DBOS(
+        config={
+            "name": "studypilot",
+            "system_database_url": settings.dbos_system_database_url,
+            "application_version": APPLICATION_VERSION,
+        }
+    )
+    DBOS.launch()  # inside the running loop, so DBOS runs queued coroutine workflows on it
+    await register_queues()
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(sig, stop.set)
+    try:
+        await run_dispatcher(stop)
+    finally:
+        DBOS.destroy()
 
 
 def main() -> None:
-    settings = get_settings()
-    configure_logging(settings.log_level, json=settings.env != "dev")  # before DBOS, see logging.py
-    DBOS(config={"name": "studypilot", "system_database_url": settings.dbos_system_database_url})
-    DBOS.launch()  # logs "DBOS launched!"
-    try:
-        threading.Event().wait()  # ponytail: the P0-04 dispatcher loop replaces this idle wait
-    finally:
-        DBOS.destroy()
+    asyncio.run(run())
 
 
 if __name__ == "__main__":

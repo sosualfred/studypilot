@@ -217,12 +217,13 @@ Details, envelope and the full event catalog: `EVENTS.md`.
 
 ## 8. Durable workflows (DBOS)
 
-- Queues: `dispatch` (route_event, concurrency 8), `default` (8), `llm` (3 per worker, protects rate limits and budget), `ingest` (1, Docling is heavy), `calendar` (partitioned by `user_id`, 1 per partition), `projections` (partitioned by `user_id`, 1 per partition). Recent DBOS versions register partitioned queues with a per-partition limit and enqueue with `SetEnqueueOptions(queue_partition_key=...)`. Use the API of the installed version.
+- Queues: `dispatch` (route_event, concurrency 8, partitioned by `user_id`, 1 per partition, priority `global_seq`, 0.2-second polling), `default` (8), `llm` (3 per worker, protects rate limits and budget), `ingest` (1, Docling is heavy), `calendar` (partitioned by `user_id`, 1 per partition), `projections` (partitioned by `user_id`, 1 per partition). DBOS 3.5 registers them after launch with `DBOS.register_queue_async(name, worker_concurrency=..., partition_concurrency=1)` and enqueues with `SetEnqueueOptions(queue_partition_key=..., priority=...)`. Every queue dequeues by priority, then creation time. Queue definitions live in `events/consumers.py` (`QUEUES`).
 - Workflow IDs: `route_event` uses `{event_id}`; consumers use `{event_id}:{consumer}`; debounced work uses `{kind}:{user_id}:{window_start}`.
 - Every external call is a step with retries (exponential backoff, up to 5 attempts for 429 and 5xx). Agents with `DBOSDurability` turn model requests and tool calls into steps automatically, but only when `agent.run()` is called inside your own `@DBOS.workflow()`.
 - Workflow bodies must be deterministic. Read the clock, random values and the database inside steps or transactions.
 - Inputs and outputs stay small (IDs, not documents). Agent deps passed into durable runs must be serializable and small (under about 2 MB). Tools open their own DB sessions.
-- Import every module that defines workflows, consumers and durable agents before `DBOS.launch()`.
+- Import every module that defines workflows, consumers and durable agents before `DBOS.launch()` (at the top of `worker/__main__.py`).
+- The worker pins `application_version` so a restarted worker recovers the previous release's workflows. A change to the steps of a workflow needs `DBOS.patch_async()` (our workflows are async).
 
 ## 9. Read models and projections
 
