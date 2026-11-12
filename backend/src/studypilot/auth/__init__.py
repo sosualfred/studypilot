@@ -1,1 +1,1 @@
-"""Google OIDC, sessions, CSRF, extension tokens."""
+"""Google OIDC, sessions, CSRF."""

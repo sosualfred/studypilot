@@ -103,7 +103,6 @@ Non-goals (until V2 or later)
 | F8 | Review mistakes grouped by misconception and retry isomorphic variants. | MVP |
 | F9 | Enter results per component, then see mastery heatmap, current grade and "what do I need" per target letter. | MVP |
 | F10 | Dispute an answer key or grade by pointing to the official solution or slide. The item is fixed at once and a course ConventionNote is saved. | MVP |
-| F11 | Capture via the Chrome extension: right-click a selection, capture a page or crop a screenshot, preview in the side panel, confirm in place. Works offline with a queue. | V1 |
 | F12 | Subscribe to an ICS feed (Moodle calendar export). Additions, changes and removals flow into the plan and calendar. | V1 |
 | F13 | Upload a photographed graded midterm. The app extracts per-question marks and comments, and after confirmation they feed results and topic mastery. | V1 |
 | F14 | Set a practice cadence ("MCQ twice a week, mock exam 5 days before each midterm") or tap Recommend for a deterministic proposal with a short explanation. | V1 |
@@ -126,8 +125,7 @@ Phase labels: `Ph0` = Phase 0 slice, `MVP`, `V1`, `V2`. Acceptance criteria are 
 | AUT-2 | Server-side sessions, logout, "sign out everywhere" | Ph0 | Revoked sessions fail immediately; the cookie is cleared |
 | AUT-3 | Connect Google Calendar as a separate consent step | Ph0 | Login asks only `openid email profile`; calendar scopes are requested on Connect |
 | AUT-4 | Disconnect Google Calendar | Ph0 | Token revoked at Google and deleted locally |
-| AUT-5 | Extension sign-in via PKCE, device list, revoke | V1 | A revoked device's next call gets 401 |
-| AUT-6 | Session and device management page | V1 | Lists active sessions and devices; each can be revoked |
+| AUT-6 | Session management page | V1 | Lists active sessions; each can be revoked |
 | AUT-7 | Multi-user sign-up, passkeys, magic links, abuse limits (all in-house) | V2 | See `AUTH_SECURITY.md` section 19 |
 | SET-1 | Timezone, quiet hours, max study minutes per day, session length, reminder minutes | MVP (timezone Ph0) | The planner respects every setting |
 | SET-2 | Monthly LLM budget with an 80% warning, model downgrade and a 100% hard stop | Ph0 | Non-essential AI calls are blocked at 100%, with a clear message |
@@ -263,7 +261,7 @@ Phase labels: `Ph0` = Phase 0 slice, `MVP`, `V1`, `V2`. Acceptance criteria are 
 | RES-1 | Up to 5 ranked resources per weak topic with "why this" | V1 | Shows type, length and the video segment when available |
 | RES-2 | Per-course trusted domains, searched first | V1 | Trusted results outrank web results at equal relevance |
 | RES-3 | Ratings feed ranking | V1 | A downrated source drops for that topic |
-| RES-4 | Save a resource from the extension or by URL | V1 | Appears under Saved |
+| RES-4 | Save a resource by URL | V1 | Appears under Saved |
 | RES-5 | Explain mode: grounded explanation, worked example in course order, optional analogy, quick checks hidden until attempted | V1 | Check answers never appear before an attempt |
 
 ### 10.11 Tutor (TUT)

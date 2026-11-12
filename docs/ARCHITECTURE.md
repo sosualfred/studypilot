@@ -5,7 +5,6 @@
 ```mermaid
 flowchart TB
   SPA["React SPA / PWA"] -->|"session cookie, SSE, chat stream"| API
-  EXT["WXT extension (V1)"] -->|"bearer token"| API
   subgraph VPS["Dokploy VPS behind Traefik"]
     WEB["web: nginx serving the SPA"]
     API["api: FastAPI"]
@@ -36,7 +35,7 @@ One Python codebase runs as two processes. `api` serves HTTP, SSE and interactiv
 3. Orchestration inside a pipeline (DBOS workflow), choreography between modules (outbox events).
 4. Deterministic core. LLMs do language tasks with structured outputs. Code does every number, date and schedule.
 5. Confirm before side effects. Extracted data and calendar writes wait for the user.
-6. Least privilege: Google scopes, extension permissions, database roles, container capabilities.
+6. Least privilege: Google scopes, database roles, container capabilities.
 7. Replayable: projections rebuild from events without calling any model.
 
 ## 3. Stack and version policy
@@ -64,7 +63,6 @@ Pin exact versions in `uv.lock` and `pnpm-lock.yaml`. Renovate opens weekly upda
 | Frontend extras | react-hook-form + zod, react-markdown + remark-math + rehype-katex + Shiki, react-pdf, Recharts (shadcn charts), Mermaid (V1), vite-plugin-pwa | |
 | AI streaming UI | AI SDK v6 (`@ai-sdk/react` `useChat`) against Pydantic AI's `VercelAIAdapter` with `sdk_version=6` | Enables tool approval in the UI |
 | API client | @hey-api/openapi-ts (TanStack Query plugin) | Generated into `packages/api-client` |
-| Extension | WXT + React, Manifest V3 (V1) | |
 | Runtime | Node LTS, pnpm | |
 
 ## 4. Repository layout
@@ -73,7 +71,7 @@ Pin exact versions in `uv.lock` and `pnpm-lock.yaml`. Renovate opens weekly upda
 studypilot/
   CLAUDE.md
   justfile
-  pnpm-workspace.yaml          # web, extension, packages/*
+  pnpm-workspace.yaml          # web, packages/*
   .env.example
   docs/
   backend/
@@ -89,7 +87,7 @@ studypilot/
       events/                  # envelope.py registry.py outbox.py dispatcher.py consumers.py notifier.py replay.py
       ai/                      # registry.py agents.py run.py budget.py ledger.py prompts.py embeddings.py guardrails.py testing.py
       storage/                 # base.py s3.py local.py
-      auth/                    # google.py sessions.py csrf.py extension.py crypto_store.py deps.py router.py models.py
+      auth/                    # google.py sessions.py csrf.py crypto_store.py deps.py router.py models.py
       courses/                 # institutions, courses, grading, results, topics, instructor and convention notes, outline and graded-exam extraction
       capture/                 # captures, academic events, extraction, dedupe, ics
       materials/               # uploads, ingestion, chunks, retrieval, notes
@@ -111,7 +109,6 @@ studypilot/
       features/                # capture, courses, practice, planning, learning, resources, tutor, settings
       components/ui/           # shadcn
       lib/                     # api.ts (client setup), sse.ts, csrf.ts, markdown.tsx, time.ts
-  extension/                   # V1
   packages/api-client/         # generated, do not edit by hand
   infra/
     compose.dev.yml
@@ -128,7 +125,7 @@ Each domain module has the same file layout: `models.py`, `schemas.py`, `service
 
 | Module | Owns tables | Emits | Consumes |
 |---|---|---|---|
-| `auth` | users, identities, sessions, oauth_states, oauth_credentials, ext_auth_codes, ext_tokens, audit_log, user_settings | CalendarConnected, CalendarDisconnected | none |
+| `auth` | users, identities, sessions, oauth_states, oauth_credentials, audit_log, user_settings | CalendarConnected, CalendarDisconnected | none |
 | `courses` | institution_profiles, courses, grade_components, assessment_results, topics, learning_objectives, instructor_notes, convention_notes, outline_extractions, graded_exam_extractions | CourseCreated, CourseUpdated, OutlineSubmitted, OutlineExtracted, OutlineConfirmed, GradingSchemeSet, TopicsUpdated, ResultRecorded, InstructorNoteAdded, ConventionNoteAdded, GradedExamSubmitted, GradedExamExtracted | OutlineSubmitted, GradedExamSubmitted, DisputeResolved |
 | `capture` | captures, academic_events, ics_feeds | CaptureReceived, DeadlineCaptured, CaptureFailed, DeadlineConfirmed, DeadlineChanged, DeadlineCancelled, IcsFeedAdded, IcsFeedSynced | CaptureReceived, IcsFeedAdded, OutlineConfirmed |
 | `materials` | materials, chunks, chunk_topics, notes | MaterialUploaded, MaterialIndexed, MaterialFailed, AssignmentSubmitted, NotesGenerated | MaterialUploaded, TopicsUpdated, NotesRequested |
@@ -261,7 +258,6 @@ All settings are loaded by `core.config.Settings` (pydantic-settings, prefix `SP
 | `SP_ENC_ACTIVE_KID` | `k1` | Key used for new ciphertexts |
 | `SP_ALLOWED_GOOGLE_EMAILS` | `alfred@example.com` | Single-user allowlist (verified emails) |
 | `SP_MULTI_USER` | `false` | V2 switch |
-| `SP_EXTENSION_IDS` | `abcdefghijklmnopabcdefghijklmnop` | Allowed `chrome-extension://` origins (V1) |
 | `SP_DEFAULT_TIMEZONE` | `America/Toronto` | Default for new users |
 | `SP_MONTHLY_BUDGET_USD` | `25` | Total monthly LLM cap; unset or empty uses `budgets.monthly_total_usd` in `models.yaml` (per-feature split there too) |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | | Web OAuth client |
@@ -323,3 +319,5 @@ Each ADR: decision, why, rejected options, and when to revisit. Add new ADRs at 
 **ADR-013 Resource discovery uses Claude's web search tool first.** Search allowed domains first (the trusted list), then the open web, with the YouTube Data API for video metadata. Claude web search costs $10 per 1,000 searches plus tokens and draws on the Anthropic credits. Brave Search API is an optional fallback. Third-party captions are never scraped. Revisit if search quality is poor for course-specific topics.
 
 **ADR-014 Opaque server-side sessions instead of JWTs for the web app.** Revocation is instant and nothing sensitive sits in the browser. The extension also uses opaque, hashed bearer tokens. Revisit only if a stateless edge service needs to verify tokens.
+
+**ADR-015 No browser extension.** Alfred dropped the Chrome extension on 2026-11-12. Capture happens in the web app (photo, screenshot, PDF or pasted text) and through ICS feeds. This supersedes ADR-010 and the extension parts of ADR-006 and ADR-014: the session cookie is the only API credential, so there are no PKCE-issued tokens, `/api/ext/*` routes or CORS allowlist. Rejected: the WXT extension planned as V1-01 and V1-02. Revisit if copying pages into the capture page becomes a daily chore.

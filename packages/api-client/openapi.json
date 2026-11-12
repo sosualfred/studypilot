@@ -3024,10 +3024,7 @@
         "enum": [
           "image",
           "pdf",
-          "text",
-          "ext_selection",
-          "ext_page",
-          "ext_screenshot"
+          "text"
         ],
         "title": "CaptureKind"
       },

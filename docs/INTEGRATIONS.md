@@ -113,49 +113,9 @@
 - Limits: 50 MB and 400 pages per file, the `ingest` queue at concurrency 1, and a 10-minute timeout per file.
 - Re-ingesting a material that already has chunks is out of scope for MVP. Upload the new version and archive the old one. Its chunks stay so existing citations still resolve.
 
-## 7. Chrome extension (V1, WXT + React, Manifest V3)
+## 7. Chrome extension (dropped)
 
-### 7.1 Layout
-```
-extension/
-  wxt.config.ts                  # manifest config, permissions, key for a stable dev ID
-  entrypoints/
-    background.ts                # context menus, auth, queue flush, alarms
-    sidepanel/index.html, main.tsx   # React UI: preview, course pick, confirm, save resource
-    extract.content.ts           # injected on demand with scripting.executeScript
-  lib/
-    api.ts  auth.ts  queue.ts  crop.ts
-```
-
-### 7.2 Manifest essentials
-- `permissions`: `contextMenus`, `sidePanel`, `storage`, `activeTab`, `scripting`, `identity`, `alarms`
-- `host_permissions`: only `https://study.<domain>/*`
-- No `<all_urls>`, no `tabs`, no persistent content scripts. Page access comes only from `activeTab` after a user gesture.
-
-### 7.3 Actions
-| Menu item or button | Context | What is sent |
-|---|---|---|
-| Send selection to StudyPilot | selection | `kind=ext_selection`, selected text, page URL and title |
-| Capture this page | page | `kind=ext_page`, readable main text (up to 50,000 characters), URL, title, `<time>` elements and nearby date strings |
-| Capture a screenshot area | page | `chrome.tabs.captureVisibleTab`, cropped in the side panel, `kind=ext_screenshot` PNG |
-| Save as resource | page, link, video | URL, title and, for YouTube, the current timestamp |
-
-- The side panel previews exactly what will be sent and lets the user pick a course before uploading. It then shows the candidates and confirms them in place through `/api/ext/captures/{id}` and `/api/ext/captures/{id}/confirm`.
-- Nothing is read or sent without an explicit action. Incognito stays disabled unless the user enables it.
-
-### 7.4 Offline queue
-- IndexedDB (via `idb`) stores pending items: `{id, idempotency_key, kind, blob, meta, attempts, created_at}`.
-- Flush when the browser comes back online, on service worker start, and on an alarm every minute, with exponential backoff.
-- Caps: 50 items or 20 MB. Older items are dropped with a visible warning.
-- Every upload sends `Idempotency-Key`, so retries never duplicate captures.
-
-### 7.5 Auth
-- PKCE through `chrome.identity.launchWebAuthFlow`, as in `AUTH_SECURITY.md` section 7. On 401, refresh once. Logout calls `/api/ext/revoke` and clears storage.
-
-### 7.6 Distribution
-- Dev: `wxt dev`, or load the unpacked build. A manifest `key` keeps the extension ID stable, so the redirect URI and CORS allowlist stay valid.
-- Personal use: an unlisted Chrome Web Store item, or keep it unpacked.
-- Public (V2): a listed item with privacy disclosures and permission justifications.
+Dropped on 2026-11-12 (`ARCHITECTURE.md` ADR-015). Capture a web page on the capture page, as pasted text or a screenshot. The number stays so references to later sections hold.
 
 ## 8. Resource discovery (V1)
 

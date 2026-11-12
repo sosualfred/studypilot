@@ -6,13 +6,12 @@ FastAPI under `/api`. JSON in and out unless noted. The OpenAPI schema is the co
 
 - Auth
   - Web: the `__Host-sp_session` cookie. Unsafe methods (POST, PUT, PATCH, DELETE) need an `X-CSRF-Token` header and an `Origin` matching `SP_BASE_URL`.
-  - Extension (V1): `Authorization: Bearer <token>`, only on `/api/ext/*`.
   - Details: `AUTH_SECURITY.md`.
 - IDs are UUIDv7 strings. Timestamps are ISO 8601 UTC with `Z`. Wall-clock context comes as a separate IANA `timezone` field.
 - Decimals (weights, scores, money) are JSON strings (`"25.00"`), so no float drift.
 - Pagination: `?limit=50&cursor=<opaque>`, with responses shaped `{"items": [...], "next_cursor": "..."}`.
 - Async work returns `202 Accepted` with the resource ID and `status`. Progress arrives over SSE, and the client refetches.
-- Idempotency: `POST /api/captures`, `POST /api/ext/captures`, `POST /api/attempts` and `POST /api/attempts/{id}/submit` accept `Idempotency-Key` (up to 200 characters). The API stores the key with the response for 24 hours and replays it for repeats. Captures keep the key on the capture row, so a repeat returns the first capture whatever its age.
+- Idempotency: `POST /api/captures`, `POST /api/attempts` and `POST /api/attempts/{id}/submit` accept `Idempotency-Key` (up to 200 characters). The API stores the key with the response for 24 hours and replays it for repeats. Captures keep the key on the capture row, so a repeat returns the first capture whatever its age.
 - Every query is scoped to the current user. Another user's resource returns 404.
 
 ## 2. Errors
@@ -328,15 +327,6 @@ Operation IDs: `uploadOutline`, `getOutline` and `confirmOutline`.
 
 | Area | Method and path | Notes and events |
 |---|---|---|
-| Extension auth | `GET /api/ext/authorize` | PKCE authorize page, needs a web session; shows consent |
-| | `POST /api/ext/authorize` | Consent submit, then redirect to `https://<ext-id>.chromiumapp.org/cb?code=&state=` |
-| | `POST /api/ext/token` | `grant_type=authorization_code` (with `code_verifier`) or `refresh_token` |
-| | `POST /api/ext/revoke` | Revokes the token family |
-| | `GET /api/devices`; `DELETE /api/devices/{family_id}` | Device management (web session) |
-| Extension data | `GET /api/ext/me`, `GET /api/ext/courses` | Bearer, scope `courses:read` |
-| | `POST /api/ext/captures` | Bearer, scope `capture:write`, `Idempotency-Key` required, `CaptureReceived` |
-| | `GET /api/ext/captures/{id}`, `POST /api/ext/captures/{id}/confirm` | Bearer, scope `capture:write`; same payloads as the web endpoints |
-| | `POST /api/ext/resources` | Bearer, scope `resources:write`, `ResourceSaved` |
 | ICS | `GET, POST /api/ics-feeds`; `DELETE /api/ics-feeds/{id}`; `POST /api/ics-feeds/{id}/sync` | `IcsFeedAdded` |
 | Graded exams | `POST /api/courses/{id}/graded-exams` (multipart) | 202, `GradedExamSubmitted` |
 | | `GET /api/graded-exam-extractions/{id}`; `POST .../confirm` | `ResultRecorded` per item |
@@ -412,12 +402,11 @@ In-memory per process in v1 (one API instance). Redis-backed in V2.
 | Capture uploads | 60 per hour per user |
 | AI-triggering POSTs (tests, notes, cards, disputes, discover) | 120 per hour per user |
 | Tutor and explain | 60 turns per hour per user |
-| `/api/ext/token` | 20 per hour per device |
 
 - The windows move. A refused call is not counted, and the 429 carries `Retry-After` in seconds until a slot frees.
 - Capture uploads count `POST /api/captures`, except an `Idempotency-Key` replay. `POST /api/captures/{id}/retry` counts as an AI-triggering POST.
 - Material uploads count as AI-triggering POSTs, since ingestion may transcribe pages with a vision model.
-- Each new endpoint in a class above adds one `ratelimit.hit(...)` line (`core/ratelimit.py`). The tutor and extension limits arrive with those endpoints.
+- Each new endpoint in a class above adds one `ratelimit.hit(...)` line (`core/ratelimit.py`). The tutor and explain limit arrives with those endpoints.
 
 ## 9. Upload limits
 

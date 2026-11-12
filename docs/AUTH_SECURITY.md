@@ -55,7 +55,7 @@ Errors never reveal details in the redirect. Use `error=failed` or `error=not_al
 - Lifetimes: 14 days idle (sliding; write `last_seen_at` at most every 5 minutes) and 30 days absolute.
 - A new session is created on every sign-in. Any session from the incoming cookie is revoked first, which prevents session fixation.
 - On each request: look up by hash and reject if revoked or expired, then attach the user to the request state.
-- Logout revokes the session and clears the cookie. "Sign out everywhere" revokes every session, and the UI also offers to revoke all extension device families.
+- Logout revokes the session and clears the cookie. "Sign out everywhere" revokes every session.
 - Re-authentication freshness: account export, account delete and calendar disconnect need a sign-in within the last 10 minutes. The fresh sign-in uses Google with `max_age=0`.
 - An hourly job purges expired sessions and OAuth states. It is the DBOS schedule `auth.purge_expired` (minute 0, UTC), applied by the worker at start (`auth/workflows.py`). It deletes sessions past either expiry and OAuth states past `expires_at`, used or not. A revoked session goes once its idle expiry passes, at most 14 days after revocation.
 - Dev runs on `http://localhost` behind the Vite proxy. Chrome and Firefox accept Secure cookies on localhost. If one refuses, run Vite over HTTPS with mkcert.
@@ -65,21 +65,11 @@ Errors never reveal details in the redirect. Use `error=failed` or `error=not_al
 - Synchronizer token: `HMAC-SHA256(session token, "csrf")`, base64url, one per session. Deriving it from the session token lets `/api/me` and `/api/auth/csrf` return it again without storing it; `sessions.csrf_token_hash` stores its sha256. The SPA sends `X-CSRF-Token` on POST, PUT, PATCH and DELETE. `CurrentUser` compares hashes with `hmac.compare_digest`.
 - Origin check: unsafe methods require `Origin == SP_BASE_URL`. When `Origin` is missing, use the `Referer` origin; when both are missing, reject. It runs as a dependency of the whole `/api` router, so it also covers unsafe routes without `CurrentUser`.
 - SameSite=Lax is defense in depth. Login CSRF is blocked by `state` plus the binding cookie.
-- CORS: none for the web app, which is same-origin. On `/api/ext/*` only, allow `chrome-extension://<id>` for each ID in `SP_EXTENSION_IDS`, with methods GET and POST, headers `Authorization`, `Content-Type` and `Idempotency-Key`, and no credentials.
+- CORS: none. The web app is same-origin.
 
-## 7. Extension authentication (V1)
+## 7. Extension authentication (dropped)
 
-An authorization-code-with-PKCE flow against StudyPilot's own endpoints:
-
-1. The extension creates a `code_verifier` and `state` and calls `chrome.identity.launchWebAuthFlow` with `${API}/api/ext/authorize?client_id=<ext-id>&redirect_uri=https://<ext-id>.chromiumapp.org/cb&state=...&code_challenge=...&code_challenge_method=S256&scope=capture:write resources:write courses:read`.
-2. The auth window shares the browser profile's cookies, so an existing web session works. Without one, the page goes through Google sign-in and comes back.
-3. A consent page asks "Allow the StudyPilot extension in this browser?" with a device label. The form is CSRF-protected.
-4. `POST /api/ext/authorize` stores an `ext_auth_codes` row (hashed, 60 seconds, single use) and redirects to the `redirect_uri` with `code` and `state`. The redirect must exactly match an allowed extension ID.
-5. `POST /api/ext/token` with `grant_type=authorization_code` checks the code, client, redirect and `S256(code_verifier)`. It returns an opaque access token (15 minutes) and an opaque refresh token (30 days) in a new `family_id`. The database stores only hashes.
-6. Refresh with `grant_type=refresh_token` rotates the pair. Presenting an already-rotated refresh token revokes the whole family and writes an audit entry, because that signals theft.
-7. Scopes are checked per endpoint. Revocation works from the extension (`/api/ext/revoke`) and from the web device list.
-8. In the extension, the access token lives in `chrome.storage.session` and the refresh token in `chrome.storage.local`. Local storage is not encrypted at rest. That is acceptable here given narrow scopes, short access lifetimes, rotation with reuse detection, and revocation.
-9. Optional fallback if `launchWebAuthFlow` is blocked: a device-link code entered in the web app.
+Dropped on 2026-11-12 with the Chrome extension (`ARCHITECTURE.md` ADR-015). The session cookie is the only API credential. The number stays so references to later sections hold.
 
 ## 8. Encryption at rest
 
@@ -95,7 +85,6 @@ An authorization-code-with-PKCE flow against StudyPilot's own endpoints:
 
 - Every non-public route depends on `CurrentUser`. Repository functions take `user_id` explicitly, and there are no unscoped queries.
 - Fetch by `(id, user_id)`. A miss returns 404, never 403.
-- Extension routes depend on `RequireScopes(...)`.
 - V1 has no admin role. V2 adds `users.role`, a separate admin router and an audit entry for every admin action.
 - V2 row-level security: the app sets `SET LOCAL app.user_id = '<uuid>'` per transaction, and policies use `USING (user_id = current_setting('app.user_id')::uuid)`. The app role lacks BYPASSRLS, and migrations use a separate role.
 
@@ -159,7 +148,7 @@ Cross-Origin-Opener-Policy: same-origin
 ## 15. Logging, audit and privacy
 
 - The structlog redaction processor is described in `ARCHITECTURE.md` section 12. A test asserts that tokens, cookies and secrets never appear in logs.
-- `audit_log` records sign-ins, denials, sign-outs, calendar connect and disconnect, extension token issue and revoke, export and delete.
+- `audit_log` records sign-ins, denials, sign-outs, calendar connect and disconnect, export and delete.
 - The SPA has no third-party analytics or trackers.
 - Account delete (V1):
   1. Revoke Google tokens.
@@ -187,7 +176,6 @@ Cross-Origin-Opener-Policy: same-origin
 | Session cookie | CSRF | Synchronizer token, Origin check, SameSite=Lax |
 | Google refresh token | Database leak | AES-GCM with keys outside the database, AAD row binding, least-privilege scopes |
 | Google account | Over-broad access | Only `calendar.app.created` and `calendar.events.freebusy` (plus optional calendar list read) |
-| Extension tokens | Theft from extension storage | 15-minute access tokens, rotating refresh with reuse detection, narrow scopes, revocation |
 | Uploads | Zip bombs, polyglots, parser exploits | Size and type checks, image re-encoding, parsing only in the worker with limits |
 | Outbound fetches | SSRF | `safe_fetch` |
 | LLM | Prompt injection from captured pages | Data-only handling, approval for side effects, output validation |

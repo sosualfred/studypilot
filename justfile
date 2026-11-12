@@ -52,7 +52,7 @@ fmt:
     pnpm -r lint --fix
     pnpm exec prettier --write web packages/api-client
 
-# pyright on backend, tsc on web (and the extension once it exists)
+# pyright on backend, tsc on web
 typecheck:
     cd backend && uv run pyright
     pnpm -r typecheck

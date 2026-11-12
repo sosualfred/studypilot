@@ -1,6 +1,6 @@
 # StudyPilot
 
-StudyPilot is a personal AI study companion for Alfred, an MEng Software Engineering student at Concordia University. It captures deadlines from photos, PDFs, pages and feeds. It plans study time around Google Calendar the way Concordia's Student Success Centre teaches. It also ingests course materials, generates verified practice, grades attempts against the real grading scheme, tracks topic mastery and recommends what to study and where to learn it.
+StudyPilot is a personal AI study companion for Alfred, an MEng Software Engineering student at Concordia University. It captures deadlines from photos, PDFs, pasted text and ICS feeds. It plans study time around Google Calendar the way Concordia's Student Success Centre teaches. It also ingests course materials, generates verified practice, grades attempts against the real grading scheme, tracks topic mastery and recommends what to study and where to learn it.
 
 v1 is single-user, but every table carries `user_id` so multi-user later is a policy change, not a migration.
 
@@ -16,8 +16,8 @@ v1 is single-user, but every table carries `user_id` so multi-user later is a po
 | `docs/AI.md` | Any LLM call, agent, prompt, schema, budget or eval |
 | `docs/ALGORITHMS.md` | Grade math, mastery, planner, cadence, dedupe, ranking, budgets |
 | `docs/API.md` | Endpoints, payloads, errors, streaming |
-| `docs/AUTH_SECURITY.md` | Sign-in, sessions, CSRF, extension tokens, encryption, threat model |
-| `docs/INTEGRATIONS.md` | Google Calendar, capture extraction, ingestion, ICS, Chrome extension, resource search |
+| `docs/AUTH_SECURITY.md` | Sign-in, sessions, CSRF, encryption, threat model |
+| `docs/INTEGRATIONS.md` | Google Calendar, capture extraction, ingestion, ICS, resource search |
 
 ## Stack (decided; ADRs in `docs/ARCHITECTURE.md`)
 
@@ -28,8 +28,7 @@ v1 is single-user, but every table carries `user_id` so multi-user later is a po
 - Ingestion: Docling, with a multimodal LLM fallback for scans, handwriting and math-heavy pages
 - Learning: py-fsrs for flashcards, Elo-style topic mastery
 - Frontend: React 19 + Vite SPA, TypeScript strict, TanStack Router + Query, shadcn/ui, Tailwind, vite-plugin-pwa
-- Extension: WXT (Manifest V3) + React
-- Auth: built in-house. Google OIDC via Authlib, server-side sessions, PKCE tokens for the extension. No Auth0 or any auth vendor, now or later.
+- Auth: built in-house. Google OIDC via Authlib, server-side sessions. No Auth0 or any auth vendor, now or later.
 - Storage: S3-compatible (Cloudflare R2 in prod; MinIO or local disk in dev)
 - Observability: structlog JSON logs, OpenTelemetry, Langfuse
 - Deploy: Docker Compose on a Dokploy VPS behind Traefik
@@ -48,7 +47,7 @@ studypilot/
     src/studypilot/
       core/                  # config, logging, db, ids, errors, time, crypto
       events/                # envelope, registry, outbox, dispatcher, consumers, notifier, replay
-      auth/                  # google oidc, sessions, csrf, extension tokens
+      auth/                  # google oidc, sessions, csrf
       courses/               # courses, grading schemes, results, topics, notes about the course
       capture/               # captures, extraction, academic events, dedupe, ics feeds
       materials/             # uploads, ingestion, chunks, retrieval, notes, flashcards
@@ -66,7 +65,6 @@ studypilot/
     tests/
     evals/
   web/                       # Vite React SPA
-  extension/                 # WXT extension (V1)
   packages/api-client/       # generated TypeScript client
   infra/                     # compose files, Dockerfiles, backup scripts
   justfile
@@ -81,7 +79,7 @@ studypilot/
 | `just up` / `just down` | Start or stop dev Postgres (host port 5433) and MinIO |
 | `just test` | Backend and web tests. No network, no real LLM calls. |
 | `just lint` / `just fmt` | ruff, eslint, prettier |
-| `just typecheck` | pyright on backend, tsc on web and extension |
+| `just typecheck` | pyright on backend, tsc on web |
 | `just migrate` | `alembic upgrade head` |
 | `just migration name=...` | New Alembic revision (review autogenerate output by hand) |
 | `just gen-client` | Export OpenAPI and regenerate `packages/api-client` |

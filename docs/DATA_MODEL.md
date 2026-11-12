@@ -73,34 +73,11 @@ oauth_credentials -- Ph0
   created_at, updated_at, revoked_at
   unique (user_id, provider, purpose)
 
-ext_auth_codes -- V1, extension PKCE codes
-  code_hash bytea pk
-  user_id uuid fk users
-  client_id text not null                                     -- chrome extension id
-  redirect_uri text not null
-  code_challenge text not null                                -- S256
-  scopes text[] not null
-  expires_at timestamptz not null                             -- 60 seconds
-  used_at timestamptz
-
-ext_tokens -- V1
-  id uuid pk
-  user_id uuid fk users
-  client_id text not null
-  kind text not null check (kind in ('access','refresh'))
-  token_hash bytea not null unique
-  family_id uuid not null                                     -- refresh rotation family
-  scopes text[] not null
-  device_label text
-  created_at, expires_at timestamptz not null, last_used_at timestamptz
-  revoked_at timestamptz, replaced_by uuid null
-  index (user_id, family_id)
-
 audit_log -- Ph0
   id uuid pk
   user_id uuid null fk users
   kind text not null      -- 'sign_in','sign_in_denied','sign_out','sign_out_all','calendar_connected',
-                          -- 'calendar_disconnected','ext_token_issued','ext_token_revoked','export','delete'
+                          -- 'calendar_disconnected','export','delete'
   ip inet, user_agent text
   data jsonb not null default '{}'
   created_at
@@ -256,7 +233,7 @@ captures -- Ph0
   id uuid pk
   user_id uuid fk users
   course_id uuid null fk courses on delete set null
-  kind text not null check (kind in ('image','pdf','text','ext_selection','ext_page','ext_screenshot'))
+  kind text not null check (kind in ('image','pdf','text'))
   storage_key text                                            -- null for text-only
   mime text
   size_bytes int
@@ -735,7 +712,7 @@ events -- Ph0
   aggregate_id uuid not null
   occurred_at timestamptz not null
   causation_id uuid, correlation_id uuid not null
-  actor text not null check (actor in ('user','system','extension','ics','calendar'))
+  actor text not null check (actor in ('user','system','ics','calendar'))
   payload jsonb not null
   dispatched_at timestamptz
   index (global_seq) where dispatched_at is null
@@ -765,5 +742,5 @@ DBOS keeps its own tables in the `studypilot_dbos` database. Never read or write
 
 - `events`: kept forever in v1. Large values are referenced, not stored.
 - `captures` files: kept until the user deletes them. V2 adds a configurable expiry.
-- `sessions`, `oauth_states`, `ext_auth_codes`: expired rows are purged hourly (`AUTH_SECURITY.md` section 5). Revoked sessions go once their idle expiry passes.
+- `sessions`, `oauth_states`: expired rows are purged hourly (`AUTH_SECURITY.md` section 5). Revoked sessions go once their idle expiry passes.
 - `ai_runs`: 13 months, then aggregated monthly.

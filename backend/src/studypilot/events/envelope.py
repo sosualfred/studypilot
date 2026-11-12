@@ -11,7 +11,6 @@ from pydantic import BaseModel, SerializeAsAny
 class Actor(StrEnum):
     user = "user"
     system = "system"
-    extension = "extension"
     ics = "ics"
     calendar = "calendar"
 

@@ -23,7 +23,6 @@ class Settings(BaseSettings):
     enc_active_kid: str = ""
     allowed_google_emails: CsvList = []
     multi_user: bool = False
-    extension_ids: CsvList = []
     default_timezone: str = "America/Toronto"
     monthly_budget_usd: Decimal | None = None  # overrides budgets.monthly_total_usd
     log_level: str = "INFO"
@@ -47,7 +46,7 @@ class Settings(BaseSettings):
         None, validation_alias="OTEL_EXPORTER_OTLP_ENDPOINT"
     )
 
-    @field_validator("allowed_google_emails", "extension_ids", mode="before")
+    @field_validator("allowed_google_emails", mode="before")
     @classmethod
     def _split_csv(cls, v: object) -> object:
         return [s.strip() for s in v.split(",") if s.strip()] if isinstance(v, str) else v

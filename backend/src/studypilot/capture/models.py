@@ -25,9 +25,6 @@ class CaptureKind(StrEnum):
     image = "image"
     pdf = "pdf"
     text = "text"
-    ext_selection = "ext_selection"
-    ext_page = "ext_page"
-    ext_screenshot = "ext_screenshot"
 
 
 class CaptureStatus(StrEnum):

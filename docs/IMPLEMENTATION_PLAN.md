@@ -8,7 +8,7 @@ Effort assumes about 10 focused hours a week, with Claude Code writing most of t
 |---|---|---|
 | Phase 0 | about 40 h | Sign in, connect Calendar, capture deadlines from a photo, PDF or text, confirm, and see them in the Study calendar. Deployed. |
 | MVP | about 100 h | Courses and grading, materials and notes, flashcards, verified practice with the hint ladder, grading, mastery, disputes, weekly planner synced to Calendar |
-| V1 | about 120 h | Chrome extension, ICS feeds, long-answer rubric grading, blueprints and mock exams, cadence, Concordia time-management tools, resources, explain mode, tutor |
+| V1 | about 105 h | ICS feeds, long-answer rubric grading, blueprints and mock exams, cadence, Concordia time-management tools, resources, explain mode, tutor |
 | V2 | 140 h or more | Multi-user (still in-house auth), Law 25 work, broker relay, code sandbox |
 
 ## Definition of Done (every task)
@@ -1105,10 +1105,8 @@ Acceptance: installs on Android Chrome. Reviews work offline and sync when back 
 
 ## V1
 
-Each task needs its own short design note (5 to 10 lines) in the task notes before coding, linking the doc sections.
+Each task needs its own short design note (5 to 10 lines) in the task notes before coding, linking the doc sections. V1-01 and V1-02 (the Chrome extension) were dropped on 2026-11-12 (ADR-015).
 
-- [ ] **V1-01** Extension scaffold, PKCE auth and device management (8 h). Docs: `AUTH_SECURITY.md` section 7, `INTEGRATIONS.md` sections 7.1, 7.2, 7.5 and 7.6, `API.md` section 5.
-- [ ] **V1-02** Extension capture flows and offline queue (8 h). Docs: `INTEGRATIONS.md` sections 7.3 and 7.4.
 - [ ] **V1-03** ICS feeds, change detection and notifications (6 h). Docs: `INTEGRATIONS.md` section 5, `ALGORITHMS.md` section 8.
 - [ ] **V1-04** Calendar incremental sync, moved, missed and cancelled sessions, replan (6 h). Docs: `INTEGRATIONS.md` section 2.6, PRD TIM-11.
 - [ ] **V1-05** Long-answer, essay, code-reading and UML formats: generation, rendering (Mermaid) and blind verification (8 h). Docs: `AI.md` sections 6 and 7.5.
@@ -1120,7 +1118,7 @@ Each task needs its own short design note (5 to 10 lines) in the task notes befo
 - [ ] **V1-11** Resource discovery, ranking, ratings and trusted domains (10 h). Docs: `INTEGRATIONS.md` section 8, `ALGORITHMS.md` section 16, `AI.md` section 7.9.
 - [ ] **V1-12** Explain mode with quick checks (5 h). Docs: `AI.md` section 7.10.
 - [ ] **V1-13** Tutor chat: Vercel AI adapter (`sdk_version=6`), tools with approval, server-side history, integrity mode (10 h). Docs: `AI.md` sections 4.4 and 7.10, `API.md` section 7.
-- [ ] **V1-14** Export and delete, sessions and devices page, calibration chart, Anki export, cheat sheet (8 h). Docs: `AUTH_SECURITY.md` section 15, PRD SET-5, LRN-6, MAT-8 and MAT-10.
+- [ ] **V1-14** Export and delete, sessions page, calibration chart, Anki export, cheat sheet (8 h). Docs: `AUTH_SECURITY.md` section 15, PRD SET-5, LRN-6, MAT-8 and MAT-10.
 - [ ] **V1-15** Eval expansion (rubric agreement, resource relevance) and a manual-trigger eval CI job (4 h). Docs: `AI.md` section 13.
 
 ## V2
@@ -1132,6 +1130,6 @@ Each task needs its own short design note (5 to 10 lines) in the task notes befo
 - [ ] **V2-05** Quebec Law 25 and PIPEDA program and a data residency option.
 - [ ] **V2-06** Outbox relay to Redis Streams with FastStream, plus an optional Kafka demo.
 - [ ] **V2-07** Code-writing questions in an isolated sandbox (Judge0 or Piston) with test-based grading.
-- [ ] **V2-08** Firefox build of the extension; an optional Flutter companion app.
+- [ ] **V2-08** An optional Flutter companion app.
 - [ ] **V2-09** FSRS parameter optimizer, and prompt tuning for grader calibration.
 - [ ] **V2-10** OWASP ASVS Level 2 review before opening sign-ups.

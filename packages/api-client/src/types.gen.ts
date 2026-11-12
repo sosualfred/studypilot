@@ -299,7 +299,7 @@ export type CaptureDetail = {
 /**
  * CaptureKind
  */
-export type CaptureKind = 'image' | 'pdf' | 'text' | 'ext_selection' | 'ext_page' | 'ext_screenshot';
+export type CaptureKind = 'image' | 'pdf' | 'text';
 
 /**
  * CaptureOut

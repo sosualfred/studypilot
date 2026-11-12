@@ -16,7 +16,7 @@ StudyPilot is an event-driven modular monolith. The `events` table is both the t
 
 ```python
 # events/envelope.py
-class Actor(StrEnum): user, system, extension, ics, calendar
+class Actor(StrEnum): user, system, ics, calendar
 
 class EventEnvelope(BaseModel):
     event_id: UUID                 # UUIDv7, primary key
@@ -160,7 +160,7 @@ Phase is when the event first exists. Consumers listed as "UI" only drive SSE in
 
 | Event | Producer | Consumers | Key payload | Phase |
 |---|---|---|---|---|
-| CaptureReceived | capture API, extension API | capture.extract_deadlines | capture_id, kind, course_id | Ph0 |
+| CaptureReceived | capture API | capture.extract_deadlines | capture_id, kind, course_id | Ph0 |
 | DeadlineCaptured | capture workflow | UI | capture_id, candidate_ids, nothing_found_reason | Ph0 |
 | CaptureFailed | capture workflow | UI | capture_id, reason_code (`budget_exhausted`, `model_unavailable`, `invalid_output`, `error`) | Ph0 |
 | DeadlineConfirmed | capture API, capture.create_events_from_outline, ICS sync (auto-confirm) | calendar.mirror_deadline, planning, UI | academic_event_id, version, type, title, course_id, start_at, end_at, due_at, all_day, timezone, weight_pct | Ph0 |
@@ -230,7 +230,7 @@ Phase is when the event first exists. Consumers listed as "UI" only drive SSE in
 |---|---|---|---|---|
 | ResourceDiscoveryRequested | resources API, resources.auto_discover | resources.discover | request_id, topic_id, course_id, reason | V1 |
 | ResourceRecommended | resources workflow | UI | topic_id, recommendation_ids | V1 |
-| ResourceSaved | resources API, extension API | UI | resource_id, source | V1 |
+| ResourceSaved | resources API | UI | resource_id, source | V1 |
 | ResourceRated | resources API | UI (ranking reads ratings directly) | recommendation_id, resource_id, topic_id, rating | V1 |
 
 ### Cost
