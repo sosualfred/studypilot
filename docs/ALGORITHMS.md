@@ -247,7 +247,9 @@ cost *= 0.5 if batch
 cost += web_search_requests * 0.01
 ```
 
-Claude Haiku 5.5 uses its higher price tier when total prompt tokens (including cache reads and writes) exceed 100,000.
+Claude Haiku 5.5 uses its higher price tier when total prompt tokens (including cache reads and writes) exceed 100,000. The tier is per request; a run with several requests is priced on its average prompt size.
+
+Token counts: Pydantic AI's `input_tokens` already includes cache reads and writes, so `input` above is `input_tokens - cache_read_tokens - cache_write_tokens`, and `cache_write_1h` is `cache_write_1h_tokens`. Web searches come from `usage.details['web_search_requests']`. The pre-check estimate counts each image or document part as about 1,600 tokens.
 
 - Before a call: estimate cost (prompt characters divided by 4, plus the agent's `max_output_tokens`) and check the feature budget and the total budget.
 - After a call: record the actual cost in `ai_runs` and add it to `budgets.spent_usd`.

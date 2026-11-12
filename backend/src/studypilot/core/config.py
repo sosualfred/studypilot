@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     multi_user: bool = False
     extension_ids: CsvList = []
     default_timezone: str = "America/Toronto"
-    monthly_budget_usd: Decimal = Decimal(25)
+    monthly_budget_usd: Decimal | None = None  # overrides budgets.monthly_total_usd
     log_level: str = "INFO"
     fastembed_cache: str = "/models/fastembed"
     s3_endpoint_url: str | None = None

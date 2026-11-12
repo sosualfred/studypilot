@@ -22,7 +22,7 @@
 
 ## 3. Model registry (`backend/config/models.yaml`)
 
-Claude prices below were checked on 2026-11-11 against Anthropic's pricing page. Gemini IDs and prices must be checked against Google's pricing page before first use.
+Claude prices below were checked on 2026-11-11 against Anthropic's pricing page. The Gemini entry was checked on 2026-11-12 against the Gemini API model and pricing pages: `gemini-3.8-flash` is stable, at an introductory price through 2026-12-31, with no long-prompt tier. The file in the repo is the source of truth.
 
 ```yaml
 models:
@@ -44,9 +44,10 @@ models:
     batch_discount: 0.5
   gemini-flash:
     provider: google
-    pydantic_ai_id: "google-gla:<current Gemini Flash id>"   # VERIFY at setup
-    price_per_mtok: {input: 0.75, output: 3.75}               # VERIFY; research says 1.50 / 7.50 from 2027-01-01
-    price_schedule: [{from: "2027-01-01", input: 1.50, output: 7.50}]
+    pydantic_ai_id: "google:gemini-3.8-flash"     # Pydantic AI 2.x uses google:, not google-gla:
+    price_per_mtok: {input: 0.75, output: 3.75, cache_read: 0.075}
+    price_schedule: [{from: "2027-01-01", input: 1.50, output: 7.50, cache_read: 0.15}]
+    batch_discount: 0.5
   local-bge-base:
     provider: local
     fastembed_model: "BAAI/bge-base-en-v1.5"
@@ -65,7 +66,7 @@ roles:
   embedder: local-bge-base
 
 agents:                                 # per-agent settings; role decides the model
-  deadline_extractor:   {role: vision,   feature: capture,      essential: true,  no_downgrade: true, max_output_tokens: 4000}
+  deadline_extractor:   {role: vision,   feature: capture,      essential: true,  no_downgrade: true, effort: low, max_output_tokens: 4000}
   outline_extractor:    {role: strong,   feature: outline,      no_downgrade: true, max_output_tokens: 8000}
   page_transcriber:     {role: vision,   feature: ingest,       no_downgrade: true, max_output_tokens: 4000}
   topic_tagger:         {role: fast,     feature: ingest,       max_output_tokens: 2000}
@@ -99,7 +100,7 @@ budgets:
 
 Notes
 - Prepaid credit balances are entered in the app (`credit_balances` table) and are not set in this file. `/usage` shows remaining credit and runway (`ALGORITHMS.md` section 17).
-- Claude Sonnet 5.5 always uses adaptive thinking, and thinking tokens bill as output. Set `effort` per agent where Pydantic AI exposes Anthropic's effort setting (check the installed version): `low` for extraction and tagging, `medium` for generation and grading.
+- Claude Sonnet 5.5 always uses adaptive thinking, and thinking tokens bill as output. The optional per-agent `effort` key (`low`, `medium`, `high`, `xhigh`, `max`) becomes Pydantic AI's `anthropic_effort` and is ignored for other providers: `low` for extraction and tagging, `medium` for generation and grading. Set it as each agent is built.
 - To switch to Anthropic-only mode, change two role lines. The eval suites tell you whether quality dropped.
 - If course materials include French, change `embedder` to a multilingual 768-dimension model (for example `intfloat/multilingual-e5-base`) and re-embed.
 
@@ -121,7 +122,7 @@ deadline_extractor = define_agent(
 )
 ```
 
-`define_agent` builds `Agent(model=<role default>, name=..., output_type=..., deps_type=..., instructions=<prompt file>, capabilities=[DBOSDurability()] if durable else [])` with output validation retries set to 2. It registers the name and refuses duplicates.
+`define_agent` builds `Agent(<role default>, name=..., output_type=..., deps_type=..., instructions=<prompt file>, retries={"output": 2}, defer_model_check=True, capabilities=[DBOSDurability()] if durable else None)`. The name must have an entry in `models.yaml`, and the prompt file must be named after the agent. It registers the name and refuses duplicates. `defer_model_check` lets agents be defined without API keys; providers read them at run time.
 
 ### 4.2 Background runs (worker)
 
@@ -141,11 +142,12 @@ async def extract_deadlines(event_id: str) -> None:
 
 ### 4.3 `run_structured` (in `ai/run.py`)
 
-1. Resolve the model: agent role, then budget downgrade, then any explicit override.
-2. Pre-check budgets (`ALGORITHMS.md` section 17). Raise `BudgetExhausted` for non-essential agents.
-3. Run with `model=<pydantic_ai_id>`, `usage_limits=UsageLimits(request_limit=4, output_tokens_limit=max_output_tokens)` and model settings (caching, effort).
-4. Record usage and cost to `ai_runs` (as a DBOS step when inside a workflow, so it is written once), including prompt version, trace ID and guardrail flags.
-5. Return `result.output`.
+1. Resolve the model and pre-check budgets in one DBOS step (`ai.budget.precheck`): agent role, then the 80% downgrade, then the estimate against the feature and total budgets (`ALGORITHMS.md` section 17). It raises `BudgetExhausted`, which is recorded as a `blocked_budget` run. `agent.override(model=...)` in tests still wins.
+2. Run with `model=<pydantic_ai_id>`, `usage=RunUsage()` (filled during the run, so failed runs are priced too), `usage_limits=UsageLimits(request_limit=4, output_tokens_limit=max_output_tokens)` and model settings: `max_tokens`, plus `anthropic_cache_instructions` and `anthropic_effort` on Anthropic models.
+3. Record usage and cost in `ai_runs` and the monthly budgets with the `ai.ledger.record_run` DBOS step, so it is written once inside a workflow. The record includes prompt version, workflow ID, trace ID and guardrail flags. The status is `ok`, `validation_failed` (`UnexpectedModelBehavior`), `error` or `blocked_budget`.
+4. Return `result.output`.
+
+DBOS steps called outside a workflow run as plain functions, so the API process (no DBOS) uses the same code.
 
 ### 4.4 Interactive runs (API)
 
@@ -499,7 +501,7 @@ Retrieve the top 12 chunks for the topic, run `note_writer`, then check that eve
 
 ## 12. Observability
 
-- Instrument Pydantic AI with OpenTelemetry (for example `Agent.instrument_all()`, or the Logfire SDK with sending to Logfire disabled) and export OTLP to Langfuse.
+- `ai.telemetry.configure_tracing()` (API and worker) sets an OTLP HTTP exporter and `Agent.instrument_all(include_content=False, include_binary_content=False)` when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and does nothing otherwise. Export goes to Langfuse.
 - Span attributes: `feature`, `agent`, `prompt_version`, `model`, `course_id`, `workflow_id`. Mask image content and student answers in exported spans. Keep them in Postgres only.
 - Each `ai_runs` row stores `trace_id` for cross-reference.
 

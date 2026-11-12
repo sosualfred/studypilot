@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import Connection
 
 import studypilot.models  # noqa: F401  # pyright: ignore[reportUnusedImport]  # full metadata
+from studypilot.ai.telemetry import configure_tracing
 from studypilot.api.errors import PROBLEM_RESPONSES, install_error_handlers
 from studypilot.api.middleware import RequestContextMiddleware
 from studypilot.auth.csrf import check_origin
@@ -68,6 +69,7 @@ router.include_router(calendar_router)
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level, json=settings.env != "dev")
+    configure_tracing("studypilot-api")
     app = FastAPI(
         title="StudyPilot",
         openapi_url="/api/openapi.json",

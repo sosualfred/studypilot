@@ -682,9 +682,9 @@ ai_runs -- Ph0
   model text not null                                         -- registry key, e.g. 'claude-sonnet-5-5'
   provider text not null check (provider in ('anthropic','google','local'))
   prompt_version text not null
-  input_tokens int not null default 0
+  input_tokens int not null default 0                         -- uncached input only
   output_tokens int not null default 0
-  cache_write_tokens int not null default 0
+  cache_write_tokens int not null default 0                   -- 5-minute plus 1-hour writes
   cache_read_tokens int not null default 0
   web_search_requests int not null default 0
   batch boolean not null default false

@@ -284,7 +284,31 @@ Build: `storage/base.py` (`put`, `get_stream`, `delete_prefix`, `exists`), `stor
 Acceptance: contract tests run against MinIO (testcontainers) and the local adapter.
 
 ### P0-08 AI foundation (2.5 h)
-- [ ] Done
+- [x] Done
+
+Notes
+- Gemini (checked 2026-11-12 on the Gemini API model and pricing pages):
+  - `gemini-3.8-flash` is stable. Pydantic AI 2.68 names it `google:gemini-3.8-flash`; the `google-gla:` prefix no longer exists.
+  - $0.75 input, $3.75 output and $0.075 cache read through 2026-12-31, then $1.50, $7.50 and $0.15 (`price_schedule`). Batch is half price, and there is no long-prompt tier.
+  - The provider reads `GEMINI_API_KEY`, as configured.
+- `config/models.yaml` follows `AI.md` section 3, plus an optional per-agent `effort` (`deadline_extractor: low`), mapped to `anthropic_effort`. `ai/registry.py` validates it at load: roles name known models, agent roles have priced LLMs, and every feature has a budget.
+- Pydantic AI 2.68 matches `AI.md`: `Agent(..., capabilities=[DBOSDurability()])`. `define_agent` adds `defer_model_check=True`, so agents are defined without API keys, and `retries={"output": 2}`.
+- `run_structured`:
+  - `precheck` (model choice, downgrade and estimate) and `record_run` (`ai_runs`, spend and threshold events, in one transaction) are DBOS steps. Outside a workflow they run as plain functions, which the API process needs.
+  - `agent.run(usage=RunUsage())` prices failed runs too.
+  - Thresholds are claimed race-free with `UPDATE ... WHERE threshold_emitted_at IS NULL ... RETURNING`.
+- Pricing:
+  - Pydantic AI's `input_tokens` includes cache reads and writes, so `Tokens.from_usage` splits them out, and `ai_runs.input_tokens` stores uncached input.
+  - The Haiku tier uses a run's average prompt size per request.
+  - The pre-check estimate counts each image or document as about 1,600 tokens (`ponytail:` comment).
+  - `ALGORITHMS.md` section 17 and `DATA_MODEL.md` are updated.
+- `SP_MONTHLY_BUDGET_USD` is now optional; when it is unset or empty, the `models.yaml` total applies. Budget events use `aggregate_id = user_id`, and the event class is `BudgetExhaustedEvent` to avoid clashing with the error.
+- Telemetry: `ai/telemetry.py` exports OTLP (`Agent.instrument_all` without message content) when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and otherwise does nothing. It adds `opentelemetry-sdk` and `opentelemetry-exporter-otlp-proto-http` (the stack's OpenTelemetry); `pip-audit` is clean.
+- Tests:
+  - `tests/unit/test_ai_registry.py`: the golden case, batch, the Haiku tier at and over 100k and for 2 requests, the Gemini schedule, web searches, the usage split, registry validation, prompt versions and tracing off.
+  - `tests/integration/test_ai.py`: an `ai_runs` row with prompt version and spend; at 80%, one event and a downgrade (but not for `no_downgrade`); at 100%, non-essential runs are blocked while essential ones run until the 10% overflow.
+  - The test agents come from a copy of `models.yaml` plus a temp prompt folder.
+- For P0-10: check that `agent.override(model=TestModel())` works inside a DBOS workflow on a durable agent. `DBOSDurability` rejects unregistered `Model` instances in durable runs, so tests may need `DBOSDurability(models=...)`.
 
 Read: `AI.md` sections 2 to 4, 11 and 12; `ALGORITHMS.md` section 17.
 

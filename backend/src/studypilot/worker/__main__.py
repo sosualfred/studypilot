@@ -7,6 +7,7 @@ from dbos import DBOS
 
 import studypilot.calendar.consumers  # pyright: ignore[reportUnusedImport]
 import studypilot.models  # noqa: F401  # pyright: ignore[reportUnusedImport]  # full metadata
+from studypilot.ai.telemetry import configure_tracing
 from studypilot.core.config import get_settings
 from studypilot.core.logging import configure_logging
 from studypilot.events.consumers import register_queues
@@ -23,6 +24,7 @@ APPLICATION_VERSION = "1"
 async def run() -> None:
     settings = get_settings()
     configure_logging(settings.log_level, json=settings.env != "dev")  # before DBOS, see logging.py
+    configure_tracing("studypilot-worker")
     DBOS(
         config={
             "name": "studypilot",

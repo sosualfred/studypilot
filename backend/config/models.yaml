@@ -1,0 +1,77 @@
+# Model registry: models, prices, roles, agent settings and budgets (docs/AI.md section 3).
+# Prices are USD per million tokens. Claude prices checked 2026-11-11 against Anthropic's pricing
+# page; the Gemini entry checked 2026-11-12 against the Gemini API pricing and model pages.
+# Changing a model or a role means re-running the matching eval suite.
+
+models:
+  claude-sonnet-5-5:
+    provider: anthropic
+    pydantic_ai_id: "anthropic:claude-sonnet-5-5"
+    price_per_mtok: {input: 2.00, output: 10.00, cache_write_5m: 2.50, cache_write_1h: 4.00, cache_read: 0.10}
+    batch_discount: 0.5
+  claude-haiku-5-5:
+    provider: anthropic
+    pydantic_ai_id: "anthropic:claude-haiku-5-5"
+    price_per_mtok: {input: 0.10, output: 0.50, cache_write_5m: 0.125, cache_write_1h: 0.20, cache_read: 0.01}
+    long_prompt_tier: {over_tokens: 100000, price_per_mtok: {input: 0.50, output: 2.50, cache_write_5m: 0.625, cache_write_1h: 1.00, cache_read: 0.05}}
+    batch_discount: 0.5
+  claude-opus-5-5:
+    provider: anthropic
+    pydantic_ai_id: "anthropic:claude-opus-5-5"
+    price_per_mtok: {input: 4.00, output: 20.00, cache_write_5m: 5.00, cache_write_1h: 8.00, cache_read: 0.20}
+    batch_discount: 0.5
+  gemini-flash:
+    provider: google
+    pydantic_ai_id: "google:gemini-3.8-flash"     # stable; Pydantic AI 2.x uses the google: prefix
+    # Introductory price through 2026-12-31, then the standard price below. No long-prompt tier.
+    price_per_mtok: {input: 0.75, output: 3.75, cache_read: 0.075}
+    price_schedule: [{from: "2027-01-01", input: 1.50, output: 7.50, cache_read: 0.15}]
+    batch_discount: 0.5
+  local-bge-base:
+    provider: local
+    fastembed_model: "BAAI/bge-base-en-v1.5"
+    dimensions: 768
+
+web_search:
+  anthropic_usd_per_search: 0.01        # $10 per 1,000 searches, plus tokens for results
+
+roles:
+  strong: claude-sonnet-5-5
+  fast: claude-haiku-5-5
+  expert: claude-opus-5-5
+  vision: claude-sonnet-5-5
+  verifier: gemini-flash                # Anthropic-only mode: claude-sonnet-5-5 (weaker independence)
+  grader_b: gemini-flash                # Anthropic-only mode: claude-haiku-5-5
+  embedder: local-bge-base
+
+agents:                                 # per-agent settings; role decides the model
+  deadline_extractor:   {role: vision,   feature: capture,      essential: true,  no_downgrade: true, effort: low, max_output_tokens: 4000}
+  outline_extractor:    {role: strong,   feature: outline,      no_downgrade: true, max_output_tokens: 8000}
+  page_transcriber:     {role: vision,   feature: ingest,       no_downgrade: true, max_output_tokens: 4000}
+  topic_tagger:         {role: fast,     feature: ingest,       max_output_tokens: 2000}
+  topic_proposer:       {role: fast,     feature: ingest,       max_output_tokens: 2000}
+  note_writer:          {role: strong,   feature: notes,        max_output_tokens: 3000}
+  flashcard_maker:      {role: fast,     feature: cards,        max_output_tokens: 3000}
+  question_generator:   {role: strong,   feature: generation,   no_downgrade: true, max_output_tokens: 4000}
+  blind_solver:         {role: verifier, feature: verification, max_output_tokens: 2000}
+  key_checker:          {role: verifier, feature: verification, max_output_tokens: 1500}
+  short_answer_grader:  {role: strong,   feature: grading,      essential: true, no_downgrade: true, max_output_tokens: 1500}
+  rubric_grader_a:      {role: strong,   feature: grading,      essential: true, no_downgrade: true, max_output_tokens: 3000}
+  rubric_grader_b:      {role: grader_b, feature: grading,      essential: true, max_output_tokens: 3000}
+  rubric_grader_c:      {role: expert,   feature: grading,      essential: true, max_output_tokens: 3000}
+  dispute_resolver:     {role: strong,   feature: dispute,      no_downgrade: true, escalate_role: expert, max_output_tokens: 4000}
+  graded_exam_reader:   {role: vision,   feature: grading,      essential: true, escalate_role: expert, max_output_tokens: 4000}
+  instructor_note_parser: {role: fast,   feature: outline,      max_output_tokens: 1500}
+  blueprint_drafter:    {role: fast,     feature: generation,   max_output_tokens: 2000}
+  resource_searcher:    {role: fast,     feature: resources,    web_search: {max_uses: 3}, max_output_tokens: 2000}
+  resource_scorer:      {role: fast,     feature: resources,    max_output_tokens: 2000}
+  explainer:            {role: strong,   feature: explain,      max_output_tokens: 2500}
+  check_maker:          {role: fast,     feature: explain,      max_output_tokens: 1500}
+  tutor:                {role: strong,   feature: tutor,        max_output_tokens: 2500}
+  plan_explainer:       {role: fast,     feature: planner,      max_output_tokens: 400}
+
+budgets:
+  monthly_total_usd: 25                 # overridden by SP_MONTHLY_BUDGET_USD
+  feature_usd: {capture: 2, outline: 1, ingest: 3, notes: 2, cards: 1, generation: 6, verification: 3,
+                grading: 3, dispute: 1, resources: 1, explain: 1, tutor: 1.5, planner: 0.5}
+  downgrade_at_threshold: {strong: fast}

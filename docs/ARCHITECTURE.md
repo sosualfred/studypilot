@@ -263,7 +263,7 @@ All settings are loaded by `core.config.Settings` (pydantic-settings, prefix `SP
 | `SP_MULTI_USER` | `false` | V2 switch |
 | `SP_EXTENSION_IDS` | `abcdefghijklmnopabcdefghijklmnop` | Allowed `chrome-extension://` origins (V1) |
 | `SP_DEFAULT_TIMEZONE` | `America/Toronto` | Default for new users |
-| `SP_MONTHLY_BUDGET_USD` | `25` | Total monthly LLM cap (per-feature split in `models.yaml`) |
+| `SP_MONTHLY_BUDGET_USD` | `25` | Total monthly LLM cap; unset or empty uses `budgets.monthly_total_usd` in `models.yaml` (per-feature split there too) |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | | Web OAuth client |
 | `ANTHROPIC_API_KEY` | | Claude (prepaid credits) |
 | `GEMINI_API_KEY` | | Gemini verifier, paid tier only |

@@ -232,8 +232,8 @@ Phase is when the event first exists. Consumers listed as "UI" only drive SSE in
 
 | Event | Producer | Consumers | Key payload | Phase |
 |---|---|---|---|---|
-| BudgetThresholdReached | ai.budget | UI (router reads budget state directly) | month, feature, pct | Ph0 |
-| BudgetExhausted | ai.budget | UI | month, feature | Ph0 |
+| BudgetThresholdReached | ai.ledger (once per month and budget) | UI (router reads budget state directly) | month, feature (`_total` for the overall cap), pct | Ph0 |
+| BudgetExhausted | ai.ledger (once per month and budget) | UI | month, feature | Ph0 |
 
 ## 10. Testing events
 
