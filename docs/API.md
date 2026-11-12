@@ -105,10 +105,12 @@ PATCH bounds: `timezone` is an IANA zone, `max_daily_minutes` 25 to 720, `sessio
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/courses` | Active courses |
-| POST | `/api/courses` | `{code, term, title?, credits?, target_letter?}`, returns 201 and emits `CourseCreated` |
-| PATCH | `/api/courses/{id}` | Partial update, emits `CourseUpdated` (MVP) |
+| GET | `/api/courses` | Active courses, newest term first |
+| POST | `/api/courses` | `{code, term, title?, credits?, target_letter?}`, returns 201 and emits `CourseCreated`. 409 `conflict` when the user already has that code and term (case-insensitive, archived courses included) |
+| PATCH | `/api/courses/{id}` | Partial update of the same fields; null clears `title`, `credits` or `target_letter`. Emits `CourseUpdated` from MVP |
 | DELETE | `/api/courses/{id}` | Archives, 204 |
+
+Course fields: `code` is normalized to single spaces and upper case ("SOEN 6441"); `term` is `YYYY-winter`, `YYYY-summer` or `YYYY-fall`; `credits` is a decimal string from 0.1 to 20.0; `target_letter` must be a letter of the institution's scale (Concordia by default). Responses: `{id, code, term, title, credits, target_letter, ai_policy, created_at}`.
 
 ### 3.4 Captures and academic events
 

@@ -324,7 +324,17 @@ Acceptance
 - A `run_structured` test with `TestModel` writes an `ai_runs` row with the prompt version.
 
 ### P0-09 Courses, basic (1 h)
-- [ ] Done
+- [x] Done
+
+Notes
+- `courses/service.py` holds list, get (404 for another user's or an archived course), create, update and archive; `courses/router.py` is a thin layer over it. `CourseCreated` is emitted in the insert's transaction.
+- A duplicate `(code, term)` is caught from the unique constraint's `IntegrityError` (race-free) and returned as 409. Archived courses still hold their code and term, so re-adding one is a 409 until unarchive exists (later).
+- Validation (documented in `API.md` section 3.3):
+  - the code is normalized ("soen  6441" becomes "SOEN 6441") and the term format is checked
+  - credits are 0.1 to 20, quantized to one decimal, so responses always read "4.0"
+  - `target_letter` must be on the institution's scale; unknown fields are 422
+- `CourseUpdated` is not emitted yet; it is an MVP event.
+- Tests: the fake Google now allowlists a second account per test (`sign_in_other`). `test_courses.py` covers CRUD, the event, user scoping, case-insensitive duplicates on create and update, and validation.
 
 Build: course CRUD (code, term, title, credits, target letter, institution profile defaulting to Concordia) and `CourseCreated`.
 

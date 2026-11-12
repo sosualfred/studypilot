@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetMeData, GetMeErrors, GetMeResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses } from './types.gen';
+import type { ArchiveCourseData, ArchiveCourseErrors, ArchiveCourseResponses, CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, CreateCourseData, CreateCourseErrors, CreateCourseResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetMeData, GetMeErrors, GetMeResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, ListCoursesData, ListCoursesErrors, ListCoursesResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, UpdateCourseData, UpdateCourseErrors, UpdateCourseResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -100,3 +100,37 @@ export const updateSettings = <ThrowOnError extends boolean = false>(options: Op
  * Get Calendar Status
  */
 export const getCalendarStatus = <ThrowOnError extends boolean = false>(options?: Options<GetCalendarStatusData, ThrowOnError>): RequestResult<GetCalendarStatusResponses, GetCalendarStatusErrors, ThrowOnError> => (options?.client ?? client).get<GetCalendarStatusResponses, GetCalendarStatusErrors, ThrowOnError>({ url: '/api/calendar/status', ...options });
+
+/**
+ * List Courses
+ */
+export const listCourses = <ThrowOnError extends boolean = false>(options?: Options<ListCoursesData, ThrowOnError>): RequestResult<ListCoursesResponses, ListCoursesErrors, ThrowOnError> => (options?.client ?? client).get<ListCoursesResponses, ListCoursesErrors, ThrowOnError>({ url: '/api/courses', ...options });
+
+/**
+ * Create Course
+ */
+export const createCourse = <ThrowOnError extends boolean = false>(options: Options<CreateCourseData, ThrowOnError>): RequestResult<CreateCourseResponses, CreateCourseErrors, ThrowOnError> => (options.client ?? client).post<CreateCourseResponses, CreateCourseErrors, ThrowOnError>({
+    url: '/api/courses',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Archive Course
+ */
+export const archiveCourse = <ThrowOnError extends boolean = false>(options: Options<ArchiveCourseData, ThrowOnError>): RequestResult<ArchiveCourseResponses, ArchiveCourseErrors, ThrowOnError> => (options.client ?? client).delete<ArchiveCourseResponses, ArchiveCourseErrors, ThrowOnError>({ url: '/api/courses/{course_id}', ...options });
+
+/**
+ * Update Course
+ */
+export const updateCourse = <ThrowOnError extends boolean = false>(options: Options<UpdateCourseData, ThrowOnError>): RequestResult<UpdateCourseResponses, UpdateCourseErrors, ThrowOnError> => (options.client ?? client).patch<UpdateCourseResponses, UpdateCourseErrors, ThrowOnError>({
+    url: '/api/courses/{course_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});

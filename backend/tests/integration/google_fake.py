@@ -38,6 +38,7 @@ class FakeGoogle:
     sub: str
     token_route: respx.Route
     revoke_route: respx.Route
+    other_email: str  # also allowlisted, for a second user
 
     def id_token(
         self, nonce: str, *, key: RSAKey | None = None, exp_in: int = 3600, **claims: Any
@@ -101,5 +102,13 @@ async def finish_login(
 async def sign_in(client: httpx.AsyncClient, fake: FakeGoogle) -> str:
     """Sign in and return the CSRF token."""
     r = await finish_login(client, fake, await start_login(client))
+    assert r.headers["location"] == "/capture"
+    return (await client.get("/api/auth/csrf")).json()["csrf_token"]
+
+
+async def sign_in_other(client: httpx.AsyncClient, fake: FakeGoogle) -> str:
+    """Sign in as a second allowlisted user; returns the CSRF token."""
+    params = await start_login(client)
+    r = await finish_login(client, fake, params, email=fake.other_email, sub=f"other-{fake.sub}")
     assert r.headers["location"] == "/capture"
     return (await client.get("/api/auth/csrf")).json()["csrf_token"]

@@ -27,6 +27,98 @@ export type CalendarStatus = {
 };
 
 /**
+ * CourseIn
+ */
+export type CourseIn = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Term
+     */
+    term: string;
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Credits
+     */
+    credits?: number | string | null;
+    /**
+     * Target Letter
+     */
+    target_letter?: string | null;
+};
+
+/**
+ * CourseOut
+ */
+export type CourseOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Term
+     */
+    term: string;
+    /**
+     * Title
+     */
+    title: string | null;
+    /**
+     * Credits
+     */
+    credits: string | null;
+    /**
+     * Target Letter
+     */
+    target_letter: string | null;
+    /**
+     * Ai Policy
+     */
+    ai_policy: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * CoursePatch
+ *
+ * Omitted fields stay as they are; null clears an optional field.
+ */
+export type CoursePatch = {
+    /**
+     * Code
+     */
+    code?: string | null;
+    /**
+     * Term
+     */
+    term?: string | null;
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Credits
+     */
+    credits?: number | string | null;
+    /**
+     * Target Letter
+     */
+    target_letter?: string | null;
+};
+
+/**
  * CsrfOut
  */
 export type CsrfOut = {
@@ -619,3 +711,115 @@ export type GetCalendarStatusResponses = {
 };
 
 export type GetCalendarStatusResponse = GetCalendarStatusResponses[keyof GetCalendarStatusResponses];
+
+export type ListCoursesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/courses';
+};
+
+export type ListCoursesErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type ListCoursesError = ListCoursesErrors[keyof ListCoursesErrors];
+
+export type ListCoursesResponses = {
+    /**
+     * Response List Courses
+     *
+     * Successful Response
+     */
+    200: Array<CourseOut>;
+};
+
+export type ListCoursesResponse = ListCoursesResponses[keyof ListCoursesResponses];
+
+export type CreateCourseData = {
+    body: CourseIn;
+    path?: never;
+    query?: never;
+    url: '/api/courses';
+};
+
+export type CreateCourseErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type CreateCourseError = CreateCourseErrors[keyof CreateCourseErrors];
+
+export type CreateCourseResponses = {
+    /**
+     * Successful Response
+     */
+    201: CourseOut;
+};
+
+export type CreateCourseResponse = CreateCourseResponses[keyof CreateCourseResponses];
+
+export type ArchiveCourseData = {
+    body?: never;
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/courses/{course_id}';
+};
+
+export type ArchiveCourseErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type ArchiveCourseError = ArchiveCourseErrors[keyof ArchiveCourseErrors];
+
+export type ArchiveCourseResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ArchiveCourseResponse = ArchiveCourseResponses[keyof ArchiveCourseResponses];
+
+export type UpdateCourseData = {
+    body: CoursePatch;
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/courses/{course_id}';
+};
+
+export type UpdateCourseErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type UpdateCourseError = UpdateCourseErrors[keyof UpdateCourseErrors];
+
+export type UpdateCourseResponses = {
+    /**
+     * Successful Response
+     */
+    200: CourseOut;
+};
+
+export type UpdateCourseResponse = UpdateCourseResponses[keyof UpdateCourseResponses];

@@ -86,8 +86,9 @@ async def dbos_worker(database_url: str) -> AsyncIterator[None]:
 def fake_google(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeGoogle]:
     """Google's OAuth endpoints, mocked, for a fresh allowlisted account."""
     email, sub = f"{new_id().hex}@example.test", new_id().hex
+    other = f"other-{new_id().hex}@example.test"  # a second allowed account, see sign_in_other
     monkeypatch.setenv("SP_BASE_URL", BASE)
-    monkeypatch.setenv("SP_ALLOWED_GOOGLE_EMAILS", f"other@example.test, {email.upper()}")
+    monkeypatch.setenv("SP_ALLOWED_GOOGLE_EMAILS", f"{other}, {email.upper()}")
     monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", CLIENT_ID)
     monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_SECRET", "test-secret")
     monkeypatch.setattr(google, "_discovery", None)
@@ -98,7 +99,7 @@ def fake_google(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[
         mock.get(google.DISCOVERY_URL).respond(json=DISCOVERY)
         mock.get(JWKS_URL).respond(json={"keys": [key.as_dict(private=False)]})
         yield FakeGoogle(
-            mock, key, email, sub, mock.post(TOKEN_URL), mock.post(REVOKE_URL).respond(200)
+            mock, key, email, sub, mock.post(TOKEN_URL), mock.post(REVOKE_URL).respond(200), other
         )
     config.get_settings.cache_clear()
 

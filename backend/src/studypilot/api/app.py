@@ -22,6 +22,7 @@ from studypilot.calendar.router import router as calendar_router
 from studypilot.core.config import get_settings
 from studypilot.core.db import get_engine
 from studypilot.core.logging import configure_logging
+from studypilot.courses.router import router as courses_router
 
 log = structlog.get_logger("studypilot.api")
 ALEMBIC_INI = Path(__file__).resolve().parents[3] / "alembic.ini"
@@ -64,6 +65,7 @@ async def ready() -> JSONResponse:
 
 router.include_router(auth_router)
 router.include_router(calendar_router)
+router.include_router(courses_router)
 
 
 def create_app() -> FastAPI:
