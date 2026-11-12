@@ -6,16 +6,21 @@ from pathlib import Path
 from uuid import UUID
 
 import httpx
+import pypdfium2 as pdfium  # pyright: ignore[reportMissingTypeStubs]
 import pytest
 from pptx import Presentation  # pyright: ignore[reportMissingTypeStubs]
 from pptx.util import Inches  # pyright: ignore[reportMissingTypeStubs]
+from pydantic_ai import BinaryContent
 from sqlalchemy import func, select
 
-import studypilot.materials.consumers  # noqa: F401  # pyright: ignore[reportUnusedImport]
 from studypilot.ai.embeddings import DIMENSIONS
 from studypilot.core.db import transaction
-from studypilot.materials import ingest, parsing
+from studypilot.core.errors import BudgetExhausted
+from studypilot.materials import consumers, ingest, parsing
+from studypilot.materials.ai_schemas import PageTranscription
+from studypilot.materials.ingest import Parsed
 from studypilot.materials.models import Chunk
+from studypilot.materials.parsing import ChunkDraft
 from studypilot.storage import base as storage_base
 from studypilot.storage.local import LocalStorage
 
@@ -96,14 +101,13 @@ async def test_markdown_notes_are_chunked_embedded_and_searchable(
     await drain()
     got = (await client.get(f"/api/materials/{material['id']}")).json()
     assert (got["status"], got["error_code"]) == ("indexed", None)
-    await assert_emitted("MaterialIndexed", material_id=material["id"], chunk_count=2)
+    await assert_emitted("MaterialIndexed", material_id=material["id"], chunk_count=1)
 
-    rows = await chunks_of(material["id"])
+    rows = await chunks_of(material["id"])  # both sections are small, so they share a chunk
     assert [(c.ordinal, c.heading_path, c.kind, c.parse_method) for c in rows] == [
         (0, ["Week 2"], "content", "docling"),
-        (1, ["Week 2", "Static slicing"], "content", "docling"),
     ]
-    assert "return x + 1" in rows[1].text  # the code block stays in its section
+    assert "return x + 1" in rows[0].text  # the code block too
     assert rows[0].token_count == len(rows[0].text.split())
     assert len(rows[0].embedding) == DIMENSIONS
     async with transaction() as db:  # the generated tsvector serves full-text search
@@ -156,6 +160,84 @@ async def test_a_failure_emits_material_failed_and_retry_indexes_it(
     assert (r.status_code, r.json()["status"]) == (202, "uploaded")
     await drain()
     assert (await client.get(f"/api/materials/{material['id']}")).json()["status"] == "indexed"
-    assert len(await chunks_of(material["id"])) == 2
+    assert len(await chunks_of(material["id"])) == 1
     r = await client.post(url, headers=csrf)
     assert (r.status_code, r.json()["detail"]) == (409, "Only a failed material can be retried.")
+
+
+async def test_an_error_after_parsing_leaves_the_material_retryable(
+    client: httpx.AsyncClient, csrf: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # What a workflow replayed across a change to its steps saw: the old parse step's output.
+    monkeypatch.setattr(ingest, "parse", lambda data, ext: DOCLING.drafts)
+    material = await upload(client, csrf, "week2.md", NOTES, "notes")
+    await drain()
+    got = (await client.get(f"/api/materials/{material['id']}")).json()
+    assert (got["status"], got["error_code"]) == ("failed", "error")
+    await assert_emitted("MaterialFailed", material_id=material["id"], reason_code="error")
+
+
+def two_page_pdf() -> bytes:
+    document = pdfium.PdfDocument.new()
+    for _ in range(2):
+        document.new_page(612, 792)
+    out = BytesIO()
+    document.save(out)
+    document.close()
+    return out.getvalue()
+
+
+DOCLING = Parsed(
+    drafts=[
+        ChunkDraft("Limits and slopes.", 3, 1, None, ["Week 2"], None),
+        ChunkDraft("x2 dx", 2, 2, None, ["Week 2"], None),  # Docling's take on a formula
+    ],
+    transcribe=[2],
+    slides=False,
+)
+
+
+class FakeTranscriber:
+    def __init__(self, output: PageTranscription | Exception) -> None:
+        self.output = output
+        self.prompts: list[list[object]] = []
+
+    async def __call__(self, agent: object, prompt: list[object], **_: object) -> PageTranscription:
+        self.prompts.append(prompt)
+        if isinstance(self.output, Exception):
+            raise self.output
+        return self.output
+
+
+async def test_a_math_page_is_transcribed_and_its_image_is_served(
+    client: httpx.AsyncClient, csrf: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ingest, "parse", lambda data, ext: DOCLING)  # parsing PDFs needs models
+    fake = FakeTranscriber(PageTranscription(markdown="$$\\int_0^1 x^2\\,dx = \\frac{1}{3}$$"))
+    monkeypatch.setattr(consumers, "run_structured", fake)
+    material = await upload(client, csrf, "week2.pdf", two_page_pdf(), "lecture")
+    await drain()
+
+    rows = await chunks_of(material["id"])
+    assert [(c.page_no, c.parse_method, c.text) for c in rows] == [
+        (1, "docling", "Limits and slopes."),
+        (2, "vision", "$$\\int_0^1 x^2\\,dx = \\frac{1}{3}$$"),
+    ]
+    assert rows[1].heading_path == ["Week 2"]
+    [prompt] = fake.prompts
+    assert isinstance(prompt[1], BinaryContent)  # the rendered page
+    assert prompt[1].media_type == "image/png"
+    r = await client.get(f"/api/materials/{material['id']}/file", params={"page": 2})
+    assert (r.status_code, r.headers["content-type"]) == (200, "image/png")
+
+
+async def test_a_page_the_model_cannot_read_keeps_doclings_text(
+    client: httpx.AsyncClient, csrf: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ingest, "parse", lambda data, ext: DOCLING)
+    monkeypatch.setattr(consumers, "run_structured", FakeTranscriber(BudgetExhausted("ingest")))
+    material = await upload(client, csrf, "week2.pdf", two_page_pdf(), "lecture")
+    await drain()
+    assert (await client.get(f"/api/materials/{material['id']}")).json()["status"] == "indexed"
+    rows = await chunks_of(material["id"])
+    assert [(c.page_no, c.parse_method) for c in rows] == [(1, "docling"), (2, "docling")]

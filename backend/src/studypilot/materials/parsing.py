@@ -4,12 +4,13 @@ DOCX and Markdown with page provenance; everything after the conversion is plain
 import re
 from collections import defaultdict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from importlib.metadata import version
 from io import BytesIO
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Literal, cast
 
+import pypdfium2 as pdfium  # pyright: ignore[reportMissingTypeStubs]
 from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.items.code import CodeItem
 from docling_core.types.doc.items.picture.picture import PictureItem
@@ -22,9 +23,11 @@ if TYPE_CHECKING:
 # bge-base-en-v1.5 embeds 512 tokens and cuts the rest, so chunks stay under that instead of the
 # 800 that INTEGRATIONS.md 6 allows. Code blocks stay whole even when longer.
 MAX_TOKENS = 500
+MIN_TOKENS = 300  # AI.md 7.3; a smaller heading section joins the next one
 LOW_TEXT_CHARS = 200
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 CountTokens = Callable[[str], int]
+PieceKind = Literal["text", "heading", "table", "code"]
 
 
 @dataclass(frozen=True)
@@ -35,7 +38,7 @@ class Piece:
     page_no: int | None
     heading_path: tuple[str, ...]
     bbox: tuple[float, float, float, float] | None  # 0 to 1 of the page, top-left origin
-    code: bool = False
+    kind: PieceKind = "text"
 
 
 @dataclass(frozen=True)
@@ -46,6 +49,7 @@ class ChunkDraft:
     slide_no: int | None
     heading_path: list[str]
     bbox: list[float] | None
+    vision: bool = False  # page_transcriber's text rather than Docling's
 
 
 def parser_version() -> str:
@@ -102,23 +106,53 @@ def pieces(doc: DoclingDocument) -> list[Piece]:
         elif isinstance(item, SectionHeaderItem):
             sections = (*sections[: item.level - 1], item.text.strip())
         path = title + sections
+        kind: PieceKind = "text"
         if isinstance(item, TableItem):
-            text = item.export_to_markdown(doc)
+            # Docling pads cells to the widest one; a run of dashes costs a token per few.
+            padded = item.export_to_markdown(doc)
+            text, kind = re.sub(r" {2,}", " ", re.sub(r"-{4,}", "---", padded)), "table"
         elif isinstance(item, TextItem) and not isinstance(item, FormulaItem):
             text = item.text  # formulas come back from page_transcriber instead
+            if isinstance(item, TitleItem | SectionHeaderItem):
+                kind = "heading"
+            elif isinstance(item, CodeItem):
+                kind = "code"
         else:
             continue
         if not text.strip():
             continue
         page_no, box = _bbox(doc, item)
         bbox = (box[0], box[1], box[2], box[3]) if box else None
-        out.append(Piece(text, page_no, path, bbox, code=isinstance(item, CodeItem)))
+        out.append(Piece(text, page_no, path, bbox, kind))
     return out
 
 
 def code_pieces(text: str) -> list[Piece]:
     """A code file as blocks split on blank lines; each block stays whole."""
-    return [Piece(b, None, (), None, code=True) for b in re.split(r"\n\s*\n", text) if b.strip()]
+    return [Piece(b, None, (), None, "code") for b in re.split(r"\n\s*\n", text) if b.strip()]
+
+
+def page_png(data: bytes, page_no: int) -> bytes:
+    """One PDF page as a PNG at 150 DPI, capped at 2048 pixels, for page_transcriber."""
+    document: Any = cast(Any, pdfium).PdfDocument(data)  # partial type hints upstream
+    try:
+        page = document[page_no - 1]
+        width, height = page.get_size()
+        out = BytesIO()
+        page.render(scale=min(150 / 72, 2048 / max(width, height))).to_pil().save(out, "PNG")
+        return out.getvalue()
+    finally:
+        document.close()
+
+
+def transcript_drafts(
+    markdown: str, page_no: int, heading_path: list[str], count: CountTokens, *, slides: bool
+) -> list[ChunkDraft]:
+    """A page_transcriber page as chunks for that page. Blocks split on blank lines and keep
+    their LaTeX verbatim: Markdown parsers read `a_1 + b_1` as emphasis."""
+    blocks = [b.strip("\n") for b in re.split(r"\n\s*\n", markdown) if b.strip()]
+    items = [Piece(b, page_no, tuple(heading_path), None) for b in blocks]
+    return [replace(d, vision=True) for d in chunk(items, count, slides=slides)]
 
 
 def is_slides(doc: DoclingDocument) -> bool:
@@ -150,29 +184,34 @@ def pages_to_transcribe(doc: DoclingDocument) -> list[int]:
     )
 
 
-def _fill(units: list[str], count: CountTokens) -> list[str]:
-    """Join units with spaces while each result stays within MAX_TOKENS."""
+def _fill(units: list[str], count: CountTokens, sep: str = " ", head: str = "") -> list[str]:
+    """Join units with `sep` while each result, `head` first, stays within MAX_TOKENS."""
     out: list[str] = []
     current = ""
     for unit in units:
-        joined = f"{current} {unit}" if current else unit
-        if current and count(joined) > MAX_TOKENS:
-            out.append(current)
+        joined = f"{current}{sep}{unit}" if current else unit
+        if current and count(head + joined) > MAX_TOKENS:
+            out.append(head + current)
             joined = unit
         current = joined
-    return [*out, current] if current else out
+    return [*out, head + current] if current else out
 
 
 def _split(piece: Piece, count: CountTokens) -> list[Piece]:
-    """A piece over MAX_TOKENS, cut at sentence ends, or between words in a run-on sentence.
-    Code stays whole."""
-    if piece.code or count(piece.text) <= MAX_TOKENS:
+    """A piece over MAX_TOKENS in parts: a table between rows, each part repeating the header
+    row; text at sentence ends, or between words in a run-on sentence. Code stays whole."""
+    if piece.kind in ("code", "heading") or count(piece.text) <= MAX_TOKENS:
         return [piece]
-    units: list[str] = []
-    for sentence in SENTENCE_END.split(piece.text):
-        fits = count(sentence) <= MAX_TOKENS
-        units.extend([sentence] if fits else _fill(sentence.split(" "), count))
-    return [Piece(t, piece.page_no, piece.heading_path, piece.bbox) for t in _fill(units, count)]
+    lines = piece.text.split("\n")
+    if piece.kind == "table" and len(lines) > 2:  # a header row, the |---| line, then rows
+        texts = _fill(lines[2:], count, "\n", "\n".join(lines[:2]) + "\n")
+    else:
+        units: list[str] = []
+        for sentence in SENTENCE_END.split(piece.text):
+            fits = count(sentence) <= MAX_TOKENS
+            units.extend([sentence] if fits else _fill(sentence.split(" "), count))
+        texts = _fill(units, count)
+    return [replace(piece, text=t) for t in texts]
 
 
 def _draft(group: list[Piece], count: CountTokens, slides: bool, pptx: bool) -> ChunkDraft:
@@ -202,28 +241,31 @@ def _draft(group: list[Piece], count: CountTokens, slides: bool, pptx: bool) -> 
 def chunk(
     items: list[Piece], count: CountTokens, *, slides: bool = False, pptx: bool = False
 ) -> list[ChunkDraft]:
-    """One group per slide when `slides`, else per heading section; each group fills chunks up
-    to MAX_TOKENS. A PowerPoint file (`pptx`) is slides with no rendered page, so its chunks
+    """Chunks filled in reading order up to MAX_TOKENS. A new one starts at each slide when
+    `slides`, else at a heading section once the chunk has MIN_TOKENS, so small sections join
+    the next. A heading moves on with the text below it, which can take a chunk a few tokens
+    over MAX_TOKENS. A PowerPoint file (`pptx`) is slides with no rendered page, so its chunks
     carry only `slide_no`."""
     slides = slides or pptx
-    groups: list[list[Piece]] = []
-    for p in items:
-        key = p.page_no if slides else p.heading_path
-        if groups and (groups[-1][0].page_no if slides else groups[-1][0].heading_path) == key:
-            groups[-1].append(p)
-        else:
-            groups.append([p])
     drafts: list[ChunkDraft] = []
-    for group in groups:
-        current: list[Piece] = []
-        size = 0
-        for part in (s for p in group for s in _split(p, count)):
-            n = count(part.text)
-            if current and size + n > MAX_TOKENS:
-                drafts.append(_draft(current, count, slides, pptx))
-                current, size = [], 0
-            current.append(part)
-            size += n
-        if current:
-            drafts.append(_draft(current, count, slides, pptx))
+    current: list[tuple[Piece, int]] = []
+    for part in (s for p in items for s in _split(p, count)):
+        n = count(part.text)
+        last, size = (current[-1][0], sum(m for _, m in current)) if current else (None, 0)
+        keep = 0  # how many of the current parts close a chunk now
+        if last and slides and part.page_no != last.page_no:
+            keep = len(current)
+        elif last and (
+            size + n > MAX_TOKENS
+            or (not slides and part.heading_path != last.heading_path and size >= MIN_TOKENS)
+        ):
+            keep = len(current)
+            while keep and current[keep - 1][0].kind == "heading":
+                keep -= 1
+        if keep:
+            drafts.append(_draft([p for p, _ in current[:keep]], count, slides, pptx))
+            current = current[keep:]
+        current.append((part, n))
+    if current:
+        drafts.append(_draft([p for p, _ in current], count, slides, pptx))
     return drafts

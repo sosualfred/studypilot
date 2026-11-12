@@ -3,6 +3,7 @@ in one transaction with MaterialIndexed. The DBOS workflow is in consumers.py.""
 
 import asyncio
 from dataclasses import dataclass
+from itertools import groupby
 from pathlib import Path
 from uuid import UUID
 
@@ -26,8 +27,10 @@ from studypilot.materials.parsing import (
     code_pieces,
     convert,
     is_slides,
+    pages_to_transcribe,
     parser_version,
     pieces,
+    transcript_drafts,
 )
 
 CHUNK_KIND = {
@@ -36,6 +39,9 @@ CHUNK_KIND = {
     MaterialKind.worked_example: ChunkKind.worked_example,
     MaterialKind.outline: ChunkKind.outline,
 }  # lectures, notes, readings and the rest are plain content
+# ponytail: a cap per file keeps one scanned book from spending the month's ingest budget; the
+# rest of such a file keeps Docling's text.
+MAX_TRANSCRIBED_PAGES = 30
 
 
 @dataclass(frozen=True)
@@ -65,13 +71,38 @@ async def claim(material_id: UUID, user_id: UUID) -> IngestJob | None:
         return IngestJob(row.id, user_id, row.course_id, row.kind, row.storage_key)
 
 
-def parse(data: bytes, ext: str) -> list[ChunkDraft]:
+@dataclass(frozen=True)
+class Parsed:
+    drafts: list[ChunkDraft]
+    transcribe: list[int]  # PDF pages for page_transcriber
+    slides: bool
+
+
+def parse(data: bytes, ext: str) -> Parsed:
     """CPU-bound: run it in a thread. Code files skip Docling."""
     if ext in {"java", "py", "ts", "js", "c", "cpp"}:
-        return chunk(code_pieces(data.decode("utf-8")), count_tokens)
+        return Parsed(chunk(code_pieces(data.decode("utf-8")), count_tokens), [], slides=False)
     doc = convert(data, ext)
     slides = ext == "pdf" and is_slides(doc)
-    return chunk(pieces(doc), count_tokens, slides=slides, pptx=ext == "pptx")
+    pages = pages_to_transcribe(doc)[:MAX_TRANSCRIBED_PAGES] if ext == "pdf" else []
+    # A page for page_transcriber gets chunks of its own, so its transcript can replace them.
+    runs = groupby(pieces(doc), lambda p: p.page_no if p.page_no in pages else None)
+    drafts = [
+        d
+        for _, run in runs
+        for d in chunk(list(run), count_tokens, slides=slides, pptx=ext == "pptx")
+    ]
+    return Parsed(drafts, pages, slides)
+
+
+def with_transcript(
+    drafts: list[ChunkDraft], page: int, markdown: str, *, slides: bool
+) -> list[ChunkDraft]:
+    """The drafts with one page's Docling chunks replaced by its transcript, in page order."""
+    old = [d for d in drafts if d.page_no == page]
+    path = old[0].heading_path if old else []
+    new = transcript_drafts(markdown, page, path, count_tokens, slides=slides)
+    return sorted([*(d for d in drafts if d.page_no != page), *new], key=lambda d: d.page_no or 0)
 
 
 async def index(job: IngestJob, drafts: list[ChunkDraft]) -> int:
@@ -96,7 +127,7 @@ async def index(job: IngestJob, drafts: list[ChunkDraft]) -> int:
                 slide_no=d.slide_no,
                 heading_path=d.heading_path,
                 bbox=d.bbox,
-                parse_method=ParseMethod.docling,
+                parse_method=ParseMethod.vision if d.vision else ParseMethod.docling,
                 embedding=v,
             )
             for i, (d, v) in enumerate(zip(drafts, vectors, strict=True))

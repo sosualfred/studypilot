@@ -1,9 +1,10 @@
 """Material parsing and chunking (INTEGRATIONS.md 6). Offline: documents are built in code, and
 Markdown and PPTX convert without Docling's models. Words stand in for tokens."""
 
-import re
 from io import BytesIO
 
+import pypdfium2 as pdfium  # pyright: ignore[reportMissingTypeStubs]
+import pytest
 from docling_core.types.doc.base import BoundingBox, CoordOrigin, Size
 from docling_core.types.doc.common.reference import ProvenanceItem
 from docling_core.types.doc.document import DoclingDocument
@@ -11,15 +12,20 @@ from docling_core.types.doc.labels import DocItemLabel
 from pptx import Presentation  # pyright: ignore[reportMissingTypeStubs]
 from pptx.util import Inches  # pyright: ignore[reportMissingTypeStubs]
 
+from studypilot.materials import ingest
 from studypilot.materials.parsing import (
     MAX_TOKENS,
+    MIN_TOKENS,
     Piece,
+    PieceKind,
     chunk,
     code_pieces,
     convert,
     is_slides,
+    page_png,
     pages_to_transcribe,
     pieces,
+    transcript_drafts,
 )
 
 
@@ -45,12 +51,12 @@ def test_pieces_keep_reading_order_heading_paths_and_normalized_boxes() -> None:
     doc.add_code("int x = 1;", prov=prov(1, (60, 540, 540, 500)))
     doc.add_formula("x^2", prov=prov(1, (60, 480, 540, 460)))  # page_transcriber reads it
     got = pieces(doc)
-    assert [(p.text, p.heading_path, p.code) for p in got] == [
-        ("Week 3", ("Week 3",), False),
-        ("Slicing", ("Week 3", "Slicing"), False),
-        ("A slice keeps what matters.", ("Week 3", "Slicing"), False),
-        ("Static", ("Week 3", "Slicing", "Static"), False),
-        ("int x = 1;", ("Week 3", "Slicing", "Static"), True),
+    assert [(p.text, p.heading_path, p.kind) for p in got] == [
+        ("Week 3", ("Week 3",), "heading"),
+        ("Slicing", ("Week 3", "Slicing"), "heading"),
+        ("A slice keeps what matters.", ("Week 3", "Slicing"), "text"),
+        ("Static", ("Week 3", "Slicing", "Static"), "heading"),
+        ("int x = 1;", ("Week 3", "Slicing", "Static"), "code"),
     ]
     assert got[2].bbox == (0.1, 0.125, 0.9, 0.25)  # top-left origin, 0 to 1 of the page
     assert got[2].page_no == 1
@@ -60,7 +66,8 @@ def test_markdown_and_plain_text_convert_with_headings_and_tables() -> None:
     md = b"# Week 1\n\nIntro text.\n\n## Slicing\n\nSlice it.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n"
     got = pieces(convert(md, "md"))
     assert ("Slice it.", ("Week 1", "Slicing")) in [(p.text, p.heading_path) for p in got]
-    assert any(re.search(r"\|\s*1\s*\|\s*2\s*\|", p.text) for p in got)  # the table, as Markdown
+    table = "| a | b |\n|---|---|\n| 1 | 2 |"  # without Docling's padding, which costs tokens
+    assert (table, "table") in [(p.text, p.kind) for p in got]
     assert [p.text for p in pieces(convert(b"Just a note.", "txt"))] == ["Just a note."]
 
 
@@ -77,16 +84,69 @@ def test_a_pptx_becomes_one_chunk_per_slide_without_a_page() -> None:
     assert "Refactoring matters." in drafts[1].text
 
 
-def piece(text: str, page: int | None = 1, path: tuple[str, ...] = ("A",), code: bool = False):
-    return Piece(text, page, path, None, code)
+def piece(
+    text: str, page: int | None = 1, path: tuple[str, ...] = ("A",), kind: PieceKind = "text"
+) -> Piece:
+    return Piece(text, page, path, None, kind)
 
 
-def test_chunks_fill_per_heading_and_never_cross_one() -> None:
-    hundred = " ".join(["word"] * 200)
-    drafts = chunk([piece(hundred)] * 4 + [piece("short", path=("B",))], words)
-    assert [d.token_count for d in drafts] == [400, 400, 1]
-    assert [d.heading_path for d in drafts] == [["A"], ["A"], ["B"]]
+def text(n: int, section: str) -> Piece:
+    return piece(" ".join(["w"] * n), path=(section,))
+
+
+def heading(section: str) -> Piece:
+    return piece(section, path=(section,), kind="heading")
+
+
+def test_chunks_fill_to_the_cap_and_a_big_enough_chunk_ends_at_a_section() -> None:
+    drafts = chunk([text(200, "A")] * 4 + [text(1, "B")], words)
+    assert [(d.token_count, d.heading_path) for d in drafts] == [
+        (400, ["A"]),
+        (400, ["A"]),
+        (1, ["B"]),
+    ]
     assert all(d.slide_no is None for d in drafts)
+    assert MIN_TOKENS == 300
+
+
+def test_small_sections_join_the_next_and_a_heading_stays_with_its_text() -> None:
+    items = [
+        heading("I"),
+        text(100, "I"),
+        heading("G"),
+        text(300, "G"),
+        heading("P"),
+        text(50, "P"),
+    ]
+    drafts = chunk(items, words)  # the intro is under MIN_TOKENS, so grading joins it
+    assert [(d.token_count, d.heading_path) for d in drafts] == [(402, ["I"]), (51, ["P"])]
+    drafts = chunk([text(250, "A"), heading("B"), text(300, "B")], words)
+    assert [(d.token_count, d.heading_path) for d in drafts] == [(250, ["A"]), (301, ["B"])]
+    assert drafts[1].text.startswith("B\n\n")  # not left at the end of the first chunk
+
+
+def test_a_long_table_is_cut_between_rows_and_each_part_repeats_the_header() -> None:
+    head = "| a | b |\n|---|---|"
+    rows = [f"| {i} | x |" for i in range(150)]  # 5 words a row
+    drafts = chunk([piece("\n".join([head, *rows]), kind="table")], words)
+    assert [d.token_count for d in drafts] == [496, 266]
+    assert all(d.text.startswith(head + "\n") for d in drafts)
+    assert sum(d.text.count("| x |") for d in drafts) == 150
+
+
+def test_a_page_to_transcribe_gets_chunks_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
+    doc = DoclingDocument(name="pdf")
+    for n in (1, 2, 3):
+        doc.add_page(page_no=n, size=Size(width=600, height=800))
+        doc.add_text(
+            DocItemLabel.TEXT, f"Page {n} says a little.", prov=prov(n, (0, 800, 600, 700))
+        )
+    doc.add_formula("", prov=prov(2, (0, 600, 600, 500)))
+    monkeypatch.setattr(ingest, "convert", lambda data, ext: doc)
+    monkeypatch.setattr(ingest, "count_tokens", words)
+    parsed = ingest.parse(b"", "pdf")
+    assert parsed.transcribe == [2]
+    assert [d.page_no for d in parsed.drafts] == [1, 2, 3]  # small, but not merged across page 2
 
 
 def test_a_long_piece_is_cut_at_sentences_and_code_stays_whole() -> None:
@@ -98,7 +158,7 @@ def test_a_long_piece_is_cut_at_sentences_and_code_stays_whole() -> None:
     run_on = " ".join(["w"] * 700)  # no sentence end: cut between words
     assert [d.token_count for d in chunk([piece(run_on)], words)] == [500, 200]
     code = " ".join(["x"] * 800)
-    assert [d.token_count for d in chunk([piece(code, code=True)], words)] == [800]
+    assert [d.token_count for d in chunk([piece(code, kind="code")], words)] == [800]
 
 
 def test_slides_group_by_page_and_the_box_covers_the_first_page() -> None:
@@ -145,3 +205,28 @@ def test_pages_with_formulas_or_little_text_over_a_picture_are_transcribed() -> 
     doc.add_text(DocItemLabel.TEXT, "A sparse slide", prov=prov(4, (0, 800, 600, 700)))
     # page 5 has no text at all: a scan
     assert pages_to_transcribe(doc) == [2, 3, 5]
+
+
+def test_a_transcript_keeps_its_latex_and_is_marked_vision() -> None:
+    md = "# Limits\n\nThe slope is $a_1 + b_1$.\n\n$$\\int_0^1 x\\,dx = \\frac{1}{2}$$\n"
+    [draft] = transcript_drafts(md, 4, ["Week 2"], words, slides=False)
+    assert (
+        draft.text == "# Limits\n\nThe slope is $a_1 + b_1$.\n\n$$\\int_0^1 x\\,dx = \\frac{1}{2}$$"
+    )
+    assert (draft.page_no, draft.slide_no, draft.heading_path, draft.vision) == (
+        4,
+        None,
+        ["Week 2"],
+        True,
+    )
+
+
+def test_one_page_renders_to_png() -> None:
+    document = pdfium.PdfDocument.new()
+    for _ in range(2):
+        document.new_page(612, 792)
+    out = BytesIO()
+    document.save(out)
+    document.close()
+    png = page_png(out.getvalue(), 2)
+    assert png.startswith(b"\x89PNG")
