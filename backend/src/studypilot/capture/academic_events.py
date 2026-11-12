@@ -8,6 +8,7 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+import structlog
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,7 +38,10 @@ from studypilot.core.ids import new_id
 from studypilot.core.refs import SourceRef
 from studypilot.core.time import utc_now
 from studypilot.courses import service as courses
-from studypilot.events import emit, new_event
+from studypilot.courses.events import OutlineConfirmed
+from studypilot.events import EventEnvelope, emit, new_event
+
+log = structlog.get_logger("studypilot.capture")
 
 # What a capture merge may change on an existing event: its stated times, room and weight.
 # The title stays the user's; the fingerprint already matched it.
@@ -86,7 +90,9 @@ async def _check(db: AsyncSession, event: AcademicEvent) -> None:
     event.fingerprint = fingerprint(code, event.type, event.title, local_day(when, event.timezone))
 
 
-async def _confirmed(db: AsyncSession, event: AcademicEvent) -> None:
+async def _confirmed(
+    db: AsyncSession, event: AcademicEvent, causation: EventEnvelope | None = None
+) -> None:
     event.status, event.confirmed_at = EventStatus.confirmed, utc_now()
     payload = DeadlineConfirmed(
         academic_event_id=event.id,
@@ -101,7 +107,10 @@ async def _confirmed(db: AsyncSession, event: AcademicEvent) -> None:
         timezone=event.timezone,
         weight_pct=event.weight_pct,
     )
-    await emit(db, new_event(payload, aggregate_id=event.id, user_id=event.user_id))
+    await emit(
+        db,
+        new_event(payload, aggregate_id=event.id, user_id=event.user_id, causation=causation),
+    )
 
 
 async def _changed(
@@ -336,3 +345,44 @@ async def semester_overview(db: AsyncSession, user_id: UUID, term: str) -> Semes
         ],
         courses=course_groups(events),
     )
+
+
+async def create_from_outline(
+    db: AsyncSession, envelope: EventEnvelope, outline: OutlineConfirmed
+) -> int:
+    """The dated events of a confirmed outline, confirmed (CAP-7). An event whose fingerprint
+    matches a confirmed one is skipped, so a deadline captured earlier is not duplicated."""
+    if envelope.user_id is None:
+        return 0
+    created = 0
+    for e in outline.events:
+        event = AcademicEvent(
+            id=new_id(),
+            user_id=envelope.user_id,
+            course_id=outline.course_id,
+            status=EventStatus.confirmed,
+            version=1,
+            source=SourceRef(kind="pdf"),
+            field_confidence={},
+            fingerprint="",
+            **e.model_dump(),
+        )
+        try:
+            await _check(db, event)
+        except ValidationFailed:  # the review form checks these; never block the others
+            log.warning("outline_event_skipped", title=event.title, reason="invalid")
+            continue
+        same = await db.scalar(
+            select(AcademicEvent.id).where(
+                AcademicEvent.user_id == event.user_id,
+                AcademicEvent.fingerprint == event.fingerprint,
+                AcademicEvent.status == EventStatus.confirmed,
+            )
+        )
+        if same is not None:
+            continue
+        db.add(event)
+        await db.flush()
+        await _confirmed(db, event, causation=envelope)
+        created += 1
+    return created

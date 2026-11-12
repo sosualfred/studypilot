@@ -284,7 +284,7 @@ Results
 
 ### 4.2 Outlines (M-02)
 
-Operation IDs: `uploadOutline` and `getOutline`. Confirm arrives in M-02 part 2.
+Operation IDs: `uploadOutline`, `getOutline` and `confirmOutline`.
 
 `POST /api/courses/{id}/outline`
 - Takes multipart `file`: a PDF up to 10 MB and 20 pages. DOCX waits for Docling (M-05), so save a Word outline as PDF first.
@@ -305,6 +305,23 @@ Operation IDs: `uploadOutline` and `getOutline`. Confirm arrives in M-02 part 2.
   - `topics`: name, week, description and objectives
   - `ai_policy_level`, `ai_policy_text`, `letter_cutoffs` and `allowed_aids`
   - `warnings`: the model's, plus code's checks ("Weights add up to 95%, not 100%.", "No source quote for Final exam.")
+
+`POST /api/outline-extractions/{id}/confirm`
+- Body: `{components, events, topics, ai_policy, ai_policy_text?, letter_cutoffs?, allowed_aids?}`, the review as the user left it.
+  - `components` takes the same items as `PUT /grading-scheme`.
+  - `events` takes manual-entry events in UTC; their `course_id` is ignored.
+  - `topics` takes `{name, week?, description?, objectives[]}`.
+- Nothing is saved before this call. It writes everything in one transaction:
+  - It replaces the grading scheme, with the scheme's guards and `GradingSchemeSet`.
+  - It adds the topics that are new, matched by name case-insensitively, with their objectives, and emits `TopicsUpdated`. Existing topics are left as they are.
+  - It sets the course's `ai_policy`, `ai_policy_text`, `letter_cutoffs` and `allowed_aids`, and emits `CourseUpdated` for the fields that changed.
+  - It marks the outline confirmed and emits `OutlineConfirmed` with the events.
+- The capture module then creates each event as a confirmed deadline, with `DeadlineConfirmed` caused by `OutlineConfirmed`, and the mirror puts it in the Study calendar. An event whose fingerprint matches a confirmed deadline is skipped.
+- Returns the outline, `status: confirmed`.
+- Errors:
+  - 422: the weights do not add up to 100 (`components`), or an event has no date (`events.N.due_at`).
+  - 409: the outline is already confirmed or not extracted yet.
+  - 404: another user's outline.
 
 ## 5. V1 endpoints
 

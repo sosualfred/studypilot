@@ -187,7 +187,7 @@ async def grading_scheme(db: AsyncSession, user_id: UUID, course_id: UUID) -> li
     )
 
 
-def _scheme_errors(data: GradingSchemeIn) -> list[FieldError]:
+def scheme_errors(data: GradingSchemeIn) -> list[FieldError]:
     errors: list[FieldError] = []
     total = sum((c.weight_pct for c in data.components if not c.is_bonus), Decimal(0))
     if total != 100:
@@ -209,47 +209,54 @@ def _scheme_errors(data: GradingSchemeIn) -> list[FieldError]:
 async def set_grading_scheme(
     db: AsyncSession, user_id: UUID, course_id: UUID, data: GradingSchemeIn
 ) -> list[GradeComponent]:
-    """Replace the scheme and emit GradingSchemeSet. Non-bonus weights must add up to 100. A
-    component with results cannot be removed, or shrunk below an item that has one."""
-    if errors := _scheme_errors(data):
+    """Replace the scheme (PUT). Non-bonus weights must add up to 100."""
+    if errors := scheme_errors(data):
         raise ValidationFailed(errors=errors)
     async with db.begin():
-        existing = {c.id: c for c in await grading_scheme(db, user_id, course_id)}
-        maxima = await db.execute(
-            select(AssessmentResult.component_id, func.max(AssessmentResult.item_index))
-            .where(AssessmentResult.user_id == user_id, AssessmentResult.course_id == course_id)
-            .group_by(AssessmentResult.component_id)
-        )
-        # Not dict(result): a Result has keys(), so dict() would read it as a mapping.
-        last_item: dict[UUID, int] = {component: n for component, n in maxima}
-        kept = {c.id for c in data.components if c.id is not None}
-        for i, c in enumerate(data.components):
-            if c.id is not None and c.id not in existing:
-                raise _invalid(f"components.{i}.id", "is not a component of this course")
-            if c.id is not None and c.item_count < last_item.get(c.id, 0):
-                message = f"item {last_item[c.id]} has a result, so keep at least that many"
-                raise _invalid(f"components.{i}.item_count", message)
-        for component in existing.values():
-            if component.id not in kept:
-                if component.id in last_item:
-                    raise Conflict(f"{component.name} has results. Delete them first.")
-                await db.delete(component)
-        rows: list[GradeComponent] = []
-        for position, c in enumerate(data.components):
-            row = existing.get(c.id) if c.id is not None else None
-            if row is None:
-                row = GradeComponent(user_id=user_id, course_id=course_id)
-                db.add(row)
-            for field, value in c.model_dump(exclude={"id"}).items():
-                setattr(row, field, value)
-            row.position = position
-            rows.append(row)
-        await db.flush()
-        event = GradingSchemeSet(
-            course_id=course_id,
-            components=[SchemeComponent.model_validate(r, from_attributes=True) for r in rows],
-        )
-        await emit(db, new_event(event, aggregate_id=course_id, user_id=user_id))
+        return await replace_scheme(db, user_id, course_id, data)
+
+
+async def replace_scheme(
+    db: AsyncSession, user_id: UUID, course_id: UUID, data: GradingSchemeIn
+) -> list[GradeComponent]:
+    """Inside the caller's transaction: replace the scheme and emit GradingSchemeSet. A component
+    with results cannot be removed, or shrunk below an item that has one."""
+    existing = {c.id: c for c in await grading_scheme(db, user_id, course_id)}
+    maxima = await db.execute(
+        select(AssessmentResult.component_id, func.max(AssessmentResult.item_index))
+        .where(AssessmentResult.user_id == user_id, AssessmentResult.course_id == course_id)
+        .group_by(AssessmentResult.component_id)
+    )
+    # Not dict(result): a Result has keys(), so dict() would read it as a mapping.
+    last_item: dict[UUID, int] = {component: n for component, n in maxima}
+    kept = {c.id for c in data.components if c.id is not None}
+    for i, c in enumerate(data.components):
+        if c.id is not None and c.id not in existing:
+            raise _invalid(f"components.{i}.id", "is not a component of this course")
+        if c.id is not None and c.item_count < last_item.get(c.id, 0):
+            message = f"item {last_item[c.id]} has a result, so keep at least that many"
+            raise _invalid(f"components.{i}.item_count", message)
+    for component in existing.values():
+        if component.id not in kept:
+            if component.id in last_item:
+                raise Conflict(f"{component.name} has results. Delete them first.")
+            await db.delete(component)
+    rows: list[GradeComponent] = []
+    for position, c in enumerate(data.components):
+        row = existing.get(c.id) if c.id is not None else None
+        if row is None:
+            row = GradeComponent(user_id=user_id, course_id=course_id)
+            db.add(row)
+        for field, value in c.model_dump(exclude={"id"}).items():
+            setattr(row, field, value)
+        row.position = position
+        rows.append(row)
+    await db.flush()
+    event = GradingSchemeSet(
+        course_id=course_id,
+        components=[SchemeComponent.model_validate(r, from_attributes=True) for r in rows],
+    )
+    await emit(db, new_event(event, aggregate_id=course_id, user_id=user_id))
     return rows
 
 

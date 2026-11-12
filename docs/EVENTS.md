@@ -142,13 +142,13 @@ Phase is when the event first exists. Consumers listed as "UI" only drive SSE in
 | Event | Producer | Consumers | Key payload | Phase |
 |---|---|---|---|---|
 | CourseCreated | courses | UI | course_id, code, term | Ph0 |
-| CourseUpdated | courses | practice (policy cache), planning, UI | course_id, changed_fields | MVP |
+| CourseUpdated | courses | practice (policy cache), planning, UI | course_id, changed_fields (emitted by outline confirm since M-02; course PATCH does not emit it yet) | MVP |
 | OutlineSubmitted | courses | courses.extract_outline | extraction_id, course_id | MVP |
 | OutlineExtracted | courses workflow | UI | extraction_id, course_id, components, events, topics (counts) | MVP |
 | OutlineFailed | courses workflow | UI | extraction_id, course_id, reason (a reason code, as for CaptureFailed) | MVP |
-| OutlineConfirmed | courses | capture.create_events_from_outline | extraction_id, course_id, events (validated AcademicEvent fields) | MVP |
+| OutlineConfirmed | courses | capture.create_events_from_outline | extraction_id, course_id, events (type, title, start_at, end_at, due_at, all_day, timezone, location, weight_pct; UTC) | MVP |
 | GradingSchemeSet | courses | planning (priority inputs), UI | course_id, components (id, kind, weight_pct, item_count, drop_lowest, is_bonus) | MVP |
-| TopicsUpdated | courses | materials.retag_new_topics, UI | course_id, added, removed, renamed | MVP |
+| TopicsUpdated | courses | materials.retag_new_topics, UI | course_id, added (names), removed (names), renamed ([old, new] pairs) | MVP |
 | ResultRecorded | courses | learning.mastery (when topic-mapped), planning, UI | result_id, course_id, component_id, item_index, score, max_score; per_question (label, points, max, topic_ids) arrives with graded exams (V1) as an optional field. An edit emits it again; consumers keep the latest per result_id | MVP |
 | ResultDeleted | courses | learning.mastery, planning, UI | result_id, course_id, component_id | MVP |
 | ConventionNoteAdded | courses (manual or from dispute) | practice.recheck_items_for_convention, UI | course_id, note_id, rule, scope | MVP |

@@ -1108,6 +1108,60 @@
         }
       }
     },
+    "/api/outline-extractions/{outline_id}/confirm": {
+      "post": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Confirm Outline",
+        "description": "Save the reviewed outline: the grading scheme (weights must add up to 100), new topics,\nthe course's AI policy, cutoffs and aids, and the dated events as confirmed deadlines.\nNothing is saved before this call. 409 unless the outline is extracted.",
+        "operationId": "confirm_outline",
+        "parameters": [
+          {
+            "name": "outline_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Outline Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutlineConfirmIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutlineOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/captures": {
       "post": {
         "tags": [
@@ -3458,7 +3512,32 @@
         ],
         "title": "GradingSchemeOut"
       },
-      "LetterCutoff": {
+      "LetterCutoff-Input": {
+        "properties": {
+          "letter": {
+            "type": "string",
+            "title": "Letter"
+          },
+          "min_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Min Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "letter",
+          "min_pct"
+        ],
+        "title": "LetterCutoff"
+      },
+      "LetterCutoff-Output": {
         "properties": {
           "letter": {
             "type": "string",
@@ -3576,6 +3655,85 @@
           "not_reachable"
         ],
         "title": "NeedStatus"
+      },
+      "OutlineConfirmIn": {
+        "properties": {
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/ComponentIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Components"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/AcademicEventIn"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Events",
+            "default": []
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicIn"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Topics",
+            "default": []
+          },
+          "ai_policy": {
+            "$ref": "#/components/schemas/AiPolicy"
+          },
+          "ai_policy_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Policy Text"
+          },
+          "letter_cutoffs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LetterCutoff-Input"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Letter Cutoffs"
+          },
+          "allowed_aids": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Aids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "components",
+          "ai_policy"
+        ],
+        "title": "OutlineConfirmIn",
+        "description": "The review as the user left it. Everything is written in one transaction."
       },
       "OutlineEventOut": {
         "properties": {
@@ -3817,7 +3975,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/LetterCutoff"
+                  "$ref": "#/components/schemas/LetterCutoff-Output"
                 },
                 "type": "array"
               },
@@ -4068,7 +4226,7 @@
         "properties": {
           "cutoffs": {
             "items": {
-              "$ref": "#/components/schemas/LetterCutoff"
+              "$ref": "#/components/schemas/LetterCutoff-Output"
             },
             "type": "array",
             "title": "Cutoffs"
@@ -4962,6 +5120,58 @@
           "name"
         ],
         "title": "TopicDraft"
+      },
+      "TopicIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 30.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "objectives": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Objectives",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "TopicIn"
       },
       "UsageOut": {
         "properties": {

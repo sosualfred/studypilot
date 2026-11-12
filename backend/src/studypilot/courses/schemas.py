@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 
+from studypilot.capture.schemas import AcademicEventIn
 from studypilot.core.refs import SourceRef
 
 
@@ -359,3 +360,28 @@ class OutlineOut(BaseModel):
     error: str | None  # a reason code when failed
     created_at: datetime
     review: OutlineReview | None  # once extracted
+
+
+class TopicIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, Field(min_length=1, max_length=200)]
+    week: Annotated[int, Field(ge=1, le=30)] | None = None
+    description: Annotated[str, Field(max_length=1000)] | None = None
+    objectives: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=500)]], Field(max_length=20)
+    ] = []
+
+
+class OutlineConfirmIn(BaseModel):
+    """The review as the user left it. Everything is written in one transaction."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    components: Annotated[list[ComponentIn], Field(max_length=50)]
+    events: Annotated[list[AcademicEventIn], Field(max_length=100)] = []  # course_id is ignored
+    topics: Annotated[list[TopicIn], Field(max_length=100)] = []
+    ai_policy: AiPolicy
+    ai_policy_text: Annotated[str, Field(max_length=4000)] | None = None
+    letter_cutoffs: list[LetterCutoff] | None = None
+    allowed_aids: Annotated[str, Field(max_length=1000)] | None = None

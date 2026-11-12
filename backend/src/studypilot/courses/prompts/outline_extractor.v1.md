@@ -22,7 +22,7 @@ Rules
 - `letter_cutoffs`: only when the outline gives a percentage for each letter. A curved or relative scheme has no cutoffs; say so in `warnings`.
 - `allowed_aids`: what the outline allows in exams (calculator, notes, open book), copied.
 - `source` for every component and event: kind "pdf", the 1-based `page`, and the exact `quote` copied from that page's text, at most 300 characters.
-- `warnings`: short notes on anything unclear, for example "weights add up to 95" or "final exam weight not stated".
+- `warnings`: short notes on problems only, for example "weights add up to 95" or "final exam weight not stated". Do not report what is fine.
 
 Style
 - Short, plain names such as "Assignments" or "Final exam".

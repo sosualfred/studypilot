@@ -746,7 +746,21 @@ export type GradingSchemeOut = {
 /**
  * LetterCutoff
  */
-export type LetterCutoff = {
+export type LetterCutoffInput = {
+    /**
+     * Letter
+     */
+    letter: string;
+    /**
+     * Min Pct
+     */
+    min_pct: number | string;
+};
+
+/**
+ * LetterCutoff
+ */
+export type LetterCutoffOutput = {
     /**
      * Letter
      */
@@ -813,6 +827,39 @@ export type Merged = {
  * NeedStatus
  */
 export type NeedStatus = 'secured' | 'reachable' | 'not_reachable';
+
+/**
+ * OutlineConfirmIn
+ *
+ * The review as the user left it. Everything is written in one transaction.
+ */
+export type OutlineConfirmIn = {
+    /**
+     * Components
+     */
+    components: Array<ComponentIn>;
+    /**
+     * Events
+     */
+    events?: Array<AcademicEventIn>;
+    /**
+     * Topics
+     */
+    topics?: Array<TopicIn>;
+    ai_policy: AiPolicy;
+    /**
+     * Ai Policy Text
+     */
+    ai_policy_text?: string | null;
+    /**
+     * Letter Cutoffs
+     */
+    letter_cutoffs?: Array<LetterCutoffInput> | null;
+    /**
+     * Allowed Aids
+     */
+    allowed_aids?: string | null;
+};
 
 /**
  * OutlineEventOut
@@ -927,7 +974,7 @@ export type OutlineReview = {
     /**
      * Letter Cutoffs
      */
-    letter_cutoffs: Array<LetterCutoff> | null;
+    letter_cutoffs: Array<LetterCutoffOutput> | null;
     /**
      * Allowed Aids
      */
@@ -1067,7 +1114,7 @@ export type ProjectionOut = {
     /**
      * Cutoffs
      */
-    cutoffs: Array<LetterCutoff>;
+    cutoffs: Array<LetterCutoffOutput>;
     /**
      * Cutoffs Assumed
      */
@@ -1485,6 +1532,28 @@ export type TargetNeed = {
  * TopicDraft
  */
 export type TopicDraft = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Week
+     */
+    week?: number | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Objectives
+     */
+    objectives?: Array<string>;
+};
+
+/**
+ * TopicIn
+ */
+export type TopicIn = {
     /**
      * Name
      */
@@ -2318,6 +2387,36 @@ export type GetOutlineResponses = {
 };
 
 export type GetOutlineResponse = GetOutlineResponses[keyof GetOutlineResponses];
+
+export type ConfirmOutlineData = {
+    body: OutlineConfirmIn;
+    path: {
+        /**
+         * Outline Id
+         */
+        outline_id: string;
+    };
+    query?: never;
+    url: '/api/outline-extractions/{outline_id}/confirm';
+};
+
+export type ConfirmOutlineErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type ConfirmOutlineError = ConfirmOutlineErrors[keyof ConfirmOutlineErrors];
+
+export type ConfirmOutlineResponses = {
+    /**
+     * Successful Response
+     */
+    200: OutlineOut;
+};
+
+export type ConfirmOutlineResponse = ConfirmOutlineResponses[keyof ConfirmOutlineResponses];
 
 export type ListCapturesData = {
     body?: never;

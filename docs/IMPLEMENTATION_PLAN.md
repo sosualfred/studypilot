@@ -755,6 +755,28 @@ Progress (part 1: upload and extraction)
   - a model failure
   - 415, 413, 422, scoping and CSRF
 
+Progress (part 2: confirm)
+- `POST /api/outline-extractions/{id}/confirm` writes the edited review in one transaction:
+  - the scheme, through `service.replace_scheme`, which the scheme PUT now shares, so the guards on results apply
+  - new topics, with their objectives and `TopicsUpdated`. A topic whose name exists, ignoring case, is left alone; editing topics is CRS-6's screen.
+  - the course's policy, cutoffs and aids, with `CourseUpdated` listing the changed fields
+  - the outline's `confirmed` status
+  - `OutlineConfirmed` with the dated events
+- `capture.create_events_from_outline` creates each event confirmed, through the same checks and fingerprint as manual entry, and emits `DeadlineConfirmed` caused by `OutlineConfirmed`, so the mirror picks it up.
+  - It skips an event whose fingerprint matches a confirmed deadline.
+  - It skips, and logs, an event that fails the checks, so one bad event cannot block the rest.
+- Run on the real SOEN 6431 outline (Sonnet 5.5, prompted output):
+  - All 5 weighted components came back with the right weights, item counts, kinds and page-3 quotes.
+  - It returned no events, which is right: there are no dates.
+  - It returned 12 weekly topics and the policy level "limited", with no cutoffs and a warning that grading is curved.
+  - The model also listed "weights add up to 100" as a warning, so the prompt now asks for problems only.
+- Tests in `test_outlines.py`:
+  - Nothing is saved before confirm: no scheme and no topics.
+  - Confirm writes the scheme, topics, objectives and policy, and emits `GradingSchemeSet`, `TopicsUpdated`, `CourseUpdated` and `OutlineConfirmed`.
+  - The deadline is created, with its causation.
+  - 422 for weights and for an event with no date, then 409 on a second confirm.
+  - Scoping and CSRF.
+
 ### M-03 Credit balances and usage page (2 h)
 - [ ] Done
 

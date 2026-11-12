@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from studypilot.ai.run import failure_detail, failure_reason, run_structured
 from studypilot.auth import service as auth_service
-from studypilot.capture import service
+from studypilot.capture import academic_events, service
 from studypilot.capture.agents import deadline_extractor
 from studypilot.capture.ai_schemas import DeadlineExtraction
 from studypilot.capture.events import CaptureReceived
@@ -25,6 +25,7 @@ from studypilot.capture.models import Capture, CaptureKind, CaptureStatus
 from studypilot.core.db import transaction
 from studypilot.core.time import utc_now
 from studypilot.courses import service as courses
+from studypilot.courses.events import OutlineConfirmed
 from studypilot.events import consumer, load_event
 from studypilot.storage import base as storage
 
@@ -154,3 +155,20 @@ async def extract_deadlines(event_id: str) -> None:
             detail=failure_detail(e),
         )
         await fail_capture(job, failure_reason(e))
+
+
+@DBOS.step()
+async def create_outline_events(event_id: str) -> int:
+    envelope = await load_event(event_id)
+    async with transaction() as db:
+        return await academic_events.create_from_outline(
+            db, envelope, envelope.payload_as(OutlineConfirmed)
+        )
+
+
+@consumer("OutlineConfirmed", name="capture.create_events_from_outline")
+@DBOS.workflow()
+async def create_events_from_outline(event_id: str) -> None:
+    """The outline's dated events become confirmed deadlines, then mirror like any other."""
+    created = await create_outline_events(event_id)
+    log.info("outline_events_created", event_id=event_id, created=created)

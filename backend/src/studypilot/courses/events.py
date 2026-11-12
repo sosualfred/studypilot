@@ -1,5 +1,6 @@
 """Courses event payloads (EVENTS.md 9)."""
 
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -71,3 +72,40 @@ class OutlineFailed(BaseModel):
     extraction_id: UUID
     course_id: UUID
     reason: str  # a reason code, as for CaptureFailed
+
+
+@event_payload("CourseUpdated", aggregate="course")
+class CourseUpdated(BaseModel):
+    course_id: UUID
+    changed_fields: list[str]
+
+
+@event_payload("TopicsUpdated", aggregate="course")
+class TopicsUpdated(BaseModel):
+    course_id: UUID
+    added: list[str]
+    removed: list[str]
+    renamed: list[tuple[str, str]]  # (old, new)
+
+
+class OutlineEvent(BaseModel):
+    """A dated assessment the user confirmed in the outline review, in UTC."""
+
+    type: str
+    title: str
+    start_at: datetime | None
+    end_at: datetime | None
+    due_at: datetime | None
+    all_day: bool
+    timezone: str
+    location: str | None
+    weight_pct: Decimal | None
+
+
+@event_payload("OutlineConfirmed", aggregate="outline_extraction")
+class OutlineConfirmed(BaseModel):
+    """The capture module creates these events, confirmed (capture.create_events_from_outline)."""
+
+    extraction_id: UUID
+    course_id: UUID
+    events: list[OutlineEvent]

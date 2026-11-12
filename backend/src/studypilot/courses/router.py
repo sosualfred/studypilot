@@ -20,6 +20,7 @@ from studypilot.courses.schemas import (
     CoursePatch,
     GradingSchemeIn,
     GradingSchemeOut,
+    OutlineConfirmIn,
     OutlineOut,
     ProjectionOut,
     ResultIn,
@@ -162,3 +163,15 @@ async def get_outline(auth: CurrentUser, outline_id: UUID, db: DB) -> OutlineOut
         return await outlines.outline_out(
             db, await outlines.get_outline(db, auth.user.id, outline_id)
         )
+
+
+@router.post("/outline-extractions/{outline_id}/confirm")
+async def confirm_outline(
+    auth: CurrentUser, outline_id: UUID, data: OutlineConfirmIn, db: DB
+) -> OutlineOut:
+    """Save the reviewed outline: the grading scheme (weights must add up to 100), new topics,
+    the course's AI policy, cutoffs and aids, and the dated events as confirmed deadlines.
+    Nothing is saved before this call. 409 unless the outline is extracted."""
+    row = await outlines.confirm_outline(db, auth.user.id, outline_id, data)
+    async with db.begin():
+        return await outlines.outline_out(db, row)
