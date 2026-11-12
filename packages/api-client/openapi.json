@@ -798,7 +798,7 @@
           "captures"
         ],
         "summary": "Get Capture File",
-        "description": "The stored file, inline and sandboxed.",
+        "description": "The stored file: the re-encoded image or the PDF.",
         "operationId": "get_capture_file",
         "parameters": [
           {
@@ -815,6 +815,97 @@
         "responses": {
           "200": {
             "description": "Successful Response"
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/captures/{capture_id}/pages/{page}": {
+      "get": {
+        "tags": [
+          "captures"
+        ],
+        "summary": "Get Capture Page",
+        "description": "A PDF page as rendered for extraction (PNG).",
+        "operationId": "get_capture_page",
+        "parameters": [
+          {
+            "name": "capture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Capture Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Page"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/captures/{capture_id}/retry": {
+      "post": {
+        "tags": [
+          "captures"
+        ],
+        "summary": "Retry Capture",
+        "description": "Extract a failed capture again. 409 unless it failed.",
+        "operationId": "retry_capture",
+        "parameters": [
+          {
+            "name": "capture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Capture Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureOut"
+                }
+              }
+            }
           },
           "default": {
             "description": "RFC 9457 problem details",

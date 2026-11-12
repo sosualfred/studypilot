@@ -120,8 +120,8 @@ Course fields: `code` is normalized to single spaces and upper case ("SOEN 6441"
 | GET | `/api/captures` | Recent captures, newest first: `?limit=20&cursor=` (limit 1 to 100), `{items, next_cursor}` |
 | GET | `/api/captures/{id}` | Capture with its candidates |
 | GET | `/api/captures/{id}/file` | Streams the stored file from storage (same origin, see `AUTH_SECURITY.md` section 11) with `Content-Disposition: inline`, `Content-Security-Policy: sandbox` and `Cache-Control: private, max-age=300`. Images are the re-encoded copy without EXIF; text captures have no file (404) |
-| GET | `/api/captures/{id}/pages/{n}` | Streams the page image rendered during extraction (PDFs) |
-| POST | `/api/captures/{id}/retry` | Re-runs extraction for a failed capture, returns 202 |
+| GET | `/api/captures/{id}/pages/{n}` | Streams the page image (PNG) rendered during extraction (PDFs), with the file headers above. 404 past the page count or before rendering |
+| POST | `/api/captures/{id}/retry` | Re-runs extraction for a failed capture: status back to `received`, a new `CaptureReceived`, returns 202. 409 `conflict` unless the capture failed |
 | POST | `/api/captures/{id}/confirm` | Applies decisions per candidate |
 | GET | `/api/academic-events?from=&to=&course_id=&status=confirmed&type=` | List |
 | POST | `/api/academic-events` | Manual entry, confirmed immediately, emits `DeadlineConfirmed` |

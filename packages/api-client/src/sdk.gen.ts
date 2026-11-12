@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { ArchiveCourseData, ArchiveCourseErrors, ArchiveCourseResponses, CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, CreateCaptureData, CreateCaptureErrors, CreateCaptureResponses, CreateCourseData, CreateCourseErrors, CreateCourseResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCaptureData, GetCaptureErrors, GetCaptureFileData, GetCaptureFileErrors, GetCaptureFileResponses, GetCaptureResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetMeData, GetMeErrors, GetMeResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, ListCapturesData, ListCapturesErrors, ListCapturesResponses, ListCoursesData, ListCoursesErrors, ListCoursesResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, UpdateCourseData, UpdateCourseErrors, UpdateCourseResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses } from './types.gen';
+import type { ArchiveCourseData, ArchiveCourseErrors, ArchiveCourseResponses, CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, CreateCaptureData, CreateCaptureErrors, CreateCaptureResponses, CreateCourseData, CreateCourseErrors, CreateCourseResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCaptureData, GetCaptureErrors, GetCaptureFileData, GetCaptureFileErrors, GetCaptureFileResponses, GetCapturePageData, GetCapturePageErrors, GetCapturePageResponses, GetCaptureResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetMeData, GetMeErrors, GetMeResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, ListCapturesData, ListCapturesErrors, ListCapturesResponses, ListCoursesData, ListCoursesErrors, ListCoursesResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, RetryCaptureData, RetryCaptureErrors, RetryCaptureResponses, UpdateCourseData, UpdateCourseErrors, UpdateCourseResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -163,6 +163,20 @@ export const getCapture = <ThrowOnError extends boolean = false>(options: Option
 /**
  * Get Capture File
  *
- * The stored file, inline and sandboxed.
+ * The stored file: the re-encoded image or the PDF.
  */
 export const getCaptureFile = <ThrowOnError extends boolean = false>(options: Options<GetCaptureFileData, ThrowOnError>): RequestResult<GetCaptureFileResponses, GetCaptureFileErrors, ThrowOnError> => (options.client ?? client).get<GetCaptureFileResponses, GetCaptureFileErrors, ThrowOnError>({ url: '/api/captures/{capture_id}/file', ...options });
+
+/**
+ * Get Capture Page
+ *
+ * A PDF page as rendered for extraction (PNG).
+ */
+export const getCapturePage = <ThrowOnError extends boolean = false>(options: Options<GetCapturePageData, ThrowOnError>): RequestResult<GetCapturePageResponses, GetCapturePageErrors, ThrowOnError> => (options.client ?? client).get<GetCapturePageResponses, GetCapturePageErrors, ThrowOnError>({ url: '/api/captures/{capture_id}/pages/{page}', ...options });
+
+/**
+ * Retry Capture
+ *
+ * Extract a failed capture again. 409 unless it failed.
+ */
+export const retryCapture = <ThrowOnError extends boolean = false>(options: Options<RetryCaptureData, ThrowOnError>): RequestResult<RetryCaptureResponses, RetryCaptureErrors, ThrowOnError> => (options.client ?? client).post<RetryCaptureResponses, RetryCaptureErrors, ThrowOnError>({ url: '/api/captures/{capture_id}/retry', ...options });

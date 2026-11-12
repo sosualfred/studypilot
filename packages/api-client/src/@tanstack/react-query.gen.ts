@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { archiveCourse, calendarCallback, calendarConnect, calendarDisconnect, createCapture, createCourse, getCalendarStatus, getCapture, getCaptureFile, getCsrfToken, getMe, googleCallback, googleLogin, health, listCaptures, listCourses, logout, logoutAll, type Options, readSettings, ready, updateCourse, updateSettings } from '../sdk.gen';
-import type { ArchiveCourseData, ArchiveCourseError, ArchiveCourseResponse, CalendarCallbackData, CalendarCallbackError, CalendarCallbackResponse, CalendarConnectData, CalendarConnectError, CalendarConnectResponse, CalendarDisconnectData, CalendarDisconnectError, CalendarDisconnectResponse, CreateCaptureData, CreateCaptureError, CreateCaptureResponse, CreateCourseData, CreateCourseError, CreateCourseResponse, GetCalendarStatusData, GetCalendarStatusError, GetCalendarStatusResponse, GetCaptureData, GetCaptureError, GetCaptureFileData, GetCaptureFileError, GetCaptureResponse, GetCsrfTokenData, GetCsrfTokenError, GetCsrfTokenResponse, GetMeData, GetMeError, GetMeResponse, GoogleCallbackData, GoogleCallbackError, GoogleCallbackResponse, GoogleLoginData, GoogleLoginError, GoogleLoginResponse, HealthData, HealthError, HealthResponse, ListCapturesData, ListCapturesError, ListCapturesResponse, ListCoursesData, ListCoursesError, ListCoursesResponse, LogoutAllData, LogoutAllError, LogoutAllResponse, LogoutData, LogoutError, LogoutResponse, ReadSettingsData, ReadSettingsError, ReadSettingsResponse, ReadyData, ReadyError, UpdateCourseData, UpdateCourseError, UpdateCourseResponse, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse } from '../types.gen';
+import { archiveCourse, calendarCallback, calendarConnect, calendarDisconnect, createCapture, createCourse, getCalendarStatus, getCapture, getCaptureFile, getCapturePage, getCsrfToken, getMe, googleCallback, googleLogin, health, listCaptures, listCourses, logout, logoutAll, type Options, readSettings, ready, retryCapture, updateCourse, updateSettings } from '../sdk.gen';
+import type { ArchiveCourseData, ArchiveCourseError, ArchiveCourseResponse, CalendarCallbackData, CalendarCallbackError, CalendarCallbackResponse, CalendarConnectData, CalendarConnectError, CalendarConnectResponse, CalendarDisconnectData, CalendarDisconnectError, CalendarDisconnectResponse, CreateCaptureData, CreateCaptureError, CreateCaptureResponse, CreateCourseData, CreateCourseError, CreateCourseResponse, GetCalendarStatusData, GetCalendarStatusError, GetCalendarStatusResponse, GetCaptureData, GetCaptureError, GetCaptureFileData, GetCaptureFileError, GetCapturePageData, GetCapturePageError, GetCaptureResponse, GetCsrfTokenData, GetCsrfTokenError, GetCsrfTokenResponse, GetMeData, GetMeError, GetMeResponse, GoogleCallbackData, GoogleCallbackError, GoogleCallbackResponse, GoogleLoginData, GoogleLoginError, GoogleLoginResponse, HealthData, HealthError, HealthResponse, ListCapturesData, ListCapturesError, ListCapturesResponse, ListCoursesData, ListCoursesError, ListCoursesResponse, LogoutAllData, LogoutAllError, LogoutAllResponse, LogoutData, LogoutError, LogoutResponse, ReadSettingsData, ReadSettingsError, ReadSettingsResponse, ReadyData, ReadyError, RetryCaptureData, RetryCaptureError, RetryCaptureResponse, UpdateCourseData, UpdateCourseError, UpdateCourseResponse, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -481,7 +481,7 @@ export const getCaptureFileQueryKey = (options: Options<GetCaptureFileData>) => 
 /**
  * Get Capture File
  *
- * The stored file, inline and sandboxed.
+ * The stored file: the re-encoded image or the PDF.
  */
 export const getCaptureFileOptions = (options: Options<GetCaptureFileData>) => queryOptions<unknown, GetCaptureFileError, unknown, ReturnType<typeof getCaptureFileQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -495,3 +495,74 @@ export const getCaptureFileOptions = (options: Options<GetCaptureFileData>) => q
     },
     queryKey: getCaptureFileQueryKey(options)
 });
+
+export const getCapturePageQueryKey = (options: Options<GetCapturePageData>) => createQueryKey('getCapturePage', options);
+
+/**
+ * Get Capture Page
+ *
+ * A PDF page as rendered for extraction (PNG).
+ */
+export const getCapturePageOptions = (options: Options<GetCapturePageData>) => queryOptions<unknown, GetCapturePageError, unknown, ReturnType<typeof getCapturePageQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getCapturePage({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getCapturePageQueryKey(options)
+});
+
+export const getCapturePageInfiniteQueryKey = (options: Options<GetCapturePageData>): QueryKey<Options<GetCapturePageData>> => createQueryKey('getCapturePage', options, true);
+
+/**
+ * Get Capture Page
+ *
+ * A PDF page as rendered for extraction (PNG).
+ */
+export const getCapturePageInfiniteOptions = (options: Options<GetCapturePageData>) => {
+    const opts = infiniteQueryOptions<unknown, GetCapturePageError, InfiniteData<unknown>, QueryKey<Options<GetCapturePageData>>, number | Pick<QueryKey<Options<GetCapturePageData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<GetCapturePageData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                path: {
+                    page: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await getCapturePage({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: getCapturePageInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+/**
+ * Retry Capture
+ *
+ * Extract a failed capture again. 409 unless it failed.
+ */
+export const retryCaptureMutation = (options?: Partial<Options<RetryCaptureData>>): UseMutationOptions<RetryCaptureResponse, RetryCaptureError, Options<RetryCaptureData>> => {
+    const mutationOptions: UseMutationOptions<RetryCaptureResponse, RetryCaptureError, Options<RetryCaptureData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await retryCapture({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};

@@ -1,5 +1,6 @@
 """Courses (API.md 3.3). Every query is scoped to the user; another user's course is a 404."""
 
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
@@ -11,7 +12,7 @@ from studypilot.core.errors import Conflict, FieldError, NotFound, ValidationFai
 from studypilot.core.time import utc_now
 from studypilot.courses.events import CourseCreated
 from studypilot.courses.models import Course, InstitutionProfile
-from studypilot.courses.schemas import CourseIn, CoursePatch
+from studypilot.courses.schemas import CourseIn, CoursePatch, TermInfo
 from studypilot.events import emit, new_event
 
 DEFAULT_INSTITUTION = "concordia"
@@ -108,3 +109,32 @@ async def archive_course(db: AsyncSession, user_id: UUID, course_id: UUID) -> No
     async with db.begin():
         course = await get_course(db, user_id, course_id)
         course.archived_at = utc_now()
+
+
+@dataclass(frozen=True)
+class CourseBrief:
+    id: UUID
+    code: str
+    title: str | None
+    timezone: str  # the institution's default zone
+
+
+async def course_briefs(db: AsyncSession, user_id: UUID) -> list[CourseBrief]:
+    """The user's active courses with their institution's timezone, for extraction context."""
+    rows = await db.execute(
+        select(Course.id, Course.code, Course.title, InstitutionProfile.default_timezone)
+        .join(InstitutionProfile, Course.institution_profile_id == InstitutionProfile.id)
+        .where(Course.user_id == user_id, Course.archived_at.is_(None))
+        .order_by(Course.code)
+    )
+    return [CourseBrief(*row) for row in rows]
+
+
+async def known_terms(db: AsyncSession, user_id: UUID) -> list[TermInfo]:
+    """Term dates from the institution profiles of the user's courses (Concordia by default)."""
+    profiles = await db.scalars(
+        select(InstitutionProfile).where(
+            (InstitutionProfile.user_id.is_(None)) | (InstitutionProfile.user_id == user_id)
+        )
+    )
+    return sorted({t.key: t for p in profiles for t in p.terms}.values(), key=lambda t: t.starts_on)

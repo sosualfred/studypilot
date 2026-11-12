@@ -1191,3 +1191,65 @@ export type GetCaptureFileResponses = {
      */
     200: unknown;
 };
+
+export type GetCapturePageData = {
+    body?: never;
+    path: {
+        /**
+         * Capture Id
+         */
+        capture_id: string;
+        /**
+         * Page
+         */
+        page: number;
+    };
+    query?: never;
+    url: '/api/captures/{capture_id}/pages/{page}';
+};
+
+export type GetCapturePageErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetCapturePageError = GetCapturePageErrors[keyof GetCapturePageErrors];
+
+export type GetCapturePageResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type RetryCaptureData = {
+    body?: never;
+    path: {
+        /**
+         * Capture Id
+         */
+        capture_id: string;
+    };
+    query?: never;
+    url: '/api/captures/{capture_id}/retry';
+};
+
+export type RetryCaptureErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type RetryCaptureError = RetryCaptureErrors[keyof RetryCaptureErrors];
+
+export type RetryCaptureResponses = {
+    /**
+     * Successful Response
+     */
+    202: CaptureOut;
+};
+
+export type RetryCaptureResponse = RetryCaptureResponses[keyof RetryCaptureResponses];

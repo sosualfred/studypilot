@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Query, Request
+from fastapi import APIRouter, Header, Path, Query, Request
 from fastapi.responses import StreamingResponse
 from starlette.datastructures import UploadFile
 from starlette.types import Message, Receive
@@ -137,15 +137,11 @@ async def get_capture(auth: CurrentUser, capture_id: UUID, db: DB) -> CaptureDet
     )
 
 
-@router.get("/captures/{capture_id}/file", response_class=StreamingResponse)
-async def get_capture_file(auth: CurrentUser, capture_id: UUID, db: DB) -> StreamingResponse:
-    """The stored file, inline and sandboxed."""
-    async with db.begin():
-        capture = await service.get_capture(db, auth.user.id, capture_id)
-    if capture.storage_key is None:
-        raise NotFound("This capture has no file.")
-    chunks = storage.get_storage().get_stream(capture.storage_key)
-    try:  # read the first chunk now, so a missing object is a 404 rather than a broken stream
+async def _stream(key: str, mime: str | None) -> StreamingResponse:
+    """A stored object, inline and sandboxed. The first chunk is read now, so a missing object is
+    a 404 rather than a broken stream."""
+    chunks = storage.get_storage().get_stream(key)
+    try:
         first = await anext(chunks)
     except storage.ObjectNotFound:
         raise NotFound("The file is missing.") from None
@@ -157,4 +153,32 @@ async def get_capture_file(auth: CurrentUser, capture_id: UUID, db: DB) -> Strea
         async for chunk in chunks:
             yield chunk
 
-    return StreamingResponse(body(), media_type=capture.mime, headers=FILE_HEADERS)
+    return StreamingResponse(body(), media_type=mime, headers=FILE_HEADERS)
+
+
+@router.get("/captures/{capture_id}/file", response_class=StreamingResponse)
+async def get_capture_file(auth: CurrentUser, capture_id: UUID, db: DB) -> StreamingResponse:
+    """The stored file: the re-encoded image or the PDF."""
+    async with db.begin():
+        capture = await service.get_capture(db, auth.user.id, capture_id)
+    if capture.storage_key is None:
+        raise NotFound("This capture has no file.")
+    return await _stream(capture.storage_key, capture.mime)
+
+
+@router.get("/captures/{capture_id}/pages/{page}", response_class=StreamingResponse)
+async def get_capture_page(
+    auth: CurrentUser, capture_id: UUID, page: Annotated[int, Path(ge=1)], db: DB
+) -> StreamingResponse:
+    """A PDF page as rendered for extraction (PNG)."""
+    async with db.begin():
+        capture = await service.get_capture(db, auth.user.id, capture_id)
+    if capture.page_count is None or page > capture.page_count:
+        raise NotFound("No such page.")
+    return await _stream(service.page_key(auth.user.id, capture_id, page, "png"), "image/png")
+
+
+@router.post("/captures/{capture_id}/retry", status_code=202)
+async def retry_capture(auth: CurrentUser, capture_id: UUID, db: DB) -> CaptureOut:
+    """Extract a failed capture again. 409 unless it failed."""
+    return CaptureOut.model_validate(await service.retry_capture(db, auth.user.id, capture_id))

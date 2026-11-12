@@ -1,17 +1,38 @@
 """Captures (API.md 3.4). Every query is scoped to the user; another user's capture is a 404."""
 
+from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from studypilot.capture.events import CaptureReceived
-from studypilot.capture.models import AcademicEvent, Capture, CaptureKind, CaptureStatus
+from studypilot.auth import service as auth_service
+from studypilot.capture.ai_schemas import DeadlineExtraction
+from studypilot.capture.events import CaptureFailed, CaptureReceived, DeadlineCaptured
+from studypilot.capture.inputs import PageText, locate_quote
+from studypilot.capture.models import (
+    AcademicEvent,
+    Capture,
+    CaptureKind,
+    CaptureStatus,
+    EventStatus,
+)
+from studypilot.capture.normalize import (
+    course_key,
+    event_times,
+    fingerprint,
+    local_day,
+    resolve_timezone,
+)
 from studypilot.capture.uploads import CheckedFile
-from studypilot.core.errors import NotFound
+from studypilot.core.db import transaction
+from studypilot.core.errors import Conflict, NotFound
 from studypilot.core.ids import new_id
-from studypilot.events import emit, new_event
+from studypilot.core.time import utc_now
+from studypilot.courses import service as courses
+from studypilot.courses.service import CourseBrief
+from studypilot.events import Actor, emit, new_event
 from studypilot.storage import base as storage
 
 IDEMPOTENCY_INDEX = "uq_captures_user_id_idempotency_key"
@@ -97,3 +118,194 @@ async def candidates(db: AsyncSession, user_id: UUID, capture_id: UUID) -> list[
         .order_by(func.coalesce(AcademicEvent.due_at, AcademicEvent.start_at))
     )
     return list(await db.scalars(query))
+
+
+def page_key(user_id: UUID, capture_id: UUID, page: int, ext: str) -> str:
+    """Rendered PDF pages and their text layers, at fixed keys so a re-render overwrites."""
+    return storage.check_key(f"u/{user_id}/capture/{capture_id}/pages/{page}.{ext}")
+
+
+async def retry_capture(db: AsyncSession, user_id: UUID, capture_id: UUID) -> Capture:
+    """Queue a failed capture for extraction again."""
+    async with db.begin():
+        capture = await get_capture(db, user_id, capture_id)
+        if capture.status != CaptureStatus.failed:
+            raise Conflict("Only a failed capture can be retried.")
+        capture.status, capture.error_code = CaptureStatus.received, None
+        event = CaptureReceived(
+            capture_id=capture.id, kind=capture.kind, course_id=capture.course_id
+        )
+        await emit(db, new_event(event, aggregate_id=capture.id, user_id=user_id))
+    return capture
+
+
+def _pick_course(
+    capture_course: UUID | None, hint: str | None, courses: list[CourseBrief]
+) -> CourseBrief | None:
+    """The capture's course, else the one whose code the model read (spaces and case ignored)."""
+    if capture_course is not None:
+        return next((c for c in courses if c.id == capture_course), None)
+    wanted = course_key(hint) if hint else None
+    return next((c for c in courses if wanted and course_key(c.code) in wanted), None)
+
+
+EARLIEST, LATEST = timedelta(days=183), timedelta(days=365)
+# Change detection after a fingerprint match, which already means the same course, type,
+# normalized title and day. A field the capture does not state is not a change.
+COMPARED = ("start_at", "end_at", "due_at", "location", "weight_pct")
+INACTIVE = (EventStatus.cancelled, EventStatus.rejected)
+
+
+async def _match(db: AsyncSession, event: AcademicEvent, when: datetime) -> None:
+    """Fill possible_duplicate_of or supersedes_id (ALGORITHMS.md 8)."""
+    same = await db.scalar(
+        select(AcademicEvent)
+        .where(
+            AcademicEvent.user_id == event.user_id,
+            AcademicEvent.fingerprint == event.fingerprint,
+            AcademicEvent.status.not_in(INACTIVE),
+        )
+        .order_by((AcademicEvent.status == EventStatus.confirmed).desc(), AcademicEvent.created_at)
+        .limit(1)
+    )
+    if same is not None:
+        changed = any(
+            getattr(event, f) is not None and getattr(event, f) != getattr(same, f)
+            for f in COMPARED
+        )
+        if same.status == EventStatus.confirmed and changed:
+            event.supersedes_id = same.id  # a proposed change to a confirmed event
+        else:
+            event.possible_duplicate_of = same.id
+        return
+    similarity = func.similarity(func.lower(AcademicEvent.title), event.title.lower())
+    threshold = (
+        case((AcademicEvent.course_id.is_(None), 0.75), else_=0.6) if event.course_id else 0.75
+    )
+    course_ok = (
+        (AcademicEvent.course_id == event.course_id) | AcademicEvent.course_id.is_(None)
+        if event.course_id
+        else true()
+    )
+    event.possible_duplicate_of = await db.scalar(
+        select(AcademicEvent.id)
+        .where(
+            AcademicEvent.user_id == event.user_id,
+            AcademicEvent.status.not_in(INACTIVE),
+            AcademicEvent.type == event.type,
+            course_ok,
+            func.coalesce(AcademicEvent.due_at, AcademicEvent.start_at).between(
+                when - timedelta(days=3), when + timedelta(days=3)
+            ),
+            similarity >= threshold,
+        )
+        .order_by(similarity.desc())
+        .limit(1)
+    )
+
+
+async def save_extraction(
+    user_id: UUID,
+    capture_id: UUID,
+    extraction: DeadlineExtraction,
+    pages: dict[int, PageText],
+) -> list[UUID]:
+    """Turn model output into candidates: UTC times, bboxes, fingerprints and duplicate hints,
+    then DeadlineCaptured, in one transaction (AI.md 7.1)."""
+    today = utc_now().date()
+    async with transaction() as db:
+        capture = await db.scalar(
+            select(Capture)
+            .where(Capture.id == capture_id, Capture.user_id == user_id)
+            .with_for_update()
+        )
+        if capture is None or capture.status != CaptureStatus.extracting:
+            return []
+        user_tz = await auth_service.user_timezone(db, user_id)
+        known = await courses.course_briefs(db, user_id)
+        ids: list[UUID] = []
+        undated = 0
+        for found in extraction.candidates:
+            course = _pick_course(capture.course_id, found.course_hint, known)
+            tz = resolve_timezone(
+                found.timezone_text, course_tz=course.timezone if course else None, user_tz=user_tz
+            )
+            times = event_times(found, tz)
+            when = times.due_at or times.start_at
+            if when is None:
+                # ponytail: academic_events requires a date, so undated finds are dropped; a
+                # nullable-date candidate state would let the review screen ask for the date.
+                undated += 1
+                continue
+            notes = [n for n in (found.ambiguity, *times.notes) if n]
+            if not today - EARLIEST <= when.date() <= today + LATEST:
+                notes.append("The date is far from the current term.")
+                for key in ("start", "end", "due"):
+                    if key in times.confidence:
+                        times.confidence[key] = min(times.confidence[key], 0.5)
+            source = found.source.model_copy(update={"capture_id": capture_id})
+            if source.quote and source.page in pages:
+                box = locate_quote(source.quote, pages[source.page])
+                if box is None:  # keep the model's estimate, trust it less
+                    times.confidence["source"] = 0.5
+                else:
+                    source = source.model_copy(update={"bbox": box})
+            event = AcademicEvent(
+                id=new_id(),
+                user_id=user_id,
+                course_id=course.id if course else None,
+                capture_id=capture_id,
+                type=found.type,
+                title=found.title,
+                start_at=times.start_at,
+                end_at=times.end_at,
+                due_at=times.due_at,
+                all_day=times.all_day,
+                timezone=tz,
+                location=found.location,
+                weight_pct=found.weight_pct,
+                status=EventStatus.candidate,
+                fingerprint=fingerprint(
+                    course.code if course else None, found.type, found.title, local_day(when, tz)
+                ),
+                source=source,
+                field_confidence=times.confidence,
+                ambiguity="; ".join(notes)[:300] or None,
+            )
+            await _match(db, event, when)
+            db.add(event)
+            ids.append(event.id)
+        reason = None
+        if not ids:
+            reason = extraction.nothing_found_reason or (
+                "No dates could be read." if undated else "No deadlines found."
+            )
+        capture.status, capture.error_code, capture.nothing_found_reason = (
+            CaptureStatus.extracted,
+            None,
+            reason,
+        )
+        await db.flush()
+        payload = DeadlineCaptured(
+            capture_id=capture_id, candidate_ids=ids, nothing_found_reason=reason
+        )
+        await emit(
+            db, new_event(payload, aggregate_id=capture_id, user_id=user_id, actor=Actor.system)
+        )
+    return ids
+
+
+async def fail_extraction(user_id: UUID, capture_id: UUID, reason_code: str) -> None:
+    async with transaction() as db:
+        capture = await db.scalar(
+            select(Capture)
+            .where(Capture.id == capture_id, Capture.user_id == user_id)
+            .with_for_update()
+        )
+        if capture is None or capture.status != CaptureStatus.extracting:
+            return
+        capture.status, capture.error_code = CaptureStatus.failed, reason_code
+        payload = CaptureFailed(capture_id=capture_id, reason_code=reason_code)
+        await emit(
+            db, new_event(payload, aggregate_id=capture_id, user_id=user_id, actor=Actor.system)
+        )

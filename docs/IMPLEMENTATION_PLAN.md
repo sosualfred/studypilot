@@ -372,7 +372,40 @@ Acceptance
 - Text over 50,000 characters returns 422.
 
 ### P0-11 Deadline extraction workflow (3 h)
-- [ ] Done
+- [x] Done
+
+Notes
+- Pipeline:
+  - `capture/consumers.py`: `capture.extract_deadlines`, on the `llm` queue, runs these DBOS steps:
+    1. `start_extraction`: claims a `received` capture, sets it to `extracting` and builds the context.
+    2. `render_pages`: for PDFs, writes the page PNGs and text-layer JSON to fixed keys.
+    3. `run_structured`, with the durable `deadline_extractor`.
+    4. `save_candidates` or `fail_capture`.
+  - The prompt is assembled in the workflow body from stored objects, so a replay builds the same one. DBOS records step outputs, not inputs, so passing images and the extraction through steps costs nothing.
+  - Any exception after the claim fails the capture with a reason code, so a capture is never stuck in `extracting`. DBOS cancellation is a `BaseException` and passes through.
+- Context: today, timezone, course codes and titles, and term dates go in the user prompt, so the instructions stay cacheable. `deps` is `None`. Untrusted content is wrapped by `untrusted()`, which defuses `<untrusted_source` and `</untrusted_source` inside the content.
+- `capture/normalize.py` holds the pure parts (`ALGORITHMS.md` sections 1 and 8, golden cases in `tests/unit/test_capture_normalize.py`):
+  - timezone resolution
+  - UTC conversion with the DST flag
+  - all-day and "midnight" rules
+  - default exam durations
+  - title key and fingerprint
+- Model offsets on local times are dropped by the schema validator.
+- `capture/service.py` `save_extraction`, in one transaction:
+  - picks the course: the capture's course, else the model's `course_hint` matched against codes
+  - converts times
+  - checks the date window
+  - locates PDF quotes in the text layer (union of character boxes); a quote that isn't found keeps the model's bbox with source confidence 0.5
+  - fingerprints, and runs dedupe: a same-fingerprint confirmed event yields `supersedes_id` when a stated time, location or weight differs, otherwise `possible_duplicate_of`; failing that, a pg_trgm similarity match
+  - inserts the candidates, sets `extracted` (with `nothing_found_reason` when there are none) and emits `DeadlineCaptured`
+- Deviations, documented in `AI.md` section 7.1, `ALGORITHMS.md` section 8 and `INTEGRATIONS.md` section 3:
+  - out-of-window dates are kept with a note
+  - undated candidates are dropped (`ponytail:` comment; needs a nullable-date candidate state)
+  - change detection skips the title, which the fingerprint already covers, and fields the capture doesn't state
+- Endpoints: `POST /api/captures/{id}/retry` (202, or 409 unless failed) and `GET /api/captures/{id}/pages/{n}`. Their operationIds are `retryCapture` and `getCapturePage`.
+- Testing: `agent.override` uses context variables, which DBOS queue tasks don't inherit, and durable runs reject unregistered `Model` instances. So `tests/integration/test_extraction.py` fakes the model at `capture.consumers.run_structured` and runs the rest for real (DBOS, storage, Postgres, events).
+  - It covers every acceptance case: the golden UTC times, duplicates (fingerprint and trigram) plus a supersedes case, nothing found, failure then retry, the injection kept in the block with its closing tag defused, and PDF pages with quote bboxes.
+  - `run_structured` itself is covered by P0-08. The real model is exercised by the eval suite (P0-16).
 
 Read: `AI.md` sections 4.5, 6 (capture schemas) and 7.1; `INTEGRATIONS.md` section 3; `ALGORITHMS.md` sections 1 and 8.
 

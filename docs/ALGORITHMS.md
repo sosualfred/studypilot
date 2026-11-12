@@ -158,7 +158,7 @@ Matching a new candidate against the user's non-cancelled events:
 2. Same fingerprint: same event.
 3. Otherwise a possible duplicate when the type matches, the course matches (or either side is `_`), the dates are within 3 days, and the title trigram similarity is at least 0.6 (0.75 when a course is `_`). The confirm UI offers a merge, preselected when similarity is at least 0.85 and the dates are within 1 day.
 
-Change detection on confirmed events compares title, type, start, end, due, location and weight.
+Change detection on confirmed events compares title, type, start, end, due, location and weight. After a fingerprint match the course, type, normalized title and day are already equal, so a capture compares start, end, due, location and weight. A field the capture does not state is not a change.
 - From a capture (LLM source): create a candidate with `supersedes_id`. The user confirms, then `version += 1` and `DeadlineChanged` carries the diff.
 - From ICS (trusted source, when `ics_auto_confirm` is on): apply directly, `version += 1`, emit `DeadlineChanged` and notify.
 

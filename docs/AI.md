@@ -418,7 +418,7 @@ class ResourceScore(BaseModel):
 ### 7.1 Deadline extraction (Ph0)
 1. Load the capture. Prepare inputs (section 4.5).
 2. `deadline_extractor`. An empty list is valid when `nothing_found_reason` is set.
-3. Validate: dates within the term plus or minus 6 months, known types, weights from 0 to 100.
+3. Validate: dates within the term plus or minus 6 months, known types, weights from 0 to 100. Without known term dates, the window is 6 months back to 12 months ahead. A date outside it is kept with a note in `ambiguity` and date confidences capped at 0.5, because dropping a real exam is worse than showing one extra candidate. A candidate with no date at all is dropped, since `academic_events` needs one.
 4. Convert times (`ALGORITHMS.md` section 1), compute fingerprints, and match against existing events (section 8 there).
 5. Insert candidates and emit `DeadlineCaptured`, or emit `CaptureFailed` with a reason code.
 

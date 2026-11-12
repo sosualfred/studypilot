@@ -65,10 +65,10 @@
 | Input | Preparation | Sent to the model |
 |---|---|---|
 | Image (JPEG, PNG, WebP, HEIC) | Re-encode with Pillow (strips EXIF), long edge 2048 px max, store the re-encoded file | The image |
-| PDF (20 pages max) | Render each page with pypdfium2 at 150 DPI to `u/{user}/captures/{id}/pages/{n}.png`, and extract the text layer with character boxes | Page images plus per-page text, labeled `Page n` |
+| PDF (20 pages max) | Render each page with pypdfium2 at 150 DPI (long edge 2048 px or less) to `u/{user}/capture/{id}/pages/{n}.png`, and save the text layer with character boxes as `pages/{n}.json` | Page images plus per-page text, labeled `Page n` |
 | Text (50,000 characters max) | Normalize whitespace | The text in an untrusted block |
 
-- Context sent with every capture: today's date in the user's timezone, the timezone, the user's courses (code and title) and known term dates.
+- Context sent with every capture: today's date in the user's timezone, the timezone, the user's courses (code and title) and known term dates. It goes in the user prompt, not the instructions, so the instructions stay identical and cacheable.
 - PDF bbox: locate the returned `quote` in that page's text layer (normalized whitespace, case-insensitive) and union the character boxes into a normalized bbox. If the quote is not found, use the model's bbox and lower the confidence of the source field.
 - The pipeline is in `AI.md` section 7.1, and time conversion and dedupe are in `ALGORITHMS.md` sections 1 and 8.
 - The confirm UI shows the image or page with the bbox highlighted, per-field confidence (amber under 0.8), duplicate hints, and editable fields.
