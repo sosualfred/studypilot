@@ -1,14 +1,15 @@
-"""Courses, grading schemes, results and projections (API.md 3.3 and 4.1). Every query is
-scoped to the user; another user's course is a 404."""
+"""Courses, grading schemes, results, projections and topics (API.md 3.3, 4 and 4.1). Every
+query is scoped to the user; another user's course is a 404."""
 
 from collections import defaultdict
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,8 +22,16 @@ from studypilot.courses.events import (
     ResultDeleted,
     ResultRecorded,
     SchemeComponent,
+    TopicsUpdated,
 )
-from studypilot.courses.models import AssessmentResult, Course, GradeComponent, InstitutionProfile
+from studypilot.courses.models import (
+    AssessmentResult,
+    Course,
+    GradeComponent,
+    InstitutionProfile,
+    LearningObjective,
+    Topic,
+)
 from studypilot.courses.schemas import (
     Assumption,
     ComponentKind,
@@ -36,6 +45,11 @@ from studypilot.courses.schemas import (
     ResultPatch,
     TargetNeed,
     TermInfo,
+    TopicIn,
+    TopicOut,
+    TopicPatch,
+    TopicsIn,
+    TopicSource,
 )
 from studypilot.events import emit, new_event
 
@@ -524,3 +538,190 @@ def _target_component(
     if component_id is not None:
         raise _invalid("component_id", "is not a component of this course")
     return None
+
+
+# Topics (API.md 4, PRD CRS-6). Names are unique per course, ignoring case.
+TOPIC_ORDER = (Topic.week.asc().nulls_last(), Topic.position, Topic.name)
+
+
+@dataclass(frozen=True)
+class TopicBrief:
+    """A topic as other modules read it: tagging and suggestions (materials)."""
+
+    id: UUID
+    name: str
+    week: int | None
+    description: str | None
+    objectives: tuple[str, ...]
+
+
+async def _with_objectives(db: AsyncSession, rows: list[Topic]) -> list[tuple[Topic, list[str]]]:
+    if not rows:
+        return []
+    objectives: defaultdict[UUID, list[str]] = defaultdict(list)
+    query = (
+        select(LearningObjective)
+        .where(LearningObjective.topic_id.in_([t.id for t in rows]))
+        .order_by(LearningObjective.position)
+    )
+    for o in await db.scalars(query):
+        objectives[o.topic_id].append(o.text)
+    return [(t, objectives[t.id]) for t in rows]
+
+
+async def _course_topics(
+    db: AsyncSession, user_id: UUID, course_id: UUID
+) -> list[tuple[Topic, list[str]]]:
+    query = select(Topic).where(Topic.user_id == user_id, Topic.course_id == course_id)
+    return await _with_objectives(db, list(await db.scalars(query.order_by(*TOPIC_ORDER))))
+
+
+def _topic_out(row: Topic, objectives: list[str]) -> TopicOut:
+    return TopicOut(
+        id=row.id,
+        course_id=row.course_id,
+        name=row.name,
+        week=row.week,
+        description=row.description,
+        source=row.source,
+        objectives=objectives,
+    )
+
+
+async def list_topics(db: AsyncSession, user_id: UUID, course_id: UUID) -> list[TopicOut]:
+    """A course's topics by week, then in the order they were added."""
+    await get_course(db, user_id, course_id)
+    return [_topic_out(t, o) for t, o in await _course_topics(db, user_id, course_id)]
+
+
+async def topic_briefs(db: AsyncSession, user_id: UUID, course_id: UUID) -> list[TopicBrief]:
+    """A course's topics in display order, for the caller's own course check."""
+    return [
+        TopicBrief(t.id, t.name, t.week, t.description, tuple(o))
+        for t, o in await _course_topics(db, user_id, course_id)
+    ]
+
+
+async def lock_topics(db: AsyncSession, user_id: UUID, topic_ids: Collection[UUID]) -> set[UUID]:
+    """Those of `topic_ids` that still exist, locked against deletion until the transaction
+    ends, so the caller can insert rows that reference them."""
+    if not topic_ids:
+        return set()
+    query = (
+        select(Topic.id)
+        .where(Topic.user_id == user_id, Topic.id.in_(topic_ids))
+        .with_for_update(read=True, key_share=True)  # FOR KEY SHARE: a delete waits
+    )
+    return set(await db.scalars(query))
+
+
+async def insert_topics(
+    db: AsyncSession,
+    user_id: UUID,
+    course_id: UUID,
+    topics: Sequence[TopicIn],
+    source: TopicSource,
+) -> list[Topic]:
+    """Add topics after the course's last one, with their objectives, and emit TopicsUpdated.
+    The caller has checked the names."""
+    last = await db.scalar(select(func.max(Topic.position)).where(Topic.course_id == course_id))
+    rows = [
+        Topic(
+            user_id=user_id,
+            course_id=course_id,
+            name=t.name,
+            week=t.week,
+            description=t.description,
+            position=(-1 if last is None else last) + 1 + i,
+            source=source,
+        )
+        for i, t in enumerate(topics)
+    ]
+    db.add_all(rows)
+    await db.flush()
+    db.add_all(
+        LearningObjective(user_id=user_id, topic_id=row.id, text=text, position=j)
+        for row, t in zip(rows, topics, strict=True)
+        for j, text in enumerate(t.objectives)
+    )
+    if rows:
+        added = [r.name for r in rows]
+        event = TopicsUpdated(course_id=course_id, added=added, removed=[], renamed=[])
+        await emit(db, new_event(event, aggregate_id=course_id, user_id=user_id))
+    return rows
+
+
+async def add_topics(
+    db: AsyncSession, user_id: UUID, course_id: UUID, data: TopicsIn
+) -> list[TopicOut]:
+    """Create topics. A name the course already has, or one the request repeats, is a 422."""
+    async with db.begin():
+        await get_course(db, user_id, course_id)
+        seen = {t.name.lower() for t, _ in await _course_topics(db, user_id, course_id)}
+        errors: list[FieldError] = []
+        for i, t in enumerate(data.topics):
+            if t.name.lower() in seen:
+                errors.append(FieldError(field=f"topics.{i}.name", message="already exists"))
+            seen.add(t.name.lower())
+        if errors:
+            raise ValidationFailed(errors=errors)
+        rows = await insert_topics(db, user_id, course_id, data.topics, TopicSource(data.source))
+    return [_topic_out(r, t.objectives) for r, t in zip(rows, data.topics, strict=True)]
+
+
+async def _topic(db: AsyncSession, user_id: UUID, topic_id: UUID) -> Topic:
+    row = await db.scalar(
+        select(Topic)
+        .join(Course, Course.id == Topic.course_id)
+        .where(Topic.id == topic_id, Topic.user_id == user_id, Course.archived_at.is_(None))
+    )
+    if row is None:
+        raise NotFound("Topic not found.")
+    return row
+
+
+async def update_topic(
+    db: AsyncSession, user_id: UUID, topic_id: UUID, patch: TopicPatch
+) -> TopicOut:
+    """A rename emits TopicsUpdated; chunks keep their tags, since the topic ID stays."""
+    changes: dict[str, Any] = patch.model_dump(exclude_unset=True)
+    for required in ("name", "objectives"):
+        if required in changes and changes[required] is None:
+            raise _invalid(required, "cannot be null")
+    async with db.begin():
+        row = await _topic(db, user_id, topic_id)
+        old, name = row.name, changes.pop("name", row.name)
+        if name.lower() != old.lower():
+            taken = await db.scalar(
+                select(Topic.id).where(
+                    Topic.course_id == row.course_id, func.lower(Topic.name) == name.lower()
+                )
+            )
+            if taken is not None:
+                raise _invalid("name", "already exists")
+        objectives: list[str] | None = changes.pop("objectives", None)
+        for field, value in {"name": name, **changes}.items():
+            setattr(row, field, value)
+        if objectives is not None:
+            await db.execute(delete(LearningObjective).where(LearningObjective.topic_id == row.id))
+            db.add_all(
+                LearningObjective(user_id=user_id, topic_id=row.id, text=text, position=j)
+                for j, text in enumerate(objectives)
+            )
+        if name != old:
+            event = TopicsUpdated(
+                course_id=row.course_id, added=[], removed=[], renamed=[(old, name)]
+            )
+            await emit(db, new_event(event, aggregate_id=row.course_id, user_id=user_id))
+        await db.flush()
+        [(_, current)] = await _with_objectives(db, [row])
+    return _topic_out(row, current)
+
+
+async def delete_topic(db: AsyncSession, user_id: UUID, topic_id: UUID) -> None:
+    """Deletes the topic with its objectives and chunk tags (database cascades)."""
+    async with db.begin():
+        row = await _topic(db, user_id, topic_id)
+        await db.delete(row)
+        event = TopicsUpdated(course_id=row.course_id, added=[], removed=[row.name], renamed=[])
+        await emit(db, new_event(event, aggregate_id=row.course_id, user_id=user_id))

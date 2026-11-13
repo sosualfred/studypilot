@@ -148,7 +148,7 @@ Phase is when the event first exists. Consumers listed as "UI" only drive SSE in
 | OutlineFailed | courses workflow | UI | extraction_id, course_id, reason (a reason code, as for CaptureFailed) | MVP |
 | OutlineConfirmed | courses | capture.create_events_from_outline | extraction_id, course_id, events (type, title, start_at, end_at, due_at, all_day, timezone, location, weight_pct; UTC) | MVP |
 | GradingSchemeSet | courses | planning (priority inputs), UI | course_id, components (id, kind, weight_pct, item_count, drop_lowest, is_bonus) | MVP |
-| TopicsUpdated | courses | materials.retag_new_topics, UI | course_id, added (names), removed (names), renamed ([old, new] pairs) | MVP |
+| TopicsUpdated | courses (outline confirm, topic API) | materials.retag_new_topics (tags the course's chunks with the added topics only), UI | course_id, added (names), removed (names), renamed ([old, new] pairs) | MVP |
 | ResultRecorded | courses | learning.mastery (when topic-mapped), planning, UI | result_id, course_id, component_id, item_index, score, max_score; per_question (label, points, max, topic_ids) arrives with graded exams (V1) as an optional field. An edit emits it again; consumers keep the latest per result_id | MVP |
 | ResultDeleted | courses | learning.mastery, planning, UI | result_id, course_id, component_id | MVP |
 | ConventionNoteAdded | courses (manual or from dispute) | practice.recheck_items_for_convention, UI | course_id, note_id, rule, scope | MVP |
@@ -174,9 +174,10 @@ Phase is when the event first exists. Consumers listed as "UI" only drive SSE in
 | Event | Producer | Consumers | Key payload | Phase |
 |---|---|---|---|---|
 | MaterialUploaded | materials API | materials.ingest (queue `ingest`) | material_id, course_id, kind, mime | MVP |
-| MaterialIndexed | materials workflow | UI | material_id, course_id, chunk_count, topic_ids (empty until M-06 tagging) | MVP |
+| MaterialIndexed | materials workflow | UI | material_id, course_id, chunk_count, topic_ids (the topics its chunks are tagged with, M-06) | MVP |
 | MaterialFailed | materials workflow | UI | material_id, course_id, reason_code (`parse_failed` or `error`) | MVP |
 | AssignmentSubmitted | materials API | UI (integrity mode reads status directly) | material_id, course_id | MVP |
+| ChunksTagged | materials.retag_new_topics | UI | course_id, topic_ids (the topics just added), chunk_count (chunks tagged with one of them) | MVP |
 | NotesRequested | materials API | materials.generate_notes | request_id, topic_id | MVP |
 | NotesGenerated | materials workflow | UI | note_id, topic_id | MVP |
 

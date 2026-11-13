@@ -1,16 +1,17 @@
-"""Ingestion (INTEGRATIONS.md 6): claim an upload, parse it, then embed and insert its chunks
-in one transaction with MaterialIndexed. The DBOS workflow is in consumers.py."""
+"""Ingestion (INTEGRATIONS.md 6): claim an upload, parse it, embed and insert its chunks, then
+save their topic tags and mark it indexed with MaterialIndexed. The DBOS workflow is in
+consumers.py."""
 
 import asyncio
 import multiprocessing
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from itertools import groupby
 from pathlib import Path
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from studypilot.ai.embeddings import count_tokens, embed_passages
 from studypilot.core.db import transaction
@@ -35,6 +36,7 @@ from studypilot.materials.parsing import (
     pieces,
     transcript_drafts,
 )
+from studypilot.materials.tagging import Tag, insert_tags, material_topics
 
 CHUNK_KIND = {
     MaterialKind.assignment: ChunkKind.assignment,
@@ -116,15 +118,17 @@ def with_transcript(
     return sorted([*(d for d in drafts if d.page_no != page), *new], key=lambda d: d.page_no or 0)
 
 
-async def index(job: IngestJob, drafts: list[ChunkDraft]) -> int:
-    """Embed, then in one transaction insert the chunks, mark the material indexed and emit
-    MaterialIndexed. A replay finds it indexed and changes nothing."""
+async def store(job: IngestJob, drafts: list[ChunkDraft]) -> int:
+    """Embed, then insert the chunks in place of any a failed attempt left. The material stays
+    ingesting until `finish`: committing the chunks first means a topic added meanwhile is
+    tagged either by this workflow or by retag_new_topics."""
     texts = [d.text for d in drafts]
     vectors = await asyncio.to_thread(isolated, embed_passages, texts) if drafts else []
     async with transaction() as db:
         row = await db.get_one(Material, job.material_id, with_for_update=True)
-        if row.status == MaterialStatus.indexed:
+        if row.status == MaterialStatus.indexed:  # a replay; never touch indexed chunks
             return len(drafts)
+        await db.execute(delete(Chunk).where(Chunk.material_id == job.material_id))
         kind = CHUNK_KIND.get(job.kind, ChunkKind.content)
         db.add_all(
             Chunk(
@@ -144,16 +148,31 @@ async def index(job: IngestJob, drafts: list[ChunkDraft]) -> int:
             )
             for i, (d, v) in enumerate(zip(drafts, vectors, strict=True))
         )
+    return len(drafts)
+
+
+async def finish(job: IngestJob, chunk_count: int, tags: Sequence[Tag]) -> list[UUID]:
+    """In one transaction: the chunks' tags, the material indexed, and MaterialIndexed with the
+    topics its chunks cover. A replay finds it indexed and changes nothing."""
+    async with transaction() as db:
+        row = await db.get_one(Material, job.material_id, with_for_update=True)
+        if row.status == MaterialStatus.indexed:
+            return await material_topics(db, job.material_id)
+        await insert_tags(db, job.user_id, tags)
+        topic_ids = await material_topics(db, job.material_id)
         row.status, row.error_code, row.parser_version = (
             MaterialStatus.indexed,
             None,
             parser_version(),
         )
         event = MaterialIndexed(
-            material_id=job.material_id, course_id=job.course_id, chunk_count=len(drafts)
+            material_id=job.material_id,
+            course_id=job.course_id,
+            chunk_count=chunk_count,
+            topic_ids=topic_ids,
         )
         await emit(db, new_event(event, aggregate_id=job.material_id, user_id=job.user_id))
-    return len(drafts)
+    return topic_ids
 
 
 async def fail(job: IngestJob, reason: str) -> None:

@@ -1,4 +1,4 @@
-"""Courses (API.md 3.3), grading schemes, results and projections (API.md 4.1)."""
+"""Courses (API.md 3.3), grading schemes, results and projections (API.md 4.1), topics."""
 
 from decimal import Decimal
 from typing import Annotated
@@ -26,6 +26,9 @@ from studypilot.courses.schemas import (
     ResultIn,
     ResultOut,
     ResultPatch,
+    TopicOut,
+    TopicPatch,
+    TopicsIn,
 )
 
 router = APIRouter(tags=["courses"])
@@ -120,6 +123,35 @@ async def get_projection(
         assume_pct=assume_pct,
         component_id=component_id,
     )
+
+
+@router.get("/courses/{course_id}/topics")
+async def list_topics(auth: CurrentUser, course_id: UUID, db: DB) -> list[TopicOut]:
+    """The topic map: by week, then in the order the topics were added."""
+    async with db.begin():
+        return await service.list_topics(db, auth.user.id, course_id)
+
+
+@router.post("/courses/{course_id}/topics", status_code=201)
+async def create_topics(
+    auth: CurrentUser, course_id: UUID, data: TopicsIn, db: DB
+) -> list[TopicOut]:
+    """Add topics (TopicsUpdated). The course's chunks are then tagged with them in the
+    background. 422 for a name the course has or the request repeats, ignoring case."""
+    return await service.add_topics(db, auth.user.id, course_id, data)
+
+
+@router.patch("/topics/{topic_id}")
+async def update_topic(auth: CurrentUser, topic_id: UUID, patch: TopicPatch, db: DB) -> TopicOut:
+    """A rename emits TopicsUpdated. `objectives` replaces the list."""
+    return await service.update_topic(db, auth.user.id, topic_id, patch)
+
+
+@router.delete("/topics/{topic_id}", status_code=204)
+async def delete_topic(auth: CurrentUser, topic_id: UUID, db: DB) -> Response:
+    """Deletes the topic, its objectives and its chunk tags (TopicsUpdated)."""
+    await service.delete_topic(db, auth.user.id, topic_id)
+    return Response(status_code=204)
 
 
 OUTLINE_BODY = {

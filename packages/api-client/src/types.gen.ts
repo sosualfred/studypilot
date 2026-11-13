@@ -1346,6 +1346,30 @@ export type ProjectionOut = {
 };
 
 /**
+ * ProposedTopic
+ *
+ * A suggestion the user reviews; the same shape as a topic they create.
+ */
+export type ProposedTopic = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Week
+     */
+    week?: number | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Objectives
+     */
+    objectives?: Array<string>;
+};
+
+/**
  * QuietHours
  */
 export type QuietHoursInput = {
@@ -1711,6 +1735,44 @@ export type TargetNeed = {
 };
 
 /**
+ * TopicChunkCount
+ */
+export type TopicChunkCount = {
+    /**
+     * Topic Id
+     */
+    topic_id: string;
+    /**
+     * Chunk Count
+     */
+    chunk_count: number;
+};
+
+/**
+ * TopicCoverageOut
+ *
+ * Tagging of the chunks of the course's indexed, unarchived materials.
+ */
+export type TopicCoverageOut = {
+    /**
+     * Chunk Count
+     */
+    chunk_count: number;
+    /**
+     * Tagged Count
+     */
+    tagged_count: number;
+    /**
+     * Topics
+     */
+    topics: Array<TopicChunkCount>;
+    /**
+     * Untagged
+     */
+    untagged: Array<UntaggedChunk>;
+};
+
+/**
  * TopicDraft
  */
 export type TopicDraft = {
@@ -1752,6 +1814,127 @@ export type TopicIn = {
      * Objectives
      */
     objectives?: Array<string>;
+};
+
+/**
+ * TopicOut
+ */
+export type TopicOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Course Id
+     */
+    course_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Week
+     */
+    week: number | null;
+    /**
+     * Description
+     */
+    description: string | null;
+    source: TopicSource;
+    /**
+     * Objectives
+     */
+    objectives: Array<string>;
+};
+
+/**
+ * TopicPatch
+ *
+ * Omitted fields stay as they are; null clears `week` or `description`. `objectives`
+ * replaces the list.
+ */
+export type TopicPatch = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Week
+     */
+    week?: number | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Objectives
+     */
+    objectives?: Array<string> | null;
+};
+
+/**
+ * TopicSource
+ */
+export type TopicSource = 'outline' | 'headings' | 'manual';
+
+/**
+ * TopicSuggestionsOut
+ */
+export type TopicSuggestionsOut = {
+    /**
+     * Topics
+     */
+    topics: Array<ProposedTopic>;
+};
+
+/**
+ * TopicsIn
+ *
+ * New topics for a course. `headings` marks ones kept from topic suggestions.
+ */
+export type TopicsIn = {
+    /**
+     * Topics
+     */
+    topics: Array<TopicIn>;
+    /**
+     * Source
+     */
+    source?: 'manual' | 'headings';
+};
+
+/**
+ * UntaggedChunk
+ */
+export type UntaggedChunk = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Material Id
+     */
+    material_id: string;
+    /**
+     * Material Title
+     */
+    material_title: string;
+    /**
+     * Page No
+     */
+    page_no: number | null;
+    /**
+     * Slide No
+     */
+    slide_no: number | null;
+    /**
+     * Heading Path
+     */
+    heading_path: Array<string>;
+    /**
+     * Preview
+     */
+    preview: string;
 };
 
 /**
@@ -2516,6 +2699,130 @@ export type GetProjectionResponses = {
 
 export type GetProjectionResponse = GetProjectionResponses[keyof GetProjectionResponses];
 
+export type ListTopicsData = {
+    body?: never;
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/courses/{course_id}/topics';
+};
+
+export type ListTopicsErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type ListTopicsError = ListTopicsErrors[keyof ListTopicsErrors];
+
+export type ListTopicsResponses = {
+    /**
+     * Response List Topics
+     *
+     * Successful Response
+     */
+    200: Array<TopicOut>;
+};
+
+export type ListTopicsResponse = ListTopicsResponses[keyof ListTopicsResponses];
+
+export type CreateTopicsData = {
+    body: TopicsIn;
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/courses/{course_id}/topics';
+};
+
+export type CreateTopicsErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type CreateTopicsError = CreateTopicsErrors[keyof CreateTopicsErrors];
+
+export type CreateTopicsResponses = {
+    /**
+     * Response Create Topics
+     *
+     * Successful Response
+     */
+    201: Array<TopicOut>;
+};
+
+export type CreateTopicsResponse = CreateTopicsResponses[keyof CreateTopicsResponses];
+
+export type DeleteTopicData = {
+    body?: never;
+    path: {
+        /**
+         * Topic Id
+         */
+        topic_id: string;
+    };
+    query?: never;
+    url: '/api/topics/{topic_id}';
+};
+
+export type DeleteTopicErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type DeleteTopicError = DeleteTopicErrors[keyof DeleteTopicErrors];
+
+export type DeleteTopicResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteTopicResponse = DeleteTopicResponses[keyof DeleteTopicResponses];
+
+export type UpdateTopicData = {
+    body: TopicPatch;
+    path: {
+        /**
+         * Topic Id
+         */
+        topic_id: string;
+    };
+    query?: never;
+    url: '/api/topics/{topic_id}';
+};
+
+export type UpdateTopicErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type UpdateTopicError = UpdateTopicErrors[keyof UpdateTopicErrors];
+
+export type UpdateTopicResponses = {
+    /**
+     * Successful Response
+     */
+    200: TopicOut;
+};
+
+export type UpdateTopicResponse = UpdateTopicResponses[keyof UpdateTopicResponses];
+
 export type UploadOutlineData = {
     body: {
         file: Blob | File;
@@ -3206,6 +3513,66 @@ export type GetMaterialFileResponses = {
      */
     200: unknown;
 };
+
+export type SuggestTopicsData = {
+    body?: never;
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/courses/{course_id}/topics:suggest';
+};
+
+export type SuggestTopicsErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type SuggestTopicsError = SuggestTopicsErrors[keyof SuggestTopicsErrors];
+
+export type SuggestTopicsResponses = {
+    /**
+     * Successful Response
+     */
+    200: TopicSuggestionsOut;
+};
+
+export type SuggestTopicsResponse = SuggestTopicsResponses[keyof SuggestTopicsResponses];
+
+export type GetTopicCoverageData = {
+    body?: never;
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/courses/{course_id}/topic-coverage';
+};
+
+export type GetTopicCoverageErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetTopicCoverageError = GetTopicCoverageErrors[keyof GetTopicCoverageErrors];
+
+export type GetTopicCoverageResponses = {
+    /**
+     * Successful Response
+     */
+    200: TopicCoverageOut;
+};
+
+export type GetTopicCoverageResponse = GetTopicCoverageResponses[keyof GetTopicCoverageResponses];
 
 export type GetUsageData = {
     body?: never;

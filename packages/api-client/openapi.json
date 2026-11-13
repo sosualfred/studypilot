@@ -1001,6 +1001,199 @@
         }
       }
     },
+    "/api/courses/{course_id}/topics": {
+      "get": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "List Topics",
+        "description": "The topic map: by week, then in the order the topics were added.",
+        "operationId": "list_topics",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TopicOut"
+                  },
+                  "title": "Response List Topics"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Create Topics",
+        "description": "Add topics (TopicsUpdated). The course's chunks are then tagged with them in the\nbackground. 422 for a name the course has or the request repeats, ignoring case.",
+        "operationId": "create_topics",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopicsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TopicOut"
+                  },
+                  "title": "Response Create Topics"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/topics/{topic_id}": {
+      "patch": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Update Topic",
+        "description": "A rename emits TopicsUpdated. `objectives` replaces the list.",
+        "operationId": "update_topic",
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Topic Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopicPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Delete Topic",
+        "description": "Deletes the topic, its objectives and its chunk tags (TopicsUpdated).",
+        "operationId": "delete_topic",
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Topic Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/courses/{course_id}/outline": {
       "post": {
         "tags": [
@@ -2155,6 +2348,94 @@
         "responses": {
           "200": {
             "description": "Successful Response"
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses/{course_id}/topics:suggest": {
+      "post": {
+        "tags": [
+          "materials"
+        ],
+        "summary": "Suggest Topics",
+        "description": "Topics proposed from the headings of the course's indexed materials, for the user to\nreview. Nothing is saved, and names the course has are left out. 409 before a material is\nindexed, 402 when the budget is spent, 503 when the model fails.",
+        "operationId": "suggest_topics",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicSuggestionsOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses/{course_id}/topic-coverage": {
+      "get": {
+        "tags": [
+          "materials"
+        ],
+        "summary": "Get Topic Coverage",
+        "description": "How the chunks of the course's indexed materials are tagged: the counts, chunks per topic\n(a topic missing here has no material yet) and the first 100 untagged chunks.",
+        "operationId": "get_topic_coverage",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicCoverageOut"
+                }
+              }
+            }
           },
           "default": {
             "description": "RFC 9457 problem details",
@@ -5137,6 +5418,54 @@
         ],
         "title": "ProjectionOut"
       },
+      "ProposedTopic": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Name"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 30.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "objectives": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Objectives",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ProposedTopic",
+        "description": "A suggestion the user reviews; the same shape as a topic they create."
+      },
       "QuietHours-Input": {
         "properties": {
           "start": {
@@ -5876,6 +6205,60 @@
         "title": "TargetNeed",
         "description": "The average needed on one component for the target, the rest at the assumed averages."
       },
+      "TopicChunkCount": {
+        "properties": {
+          "topic_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Topic Id"
+          },
+          "chunk_count": {
+            "type": "integer",
+            "title": "Chunk Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "topic_id",
+          "chunk_count"
+        ],
+        "title": "TopicChunkCount"
+      },
+      "TopicCoverageOut": {
+        "properties": {
+          "chunk_count": {
+            "type": "integer",
+            "title": "Chunk Count"
+          },
+          "tagged_count": {
+            "type": "integer",
+            "title": "Tagged Count"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicChunkCount"
+            },
+            "type": "array",
+            "title": "Topics"
+          },
+          "untagged": {
+            "items": {
+              "$ref": "#/components/schemas/UntaggedChunk"
+            },
+            "type": "array",
+            "title": "Untagged"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chunk_count",
+          "tagged_count",
+          "topics",
+          "untagged"
+        ],
+        "title": "TopicCoverageOut",
+        "description": "Tagging of the chunks of the course's indexed, unarchived materials."
+      },
       "TopicDraft": {
         "properties": {
           "name": {
@@ -5974,6 +6357,246 @@
           "name"
         ],
         "title": "TopicIn"
+      },
+      "TopicOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Course Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "source": {
+            "$ref": "#/components/schemas/TopicSource"
+          },
+          "objectives": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Objectives"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "course_id",
+          "name",
+          "week",
+          "description",
+          "source",
+          "objectives"
+        ],
+        "title": "TopicOut"
+      },
+      "TopicPatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 30.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "objectives": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objectives"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TopicPatch",
+        "description": "Omitted fields stay as they are; null clears `week` or `description`. `objectives`\nreplaces the list."
+      },
+      "TopicSource": {
+        "type": "string",
+        "enum": [
+          "outline",
+          "headings",
+          "manual"
+        ],
+        "title": "TopicSource"
+      },
+      "TopicSuggestionsOut": {
+        "properties": {
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedTopic"
+            },
+            "type": "array",
+            "title": "Topics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "topics"
+        ],
+        "title": "TopicSuggestionsOut"
+      },
+      "TopicsIn": {
+        "properties": {
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicIn"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Topics"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "headings"
+            ],
+            "title": "Source",
+            "default": "manual"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "topics"
+        ],
+        "title": "TopicsIn",
+        "description": "New topics for a course. `headings` marks ones kept from topic suggestions."
+      },
+      "UntaggedChunk": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "material_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Material Id"
+          },
+          "material_title": {
+            "type": "string",
+            "title": "Material Title"
+          },
+          "page_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page No"
+          },
+          "slide_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slide No"
+          },
+          "heading_path": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Heading Path"
+          },
+          "preview": {
+            "type": "string",
+            "title": "Preview"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "material_id",
+          "material_title",
+          "page_no",
+          "slide_no",
+          "heading_path",
+          "preview"
+        ],
+        "title": "UntaggedChunk"
       },
       "UsageOut": {
         "properties": {

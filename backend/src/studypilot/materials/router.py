@@ -1,4 +1,4 @@
-"""Materials routes (API.md 4)."""
+"""Materials routes (API.md 4): materials, topic suggestions and topic coverage."""
 
 from enum import StrEnum
 from typing import Annotated
@@ -14,7 +14,12 @@ from studypilot.core.errors import FieldError, NotFound, ValidationFailed
 from studypilot.core.uploads import capped_request
 from studypilot.materials import service
 from studypilot.materials.models import AssignmentStatus, MaterialKind
-from studypilot.materials.schemas import MaterialOut, MaterialPatch
+from studypilot.materials.schemas import (
+    MaterialOut,
+    MaterialPatch,
+    TopicCoverageOut,
+    TopicSuggestionsOut,
+)
 from studypilot.materials.uploads import MATERIAL_MAX_BYTES
 from studypilot.storage.http import stream_object
 
@@ -133,3 +138,20 @@ async def get_material_file(
     if row.page_count is None or page > row.page_count:
         raise NotFound("No such page.")
     return await stream_object(service.page_key(auth.user.id, row.id, page, "png"), "image/png")
+
+
+@router.post("/courses/{course_id}/topics:suggest")
+async def suggest_topics(auth: CurrentUser, course_id: UUID, db: DB) -> TopicSuggestionsOut:
+    """Topics proposed from the headings of the course's indexed materials, for the user to
+    review. Nothing is saved, and names the course has are left out. 409 before a material is
+    indexed, 402 when the budget is spent, 503 when the model fails."""
+    ratelimit.hit(ratelimit.AI, "ai", str(auth.user.id))
+    return TopicSuggestionsOut(topics=await service.suggest_topics(db, auth.user.id, course_id))
+
+
+@router.get("/courses/{course_id}/topic-coverage")
+async def get_topic_coverage(auth: CurrentUser, course_id: UUID, db: DB) -> TopicCoverageOut:
+    """How the chunks of the course's indexed materials are tagged: the counts, chunks per topic
+    (a topic missing here has no material yet) and the first 100 untagged chunks."""
+    async with db.begin():
+        return await service.topic_coverage(db, auth.user.id, course_id)

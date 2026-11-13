@@ -31,9 +31,8 @@ from studypilot.courses.events import (
     OutlineExtracted,
     OutlineFailed,
     OutlineSubmitted,
-    TopicsUpdated,
 )
-from studypilot.courses.models import LearningObjective, OutlineRecord, Topic
+from studypilot.courses.models import OutlineRecord
 from studypilot.courses.schemas import (
     GradingSchemeIn,
     OutlineConfirmIn,
@@ -243,35 +242,14 @@ async def _add_topics(
     """New topics, with their objectives; names match case-insensitively."""
     # ponytail: a topic that exists keeps its week, description and objectives; editing
     # topics is the topic map's job (CRS-6).
-    known = {
-        t.name.lower(): t
-        for t in await db.scalars(
-            select(Topic).where(Topic.user_id == user_id, Topic.course_id == course_id)
-        )
-    }
-    added: list[str] = []
+    known = {t.name.lower() for t in await service.topic_briefs(db, user_id, course_id)}
+    new: list[TopicIn] = []
     for t in topics:
-        if t.name.lower() in known:
-            continue
-        row = Topic(
-            user_id=user_id,
-            course_id=course_id,
-            name=t.name,
-            week=t.week,
-            description=t.description,
-            position=len(known),
-            source=TopicSource.outline,
-        )
-        db.add(row)
-        await db.flush()
-        known[t.name.lower()] = row
-        added.append(t.name)
-        for i, text in enumerate(t.objectives):
-            db.add(LearningObjective(user_id=user_id, topic_id=row.id, text=text, position=i))
-    if added:
-        event = TopicsUpdated(course_id=course_id, added=added, removed=[], renamed=[])
-        await emit(db, new_event(event, aggregate_id=course_id, user_id=user_id))
-    return added
+        if t.name.lower() not in known:
+            known.add(t.name.lower())
+            new.append(t)
+    rows = await service.insert_topics(db, user_id, course_id, new, TopicSource.outline)
+    return [r.name for r in rows]
 
 
 async def confirm_outline(

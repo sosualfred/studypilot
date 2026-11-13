@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { archiveCourse, archiveMaterial, calendarCallback, calendarConnect, calendarDisconnect, cancelAcademicEvent, confirmCapture, confirmOutline, createAcademicEvent, createCapture, createCourse, createCredit, deleteResult, getCalendarStatus, getCapture, getCaptureFile, getCapturePage, getCredits, getCsrfToken, getGradingScheme, getMaterial, getMaterialFile, getMe, getOutline, getProjection, getSemesterOverview, getUsage, googleCallback, googleLogin, health, listAcademicEvents, listCaptures, listCourses, listMaterials, listResults, logout, logoutAll, type Options, readSettings, ready, recordResult, retryCapture, retryMaterial, setGradingScheme, streamEvents, updateAcademicEvent, updateCourse, updateMaterial, updateResult, updateSettings, uploadMaterial, uploadOutline } from '../sdk.gen';
-import type { ArchiveCourseData, ArchiveCourseError, ArchiveCourseResponse, ArchiveMaterialData, ArchiveMaterialError, ArchiveMaterialResponse, CalendarCallbackData, CalendarCallbackError, CalendarCallbackResponse, CalendarConnectData, CalendarConnectError, CalendarConnectResponse, CalendarDisconnectData, CalendarDisconnectError, CalendarDisconnectResponse, CancelAcademicEventData, CancelAcademicEventError, CancelAcademicEventResponse, ConfirmCaptureData, ConfirmCaptureError, ConfirmCaptureResponse, ConfirmOutlineData, ConfirmOutlineError, ConfirmOutlineResponse, CreateAcademicEventData, CreateAcademicEventError, CreateAcademicEventResponse, CreateCaptureData, CreateCaptureError, CreateCaptureResponse, CreateCourseData, CreateCourseError, CreateCourseResponse, CreateCreditData, CreateCreditError, CreateCreditResponse, DeleteResultData, DeleteResultError, DeleteResultResponse, GetCalendarStatusData, GetCalendarStatusError, GetCalendarStatusResponse, GetCaptureData, GetCaptureError, GetCaptureFileData, GetCaptureFileError, GetCapturePageData, GetCapturePageError, GetCaptureResponse, GetCreditsData, GetCreditsError, GetCreditsResponse, GetCsrfTokenData, GetCsrfTokenError, GetCsrfTokenResponse, GetGradingSchemeData, GetGradingSchemeError, GetGradingSchemeResponse, GetMaterialData, GetMaterialError, GetMaterialFileData, GetMaterialFileError, GetMaterialResponse, GetMeData, GetMeError, GetMeResponse, GetOutlineData, GetOutlineError, GetOutlineResponse, GetProjectionData, GetProjectionError, GetProjectionResponse, GetSemesterOverviewData, GetSemesterOverviewError, GetSemesterOverviewResponse, GetUsageData, GetUsageError, GetUsageResponse, GoogleCallbackData, GoogleCallbackError, GoogleCallbackResponse, GoogleLoginData, GoogleLoginError, GoogleLoginResponse, HealthData, HealthError, HealthResponse, ListAcademicEventsData, ListAcademicEventsError, ListAcademicEventsResponse, ListCapturesData, ListCapturesError, ListCapturesResponse, ListCoursesData, ListCoursesError, ListCoursesResponse, ListMaterialsData, ListMaterialsError, ListMaterialsResponse, ListResultsData, ListResultsError, ListResultsResponse, LogoutAllData, LogoutAllError, LogoutAllResponse, LogoutData, LogoutError, LogoutResponse, ReadSettingsData, ReadSettingsError, ReadSettingsResponse, ReadyData, ReadyError, RecordResultData, RecordResultError, RecordResultResponse, RetryCaptureData, RetryCaptureError, RetryCaptureResponse, RetryMaterialData, RetryMaterialError, RetryMaterialResponse, SetGradingSchemeData, SetGradingSchemeError, SetGradingSchemeResponse, StreamEventsData, StreamEventsError, UpdateAcademicEventData, UpdateAcademicEventError, UpdateAcademicEventResponse, UpdateCourseData, UpdateCourseError, UpdateCourseResponse, UpdateMaterialData, UpdateMaterialError, UpdateMaterialResponse, UpdateResultData, UpdateResultError, UpdateResultResponse, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse, UploadMaterialData, UploadMaterialError, UploadMaterialResponse, UploadOutlineData, UploadOutlineError, UploadOutlineResponse } from '../types.gen';
+import { archiveCourse, archiveMaterial, calendarCallback, calendarConnect, calendarDisconnect, cancelAcademicEvent, confirmCapture, confirmOutline, createAcademicEvent, createCapture, createCourse, createCredit, createTopics, deleteResult, deleteTopic, getCalendarStatus, getCapture, getCaptureFile, getCapturePage, getCredits, getCsrfToken, getGradingScheme, getMaterial, getMaterialFile, getMe, getOutline, getProjection, getSemesterOverview, getTopicCoverage, getUsage, googleCallback, googleLogin, health, listAcademicEvents, listCaptures, listCourses, listMaterials, listResults, listTopics, logout, logoutAll, type Options, readSettings, ready, recordResult, retryCapture, retryMaterial, setGradingScheme, streamEvents, suggestTopics, updateAcademicEvent, updateCourse, updateMaterial, updateResult, updateSettings, updateTopic, uploadMaterial, uploadOutline } from '../sdk.gen';
+import type { ArchiveCourseData, ArchiveCourseError, ArchiveCourseResponse, ArchiveMaterialData, ArchiveMaterialError, ArchiveMaterialResponse, CalendarCallbackData, CalendarCallbackError, CalendarCallbackResponse, CalendarConnectData, CalendarConnectError, CalendarConnectResponse, CalendarDisconnectData, CalendarDisconnectError, CalendarDisconnectResponse, CancelAcademicEventData, CancelAcademicEventError, CancelAcademicEventResponse, ConfirmCaptureData, ConfirmCaptureError, ConfirmCaptureResponse, ConfirmOutlineData, ConfirmOutlineError, ConfirmOutlineResponse, CreateAcademicEventData, CreateAcademicEventError, CreateAcademicEventResponse, CreateCaptureData, CreateCaptureError, CreateCaptureResponse, CreateCourseData, CreateCourseError, CreateCourseResponse, CreateCreditData, CreateCreditError, CreateCreditResponse, CreateTopicsData, CreateTopicsError, CreateTopicsResponse, DeleteResultData, DeleteResultError, DeleteResultResponse, DeleteTopicData, DeleteTopicError, DeleteTopicResponse, GetCalendarStatusData, GetCalendarStatusError, GetCalendarStatusResponse, GetCaptureData, GetCaptureError, GetCaptureFileData, GetCaptureFileError, GetCapturePageData, GetCapturePageError, GetCaptureResponse, GetCreditsData, GetCreditsError, GetCreditsResponse, GetCsrfTokenData, GetCsrfTokenError, GetCsrfTokenResponse, GetGradingSchemeData, GetGradingSchemeError, GetGradingSchemeResponse, GetMaterialData, GetMaterialError, GetMaterialFileData, GetMaterialFileError, GetMaterialResponse, GetMeData, GetMeError, GetMeResponse, GetOutlineData, GetOutlineError, GetOutlineResponse, GetProjectionData, GetProjectionError, GetProjectionResponse, GetSemesterOverviewData, GetSemesterOverviewError, GetSemesterOverviewResponse, GetTopicCoverageData, GetTopicCoverageError, GetTopicCoverageResponse, GetUsageData, GetUsageError, GetUsageResponse, GoogleCallbackData, GoogleCallbackError, GoogleCallbackResponse, GoogleLoginData, GoogleLoginError, GoogleLoginResponse, HealthData, HealthError, HealthResponse, ListAcademicEventsData, ListAcademicEventsError, ListAcademicEventsResponse, ListCapturesData, ListCapturesError, ListCapturesResponse, ListCoursesData, ListCoursesError, ListCoursesResponse, ListMaterialsData, ListMaterialsError, ListMaterialsResponse, ListResultsData, ListResultsError, ListResultsResponse, ListTopicsData, ListTopicsError, ListTopicsResponse, LogoutAllData, LogoutAllError, LogoutAllResponse, LogoutData, LogoutError, LogoutResponse, ReadSettingsData, ReadSettingsError, ReadSettingsResponse, ReadyData, ReadyError, RecordResultData, RecordResultError, RecordResultResponse, RetryCaptureData, RetryCaptureError, RetryCaptureResponse, RetryMaterialData, RetryMaterialError, RetryMaterialResponse, SetGradingSchemeData, SetGradingSchemeError, SetGradingSchemeResponse, StreamEventsData, StreamEventsError, SuggestTopicsData, SuggestTopicsError, SuggestTopicsResponse, UpdateAcademicEventData, UpdateAcademicEventError, UpdateAcademicEventResponse, UpdateCourseData, UpdateCourseError, UpdateCourseResponse, UpdateMaterialData, UpdateMaterialError, UpdateMaterialResponse, UpdateResultData, UpdateResultError, UpdateResultResponse, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse, UpdateTopicData, UpdateTopicError, UpdateTopicResponse, UploadMaterialData, UploadMaterialError, UploadMaterialResponse, UploadOutlineData, UploadOutlineError, UploadOutlineResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -488,6 +488,84 @@ export const getProjectionOptions = (options: Options<GetProjectionData>) => que
     },
     queryKey: getProjectionQueryKey(options)
 });
+
+export const listTopicsQueryKey = (options: Options<ListTopicsData>) => createQueryKey('listTopics', options);
+
+/**
+ * List Topics
+ *
+ * The topic map: by week, then in the order the topics were added.
+ */
+export const listTopicsOptions = (options: Options<ListTopicsData>) => queryOptions<ListTopicsResponse, ListTopicsError, ListTopicsResponse, ReturnType<typeof listTopicsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listTopics({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listTopicsQueryKey(options)
+});
+
+/**
+ * Create Topics
+ *
+ * Add topics (TopicsUpdated). The course's chunks are then tagged with them in the
+ * background. 422 for a name the course has or the request repeats, ignoring case.
+ */
+export const createTopicsMutation = (options?: Partial<Options<CreateTopicsData>>): UseMutationOptions<CreateTopicsResponse, CreateTopicsError, Options<CreateTopicsData>> => {
+    const mutationOptions: UseMutationOptions<CreateTopicsResponse, CreateTopicsError, Options<CreateTopicsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createTopics({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Topic
+ *
+ * Deletes the topic, its objectives and its chunk tags (TopicsUpdated).
+ */
+export const deleteTopicMutation = (options?: Partial<Options<DeleteTopicData>>): UseMutationOptions<DeleteTopicResponse, DeleteTopicError, Options<DeleteTopicData>> => {
+    const mutationOptions: UseMutationOptions<DeleteTopicResponse, DeleteTopicError, Options<DeleteTopicData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteTopic({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Update Topic
+ *
+ * A rename emits TopicsUpdated. `objectives` replaces the list.
+ */
+export const updateTopicMutation = (options?: Partial<Options<UpdateTopicData>>): UseMutationOptions<UpdateTopicResponse, UpdateTopicError, Options<UpdateTopicData>> => {
+    const mutationOptions: UseMutationOptions<UpdateTopicResponse, UpdateTopicError, Options<UpdateTopicData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateTopic({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 /**
  * Upload Outline
@@ -1033,6 +1111,48 @@ export const getMaterialFileInfiniteOptions = (options: Options<GetMaterialFileD
     });
     return opts as Omit<typeof opts, 'initialData'>;
 };
+
+/**
+ * Suggest Topics
+ *
+ * Topics proposed from the headings of the course's indexed materials, for the user to
+ * review. Nothing is saved, and names the course has are left out. 409 before a material is
+ * indexed, 402 when the budget is spent, 503 when the model fails.
+ */
+export const suggestTopicsMutation = (options?: Partial<Options<SuggestTopicsData>>): UseMutationOptions<SuggestTopicsResponse, SuggestTopicsError, Options<SuggestTopicsData>> => {
+    const mutationOptions: UseMutationOptions<SuggestTopicsResponse, SuggestTopicsError, Options<SuggestTopicsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await suggestTopics({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getTopicCoverageQueryKey = (options: Options<GetTopicCoverageData>) => createQueryKey('getTopicCoverage', options);
+
+/**
+ * Get Topic Coverage
+ *
+ * How the chunks of the course's indexed materials are tagged: the counts, chunks per topic
+ * (a topic missing here has no material yet) and the first 100 untagged chunks.
+ */
+export const getTopicCoverageOptions = (options: Options<GetTopicCoverageData>) => queryOptions<GetTopicCoverageResponse, GetTopicCoverageError, GetTopicCoverageResponse, ReturnType<typeof getTopicCoverageQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getTopicCoverage({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getTopicCoverageQueryKey(options)
+});
 
 export const getUsageQueryKey = (options?: Options<GetUsageData>) => createQueryKey('getUsage', options);
 

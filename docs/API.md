@@ -208,7 +208,9 @@ Response `200`: `{"confirmed": ["..."], "rejected": ["..."], "merged": [{"candid
 | Grading | `GET, PUT /api/courses/{id}/grading-scheme` | Components. `GradingSchemeSet` |
 | | `GET, POST /api/courses/{id}/results`; `PATCH, DELETE /api/results/{id}` | `ResultRecorded`; DELETE emits `ResultDeleted` |
 | | `GET /api/courses/{id}/projection?target=A-&assume=current` | Deterministic projection with formula breakdown |
-| Topics | `GET, POST /api/courses/{id}/topics`; `PATCH, DELETE /api/topics/{id}` | `TopicsUpdated` |
+| Topics | `GET, POST /api/courses/{id}/topics`; `PATCH, DELETE /api/topics/{id}` | The topic map (section 4.3). POST, a rename and DELETE emit `TopicsUpdated` |
+| | `POST /api/courses/{id}/topics:suggest` | Suggestions from the materials' headings; nothing is saved (section 4.3). Counts as an AI-triggering POST |
+| | `GET /api/courses/{id}/topic-coverage` | Tagged chunk counts, chunks per topic and the untagged chunks (section 4.3) |
 | Conventions | `GET, POST /api/courses/{id}/convention-notes`; `PATCH /api/convention-notes/{id}` | `ConventionNoteAdded` |
 | Materials | `POST /api/courses/{id}/materials` (multipart) | `file`, `kind`, optional `assignment_status` and `title` (default: the file name). 202, `MaterialUploaded`, `status: uploaded`. 415 for a type outside section 9, a mismatch with the extension, or a macro format (`.docm`, `.pptm`, or a package with macros); 413 past 50 MB, 400 pages or slides, or 250 MB unpacked; 422 for a missing or unknown `kind` or a status on a non-assignment |
 | | `GET /api/courses/{id}/materials`; `GET, PATCH, DELETE /api/materials/{id}` | The list is newest first, without archived materials. PATCH sets `kind`, `assignment_status` and `title`: an assignment always has a status (active by default), other kinds none, and marking one `submitted` emits `AssignmentSubmitted`. DELETE archives (204): the file and its chunks stay so citations resolve |
@@ -323,6 +325,31 @@ Operation IDs: `uploadOutline`, `getOutline` and `confirmOutline`.
   - 409: the outline is already confirmed or not extracted yet.
   - 404: another user's outline.
 
+### 4.3 Topics and tagging (M-06)
+
+`GET /api/courses/{id}/topics` returns `[{id, course_id, name, week, description, source, objectives}]`, by week (none last), then in the order the topics were added. `source` is `outline`, `headings` or `manual`.
+
+`POST /api/courses/{id}/topics`
+- Body: `{topics: [{name, week?, description?, objectives[]}], source?}`, 1 to 100 topics. `source` is `manual` (default) or `headings`, for suggestions the user kept. Names are trimmed.
+- Returns 201 with the created topics and emits `TopicsUpdated` with their names. The worker then tags the course's chunks with the new topics only (`materials.retag_new_topics`) and emits `ChunksTagged`.
+- 422: a name the course has, or one the request repeats, ignoring case (`topics.N.name`).
+
+`PATCH /api/topics/{id}`
+- Body: any of `name`, `week`, `description`, `objectives`. Null clears `week` or `description`; `name` and `objectives` cannot be null, and `objectives` replaces the list.
+- A rename emits `TopicsUpdated` with `renamed`. Chunks keep their tags, since the topic ID stays.
+- 422: a name another topic of the course has (`name`).
+
+`DELETE /api/topics/{id}` deletes the topic with its objectives and chunk tags, and emits `TopicsUpdated` with `removed`. 204.
+
+`POST /api/courses/{id}/topics:suggest`
+- `topic_proposer` reads the headings of the course's indexed materials (each chunk's heading path, or its opening words when it has none) and returns `{topics: [{name, week, description, objectives}]}`, in the shape POST takes. Nothing is saved.
+- It runs while the user waits (a few seconds on the `fast` role). Names the course has are left out, as are repeats; at most 30.
+- 409 before any material is indexed, 402 when the budget is spent, 503 when the model fails.
+
+`GET /api/courses/{id}/topic-coverage`
+- Counts the chunks of the course's indexed, unarchived materials: `{chunk_count, tagged_count, topics: [{topic_id, chunk_count}], untagged: [{id, material_id, material_title, page_no, slide_no, heading_path, preview}]}`.
+- `topics` lists only topics with chunks, so a topic missing from it has no material yet (PRD CRS-6). `untagged` holds the first 100 untagged chunks in reading order, each previewed by its first 200 characters.
+
 ## 5. V1 endpoints
 
 | Area | Method and path | Notes and events |
@@ -372,8 +399,9 @@ Invalidation map (`web/src/lib/sse.ts`):
 | CourseCreated, CourseUpdated | `['courses']` |
 | OutlineExtracted, OutlineFailed | `['outline-extractions', aggregate_id]` |
 | GradingSchemeSet, ResultRecorded, ResultDeleted | `['courses', course_id, 'grading']`, `['courses', course_id, 'projection']`, `['dashboard']` |
-| TopicsUpdated | `['courses', course_id, 'topics']` |
-| MaterialIndexed, MaterialFailed | `['courses', course_id, 'materials']` |
+| TopicsUpdated | `['courses', course_id, 'topics']`, `['courses', course_id, 'topic-coverage']` |
+| MaterialIndexed, MaterialFailed | `['courses', course_id, 'materials']`; MaterialIndexed also `['courses', course_id, 'topic-coverage']` |
+| ChunksTagged | `['courses', course_id, 'topic-coverage']` |
 | NotesGenerated | `['topics', aggregate_id, 'notes']` |
 | CardsCreated, CardReviewed | `['flashcards', 'due']` |
 | QuestionReady, TestAssembled | `['tests', aggregate_id]` |
@@ -400,7 +428,7 @@ In-memory per process in v1 (one API instance). Redis-backed in V2.
 |---|---|
 | `/api/auth/*` | 10 per minute per IP |
 | Capture uploads | 60 per hour per user |
-| AI-triggering POSTs (tests, notes, cards, disputes, discover) | 120 per hour per user |
+| AI-triggering POSTs (tests, notes, cards, disputes, discover, topic suggestions) | 120 per hour per user |
 | Tutor and explain | 60 turns per hour per user |
 
 - The windows move. A refused call is not counted, and the 429 carries `Retry-After` in seconds until a slot frees.

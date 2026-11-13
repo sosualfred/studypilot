@@ -1,22 +1,49 @@
-"""Materials (API.md 4, INTEGRATIONS.md 6): upload, list, edit and archive. Ingestion is M-05."""
+"""Materials (API.md 4, INTEGRATIONS.md 6): upload, list, edit, archive and retry, plus topic
+suggestions and coverage (M-06). Ingestion and tagging run in consumers.py."""
 
 import asyncio
 from pathlib import Path
 from uuid import UUID
 
-from sqlalchemy import select
+import structlog
+from sqlalchemy import ColumnElement, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from studypilot.core.errors import Conflict, FieldError, NotFound, ValidationFailed
+from studypilot.ai.run import failure_detail, run_structured
+from studypilot.core.errors import (
+    BudgetExhausted,
+    Conflict,
+    FieldError,
+    NotFound,
+    UpstreamUnavailable,
+    ValidationFailed,
+)
 from studypilot.core.ids import new_id
 from studypilot.core.time import utc_now
 from studypilot.courses import service as courses
 from studypilot.events import emit, new_event
+from studypilot.materials import tagging
+from studypilot.materials.agents import topic_proposer
+from studypilot.materials.ai_schemas import ProposedTopic
 from studypilot.materials.events import AssignmentSubmitted, MaterialUploaded
-from studypilot.materials.models import AssignmentStatus, Material, MaterialKind, MaterialStatus
-from studypilot.materials.schemas import MaterialPatch
+from studypilot.materials.models import (
+    AssignmentStatus,
+    Chunk,
+    ChunkTopic,
+    Material,
+    MaterialKind,
+    MaterialStatus,
+)
+from studypilot.materials.schemas import (
+    MaterialPatch,
+    TopicChunkCount,
+    TopicCoverageOut,
+    UntaggedChunk,
+)
 from studypilot.materials.uploads import check_material
 from studypilot.storage import base as storage
+
+log = structlog.get_logger("studypilot.materials")
 
 
 def page_key(user_id: UUID, material_id: UUID, page: int, ext: str) -> str:
@@ -145,3 +172,103 @@ async def retry_material(db: AsyncSession, user_id: UUID, material_id: UUID) -> 
         )
         await emit(db, new_event(event, aggregate_id=row.id, user_id=user_id))
     return row
+
+
+# Topic suggestions and coverage (M-06, PRD CRS-6 and MAT-4)
+UNTAGGED_LISTED = 100
+
+
+def _indexed(user_id: UUID, course_id: UUID) -> list[ColumnElement[bool]]:
+    """Chunks of the course's indexed, unarchived materials."""
+    return [
+        Chunk.user_id == user_id,
+        Chunk.course_id == course_id,
+        Material.archived_at.is_(None),
+        Material.status == MaterialStatus.indexed,
+    ]
+
+
+async def suggest_topics(db: AsyncSession, user_id: UUID, course_id: UUID) -> list[ProposedTopic]:
+    """topic_proposer on the headings of the course's materials. Runs while the user waits; the
+    suggestions are not saved, and names the course has are left out."""
+    async with db.begin():
+        await courses.get_course(db, user_id, course_id)
+        known = [t.name for t in await courses.topic_briefs(db, user_id, course_id)]
+        query = (
+            select(Material.title, Material.kind, Chunk.heading_path, func.left(Chunk.text, 120))
+            .join(Material, Material.id == Chunk.material_id)
+            .where(*_indexed(user_id, course_id))
+            .order_by(Material.created_at, Material.id, Chunk.ordinal)
+        )
+        rows = [
+            (title, kind, path, opening) for title, kind, path, opening in await db.execute(query)
+        ]
+    if not rows:
+        raise Conflict("Topics are suggested from your materials. Upload one and let it be read.")
+    prompt = tagging.proposal_prompt(known, tagging.outline_lines(rows))
+    try:
+        output = await run_structured(topic_proposer, prompt, deps=None, user_id=user_id)
+    except BudgetExhausted:
+        raise
+    except Exception as e:
+        log.warning(
+            "topics_not_suggested",
+            course_id=str(course_id),
+            error=type(e).__name__,
+            detail=failure_detail(e),
+        )
+        raise UpstreamUnavailable("Topic suggestions are not available now. Try again soon.") from e
+    return tagging.new_proposals(output, known)
+
+
+async def topic_coverage(db: AsyncSession, user_id: UUID, course_id: UUID) -> TopicCoverageOut:
+    """Chunks tagged, chunks per topic, and the first untagged chunks in reading order."""
+    await courses.get_course(db, user_id, course_id)
+    indexed = _indexed(user_id, course_id)
+    total, tagged = (
+        await db.execute(
+            select(func.count(Chunk.id.distinct()), func.count(ChunkTopic.chunk_id.distinct()))
+            .join(Material, Material.id == Chunk.material_id)
+            .outerjoin(ChunkTopic, ChunkTopic.chunk_id == Chunk.id)
+            .where(*indexed)
+        )
+    ).one()
+    per_topic = await db.execute(
+        select(ChunkTopic.topic_id, func.count())
+        .join(Chunk, Chunk.id == ChunkTopic.chunk_id)
+        .join(Material, Material.id == Chunk.material_id)
+        .where(*indexed)
+        .group_by(ChunkTopic.topic_id)
+    )
+    untagged = await db.execute(
+        select(
+            Chunk.id,
+            Chunk.material_id,
+            Material.title,
+            Chunk.page_no,
+            Chunk.slide_no,
+            Chunk.heading_path,
+            func.left(Chunk.text, 200),
+        )
+        .join(Material, Material.id == Chunk.material_id)
+        .where(*indexed, ~exists().where(ChunkTopic.chunk_id == Chunk.id))
+        .order_by(Material.created_at, Material.id, Chunk.ordinal)
+        .limit(UNTAGGED_LISTED)
+    )
+    return TopicCoverageOut(
+        chunk_count=total,
+        tagged_count=tagged,
+        topics=[TopicChunkCount(topic_id=t, chunk_count=n) for t, n in per_topic],
+        untagged=[
+            UntaggedChunk(
+                id=c,
+                material_id=m,
+                material_title=title,
+                page_no=page,
+                slide_no=slide,
+                heading_path=path,
+                preview=preview,
+            )
+            for c, m, title, page, slide, path, preview in untagged
+        ],
+    )

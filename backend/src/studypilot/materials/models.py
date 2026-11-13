@@ -1,11 +1,12 @@
-"""Materials (DATA_MODEL.md 5): uploaded course files. Chunks arrive with ingestion (M-05)."""
+"""Materials (DATA_MODEL.md 5): uploaded course files, their chunks (M-05) and the topics each
+chunk covers (M-06)."""
 
 import uuid
 from datetime import datetime
 from enum import StrEnum
 
 from pgvector.sqlalchemy import Vector  # pyright: ignore[reportMissingTypeStubs]
-from sqlalchemy import CheckConstraint, Computed, ForeignKey, Index, UniqueConstraint
+from sqlalchemy import REAL, CheckConstraint, Computed, ForeignKey, Index, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -117,3 +118,20 @@ class Chunk(Base):
         TSVECTOR, Computed("to_tsvector('english', text)", persisted=True)
     )
     created_at: Mapped[CreatedAt]
+
+
+class ChunkTopic(Base):
+    """A course topic a chunk covers (M-06), as topic_tagger judged it. `user_id` keeps the
+    every-table rule and V2's row-level security simple."""
+
+    __tablename__ = "chunk_topics"
+    __table_args__ = (Index(None, "topic_id"),)
+
+    chunk_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("chunks.id", ondelete="CASCADE"), primary_key=True
+    )
+    topic_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("topics.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[UserId]
+    score: Mapped[float] = mapped_column(REAL)  # 1.0 the chunk's main topic, 0.5 a partial fit

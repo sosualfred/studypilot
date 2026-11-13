@@ -334,11 +334,13 @@ chunks -- MVP
   index (user_id, course_id, kind)
   unique (material_id, ordinal)
 
-chunk_topics -- MVP
+chunk_topics -- MVP (M-06)
   chunk_id uuid fk chunks on delete cascade
   topic_id uuid fk topics on delete cascade
-  score real not null
+  user_id uuid fk users                                       -- every table has one (section 1)
+  score real not null                                         -- topic_tagger's fit: 1.0 main, 0.5 partial
   primary key (chunk_id, topic_id)
+  index (topic_id)                                            -- topic filters and the cascade
 
 notes -- MVP
   id uuid pk

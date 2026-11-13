@@ -69,8 +69,8 @@ agents:                                 # per-agent settings; role decides the m
   deadline_extractor:   {role: vision,   feature: capture,      essential: true,  no_downgrade: true, effort: low, max_output_tokens: 4000}
   outline_extractor:    {role: strong,   feature: outline,      no_downgrade: true, max_output_tokens: 8000}
   page_transcriber:     {role: vision,   feature: ingest,       no_downgrade: true, max_output_tokens: 4000}
-  topic_tagger:         {role: fast,     feature: ingest,       max_output_tokens: 2000}
-  topic_proposer:       {role: fast,     feature: ingest,       max_output_tokens: 2000}
+  topic_tagger:         {role: fast,     feature: ingest,       effort: low, max_output_tokens: 2000}
+  topic_proposer:       {role: fast,     feature: ingest,       effort: low, max_output_tokens: 4000}
   note_writer:          {role: strong,   feature: notes,        max_output_tokens: 3000}
   flashcard_maker:      {role: fast,     feature: cards,        max_output_tokens: 3000}
   question_generator:   {role: strong,   feature: generation,   no_downgrade: true, max_output_tokens: 4000}
@@ -154,6 +154,7 @@ DBOS steps called outside a workflow run as plain functions, so the API process 
 
 - Tutor and explain stream through Pydantic AI's `VercelAIAdapter` with `sdk_version=6`, so AI SDK v6 `useChat` can show tool approvals.
 - These agents are non-durable (`durable=False`). The API process never launches DBOS.
+- `topic_proposer` also runs in the API process, non-durable and not streamed: the user waits a few seconds for suggestions, nothing is saved and nothing reacts to them, so a workflow and a stored result would add nothing (M-06).
 - UI adapter endpoints are not authentication boundaries, and the client sends the whole conversation. So the endpoint authenticates the session, loads history from `tutor_messages`, uses only the newest user message from the request body, and saves new messages after the run.
 
 ### 4.5 Inputs
@@ -377,6 +378,26 @@ class BlueprintDraft(BaseModel):
     rationale: str
 
 # materials, learning, tutor, resources
+class TopicFit(BaseModel):
+    topic: str                                # a key from the prompt's list, "T3"; code maps it to the ID
+    fit: Literal["main", "partial"]           # code stores 1.0 or 0.5 as chunk_topics.score
+
+class ChunkTags(BaseModel):
+    chunk: int                                # the chunk's number in the batch, 4 for [C4]
+    topics: list[TopicFit] = []               # best first; code keeps known keys only, at most 3
+
+class ChunkTagBatch(BaseModel):
+    chunks: list[ChunkTags]
+
+class ProposedTopic(BaseModel):               # the shape POST /topics takes
+    name: str = Field(max_length=200)
+    week: int | None = Field(default=None, ge=1, le=30)
+    description: str | None = Field(default=None, max_length=1000)
+    objectives: list[str] = []
+
+class TopicProposal(BaseModel):
+    topics: list[ProposedTopic]
+
 class NoteParagraph(BaseModel):
     text_md: str
     citation_chunk_ids: list[UUID] = Field(min_length=1)
@@ -428,6 +449,16 @@ Run Docling on the outline. Send the Markdown plus images of pages that contain 
 
 ### 7.3 Ingestion (MVP)
 Docling parse, then flag pages with low text density (under 200 characters) or formula items for `page_transcriber`. Chunk 300 to 800 tokens per heading or slide, keeping code blocks whole. Tag with `topic_tagger` in batches of 20. Embed locally in batches of 64. Upsert chunks in one transaction, then emit `MaterialIndexed`. Details: `INTEGRATIONS.md` section 6.
+
+Tagging (M-06):
+1. Embed and insert the chunks; the material stays `ingesting`.
+2. Read the course's topics, then run `topic_tagger` on up to 20 chunks of the material at a time. The prompt lists topics as keys (`T1: name (week). description. Objectives: ...`) and the chunks as numbered blocks (`[C1] material · slide 4 · heading path`) inside an untrusted block.
+3. Code keeps only keys from the list and chunk numbers from the batch, at most 3 topics a chunk, the best fit for a repeat. A batch that fails (budget, model) stays untagged; the material still indexes.
+4. In one transaction: insert `chunk_topics`, mark the material `indexed` and emit `MaterialIndexed` with the topics its chunks cover.
+
+Committing the chunks before reading the topics means a topic added during ingestion is tagged by one side or the other: by this workflow if it reads the topic, otherwise by `materials.retag_new_topics`, which reacts to `TopicsUpdated` and tags every chunk of the course with the added topics only, then emits `ChunksTagged`. Rows that reference a topic or chunk are inserted under `FOR KEY SHARE` locks, so a deletion waits instead of failing the insert.
+
+`topic_proposer` (on demand, section 4.4) reads one line per new heading of the course's indexed materials, or a chunk's opening words when it has no heading, with the course's topic names, so it suggests only what is missing.
 
 ### 7.4 Notes (MVP)
 Retrieve the top 12 chunks for the topic, run `note_writer`, then check that every paragraph's citation IDs are in the retrieved set. Drop paragraphs that fail. Save, then emit `NotesGenerated`.

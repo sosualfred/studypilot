@@ -1,18 +1,22 @@
-"""Materials consumers: ingestion (INTEGRATIONS.md 6, AI.md 7.3), one file at a time."""
+"""Materials consumers: ingestion, one file at a time, and topic tagging (INTEGRATIONS.md 6,
+AI.md 7.3)."""
 
 import asyncio
+from uuid import UUID
 
 import structlog
 from dbos import DBOS
 
 from studypilot.ai.run import failure_detail, run_structured
 from studypilot.capture.inputs import model_image
+from studypilot.courses.events import TopicsUpdated
 from studypilot.events import consumer, load_event
-from studypilot.materials import ingest, service
-from studypilot.materials.agents import page_transcriber
+from studypilot.materials import ingest, service, tagging
+from studypilot.materials.agents import page_transcriber, topic_tagger
 from studypilot.materials.events import MaterialUploaded
 from studypilot.materials.ingest import IngestJob, Parsed
 from studypilot.materials.parsing import ChunkDraft, page_png
+from studypilot.materials.tagging import Tag, TagJob
 from studypilot.storage import base as storage
 
 log = structlog.get_logger("studypilot.materials")
@@ -55,8 +59,18 @@ async def _transcribe(job: IngestJob, page: int) -> str:
 
 
 @DBOS.step()  # DBOS records step outputs, not inputs, so passing the drafts costs nothing
-async def index_material(job: IngestJob, drafts: list[ChunkDraft]) -> int:
-    return await ingest.index(job, drafts)
+async def store_chunks(job: IngestJob, drafts: list[ChunkDraft]) -> int:
+    return await ingest.store(job, drafts)
+
+
+@DBOS.step()
+async def material_tag_job(job: IngestJob) -> TagJob:
+    return await tagging.material_job(job.user_id, job.course_id, job.material_id)
+
+
+@DBOS.step()
+async def finish_material(job: IngestJob, chunk_count: int, tags: list[Tag]) -> list[UUID]:
+    return await ingest.finish(job, chunk_count, tags)
 
 
 @DBOS.step()
@@ -95,8 +109,8 @@ async def _fail(job: IngestJob, reason: str, e: Exception) -> None:
 @consumer("MaterialUploaded", name="materials.ingest", queue="ingest")
 @DBOS.workflow()
 async def ingest_material(event_id: str) -> None:
-    """Claim, parse, transcribe, then index. Any error marks the material failed, which the user
-    can retry, so a material never stays ingesting."""
+    """Claim, parse, transcribe, store the chunks, tag them, then mark the material indexed. Any
+    error marks it failed, which the user can retry, so a material never stays ingesting."""
     job = await claim_material(event_id)
     if job is None:
         return
@@ -105,7 +119,55 @@ async def ingest_material(event_id: str) -> None:
     except Exception as e:  # DBOS cancellation is a BaseException and passes through
         return await _fail(job, "parse_failed", e)
     try:  # anything else, a replay across a change to these steps included
-        found = await index_material(job, await _transcribed(job, parsed))
+        found = await store_chunks(job, await _transcribed(job, parsed))
+        topics = await finish_material(job, found, await _tag(await material_tag_job(job)))
     except Exception as e:
         return await _fail(job, "error", e)
-    log.info("material_indexed", material_id=str(job.material_id), chunks=found)
+    log.info("material_indexed", material_id=str(job.material_id), chunks=found, topics=len(topics))
+
+
+async def _tag(job: TagJob) -> list[Tag]:
+    """topic_tagger over the job's chunks in batches. A batch the model cannot tag (a budget
+    stop, model trouble) stays untagged and shows in the topic map's untagged list."""
+    tags: list[Tag] = []
+    for ids in tagging.batches(job.chunks) if job.topics else []:
+        prompt = tagging.tag_prompt(job.topics, await tagging.chunk_texts(job.user_id, ids))
+        try:
+            output = await run_structured(topic_tagger, prompt, deps=None, user_id=job.user_id)
+        except Exception as e:
+            log.warning(
+                "chunks_not_tagged",
+                course_id=str(job.course_id),
+                chunks=len(ids),
+                error=type(e).__name__,
+                detail=failure_detail(e),
+            )
+            continue
+        tags += tagging.tags_from(output, job.topics, ids)
+    return tags
+
+
+@DBOS.step()
+async def new_topics_job(event_id: str) -> TagJob | None:
+    event = await load_event(event_id)
+    if event.user_id is None:
+        return None
+    payload = event.payload_as(TopicsUpdated)
+    return await tagging.new_topics_job(event.user_id, payload.course_id, payload.added)
+
+
+@DBOS.step()
+async def save_new_topic_tags(job: TagJob, tags: list[Tag]) -> int:
+    return await tagging.save_new_topic_tags(job, tags)
+
+
+@consumer("TopicsUpdated", name="materials.retag_new_topics", queue="llm")
+@DBOS.workflow()
+async def retag_new_topics(event_id: str) -> None:
+    """Tag the course's chunks with the topics just added. Earlier tags stay, so only the new
+    topics are sent to the model."""
+    job = await new_topics_job(event_id)
+    if job is None:
+        return
+    tagged = await save_new_topic_tags(job, await _tag(job))
+    log.info("topics_tagged", course_id=str(job.course_id), topics=len(job.topics), chunks=tagged)

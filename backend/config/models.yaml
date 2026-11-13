@@ -48,8 +48,8 @@ agents:                                 # per-agent settings; role decides the m
   deadline_extractor:   {role: vision,   feature: capture,      essential: true,  no_downgrade: true, effort: low, max_output_tokens: 4000}
   outline_extractor:    {role: strong,   feature: outline,      no_downgrade: true, max_output_tokens: 8000}
   page_transcriber:     {role: vision,   feature: ingest,       no_downgrade: true, max_output_tokens: 4000}
-  topic_tagger:         {role: fast,     feature: ingest,       max_output_tokens: 2000}
-  topic_proposer:       {role: fast,     feature: ingest,       max_output_tokens: 2000}
+  topic_tagger:         {role: fast,     feature: ingest,       effort: low, max_output_tokens: 2000}
+  topic_proposer:       {role: fast,     feature: ingest,       effort: low, max_output_tokens: 4000}
   note_writer:          {role: strong,   feature: notes,        max_output_tokens: 3000}
   flashcard_maker:      {role: fast,     feature: cards,        max_output_tokens: 3000}
   question_generator:   {role: strong,   feature: generation,   no_downgrade: true, max_output_tokens: 4000}

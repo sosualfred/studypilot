@@ -1,4 +1,4 @@
-"""Materials API models (API.md 4)."""
+"""Materials API models (API.md 4): materials, topic suggestions and topic coverage."""
 
 from datetime import datetime
 from typing import Annotated
@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from studypilot.materials.ai_schemas import ProposedTopic
 from studypilot.materials.models import AssignmentStatus, MaterialKind, MaterialStatus
 
 Title = Annotated[str, Field(min_length=1, max_length=200)]
@@ -36,3 +37,31 @@ class MaterialPatch(BaseModel):
     kind: MaterialKind | None = None
     assignment_status: AssignmentStatus | None = None
     title: Title | None = None
+
+
+class TopicSuggestionsOut(BaseModel):
+    topics: list[ProposedTopic]  # nothing is saved; the user adds the ones they keep
+
+
+class TopicChunkCount(BaseModel):
+    topic_id: UUID
+    chunk_count: int
+
+
+class UntaggedChunk(BaseModel):
+    id: UUID
+    material_id: UUID
+    material_title: str
+    page_no: int | None
+    slide_no: int | None
+    heading_path: list[str]
+    preview: str  # the first 200 characters
+
+
+class TopicCoverageOut(BaseModel):
+    """Tagging of the chunks of the course's indexed, unarchived materials."""
+
+    chunk_count: int
+    tagged_count: int
+    topics: list[TopicChunkCount]  # topics with at least one chunk
+    untagged: list[UntaggedChunk]  # the first 100, in reading order

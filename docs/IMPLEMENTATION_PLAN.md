@@ -990,6 +990,60 @@ Scope: topic CRUD, `topic_proposer` for courses without an outline, `topic_tagge
 
 Acceptance: at least 90% of chunks tagged on a sample course, and the tags use only known topic IDs.
 
+Progress (part 1: backend)
+- Migration `0009` adds `chunk_topics`, with `user_id` (the schema test wants it on every table, and V2's row-level security needs it) and an index on `topic_id`. `DATA_MODEL.md` is updated.
+- Topic CRUD in `courses` (`API.md` 4.3):
+  - POST takes a list, so the suggestions a user keeps arrive as one `TopicsUpdated` and one retag, not one per topic. A name the course has, or one the request repeats, is a 422 (ignoring case). The outline confirm still skips such names, through the same insert (`service.insert_topics`).
+  - PATCH renames (`TopicsUpdated` with `renamed`; tags stay) and edits the week, description and objectives. DELETE removes the topic with its objectives and tags.
+  - Not built: parent topics and reordering. Topics sort by week, then by the order they were added.
+- `topic_tagger` (fast role, effort low) reads up to 20 chunks of one material per run:
+  - The prompt lists topics as keys (`T1: name (week 3). description. Objectives: ...`) and chunks as numbered blocks inside an untrusted block.
+  - Code keeps known keys and chunk numbers only, and at most 3 topics a chunk. `main` scores 1.0 and `partial` 0.5.
+  - A batch that fails (budget, model) stays untagged, and the material still indexes.
+- Ingestion now runs in three steps:
+  1. Commit the chunks, with the material still `ingesting`.
+  2. Tag them.
+  3. In one transaction, insert `chunk_topics`, mark the material indexed and emit `MaterialIndexed` with `topic_ids`.
+  - Deviation from the single transaction in `INTEGRATIONS.md` 6. With one transaction, a topic added while a file ingests would miss that file's chunks. Now either the workflow reads the new topic or the retag sees the chunks.
+  - A retry replaces the chunks a failed attempt left. An indexed material's chunks are never replaced.
+  - Tags are inserted under `FOR KEY SHARE` locks on their topics and chunks, so a delete waits instead of failing the insert.
+- `materials.retag_new_topics` (queue `llm`) runs on `TopicsUpdated`, including the outline confirm's. It tags every live chunk of the course with the added topics only, then emits the new `ChunksTagged` for the UI (`EVENTS.md`).
+- `POST /api/courses/{id}/topics:suggest` runs `topic_proposer` (fast, effort low) in the API process while the user waits. It saves nothing.
+  - Deviation: no workflow and no stored proposal, because nothing reacts to the suggestions (`AI.md` 4.4).
+  - Input: one line per new heading of the indexed materials, plus the course's topic names, so it suggests only what is missing.
+  - 409 before a material is indexed, 402 for a spent budget, 503 for a model failure. It counts as an AI-triggering POST.
+  - `max_output_tokens` is 4,000, not 2,000. Four suggestions took 1,291 output tokens with thinking, and a course without topics asks for 6 to 15.
+- `GET /api/courses/{id}/topic-coverage` (CRS-6, MAT-4) returns:
+  - the counts
+  - chunks per topic (a topic missing from it has no material yet)
+  - the first 100 untagged chunks
+- Tests:
+  - `tests/unit/test_topic_tagging.py`: the prompt, unknown keys and chunk numbers dropped, the 3-topic cap, batches per material, the heading outline, and suggestions without known names.
+  - `tests/integration/test_topics.py`:
+    - CRUD with its events and 422s
+    - ingestion tags with known topics only
+    - topics added later tag the existing chunks, and only the new topics go to the model
+    - a failed batch stays untagged
+    - a retry replaces leftover chunks
+    - suggestions, including the 409, 402 and 503
+    - scoping and CSRF
+  - The session-wide `no_real_models` fixture now also answers for the materials consumer.
+- Acceptance, run on the dev SOEN 6431 course (10 outline topics) with Haiku 5.5:
+  - The chunks indexed before M-06 were tagged by the worker's retag workflow, started by emitting one `TopicsUpdated` with the course's topics (a one-off dev backfill).
+  - Three more real decks went through ingestion: Program Comprehension, Code Review Evolution and Mining Software Repositories.
+  - Real lecture decks: 65 of 66 chunks tagged (98.5%). The miss is an image-sources slide.
+  - The course outline: 8 of 25. The untagged chunks are logistics (instructor, office hours, the GenAI policy, grading, plagiarism). They are 25 small chunks because this outline was indexed before M-05 part 3.
+  - The 3-page calculus test PDF from M-05: 0 of 3, which is right, since no topic fits.
+  - The whole course: 73 of 94 (78%). Every tag names one of the course's topics.
+  - Each deck lands mostly on its own topic. For example, Mining Software Repositories got 17 main tags for "Software Repositories".
+  - 9 tagger runs: 21,259 tokens in, 5,655 out, $0.0051, 2.7 s on average. No eval suite covers tagging yet (`AI.md` 13 lists none), so this run stands in for one.
+  - `topic_proposer` on the same course suggested the four topics it lacks (5.9 s, $0.0012).
+- Not done: the web topic map (part 2). Both frontend branches are reworking the course page, so it lands after they merge. It needs:
+  - topics and objectives with chunk counts, or "no material yet"
+  - the suggestion review
+  - the untagged list
+  - SSE refreshes for `TopicsUpdated`, `MaterialIndexed` and `ChunksTagged`
+
 ### M-07 Hybrid retrieval and eval set (4 h)
 - [ ] Done
 

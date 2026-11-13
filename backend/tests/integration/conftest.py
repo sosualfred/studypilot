@@ -4,6 +4,7 @@ import os
 import time
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -13,6 +14,7 @@ from alembic.config import Config
 from dbos import DBOS
 from joserfc.jwk import RSAKey
 from pydantic import SecretStr
+from pydantic_ai import Agent
 from sqlalchemy.engine import make_url
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.core.container import DockerContainer
@@ -155,14 +157,23 @@ async def client(fake_google: FakeGoogle) -> AsyncIterator[httpx.AsyncClient]:
 
 @pytest.fixture(scope="session", autouse=True)
 def no_real_models() -> Iterator[None]:
-    """Any drain may run the capture consumer for captures other tests uploaded. Its one model
-    boundary answers "nothing found" here; test_extraction swaps in its own fake per test."""
+    """Any drain may run consumers for what other tests left. Their model boundaries answer
+    "nothing found" here: no deadlines, no topic tags, and no page transcript (Docling's text
+    stays). Tests that need outputs swap in their own fake."""
     from studypilot.capture import consumers
     from studypilot.capture.ai_schemas import DeadlineExtraction
+    from studypilot.materials import consumers as materials
+    from studypilot.materials.ai_schemas import ChunkTagBatch
 
     async def nothing_found(*_: object, **__: object) -> DeadlineExtraction:
         return DeadlineExtraction(candidates=[], nothing_found_reason="Test run: no model.")
 
+    async def no_tags(agent: Agent[Any, Any], *_: object, **__: object) -> ChunkTagBatch:
+        if agent.name != "topic_tagger":
+            raise RuntimeError("Test run: no model.")
+        return ChunkTagBatch(chunks=[])
+
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(consumers, "run_structured", nothing_found)
+        patch.setattr(materials, "run_structured", no_tags)
         yield

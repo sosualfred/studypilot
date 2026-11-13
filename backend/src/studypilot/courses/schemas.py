@@ -3,10 +3,17 @@
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+)
 
 from studypilot.capture.schemas import AcademicEventIn, EventType
 from studypilot.core.refs import SourceRef
@@ -362,15 +369,52 @@ class OutlineOut(BaseModel):
     review: OutlineReview | None  # once extracted
 
 
+TopicName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+Week = Annotated[int, Field(ge=1, le=30)]
+Description = Annotated[str, Field(max_length=1000)]
+Objectives = Annotated[
+    list[Annotated[str, Field(min_length=1, max_length=500)]], Field(max_length=20)
+]
+
+
 class TopicIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: Annotated[str, Field(min_length=1, max_length=200)]
-    week: Annotated[int, Field(ge=1, le=30)] | None = None
-    description: Annotated[str, Field(max_length=1000)] | None = None
-    objectives: Annotated[
-        list[Annotated[str, Field(min_length=1, max_length=500)]], Field(max_length=20)
-    ] = []
+    name: TopicName
+    week: Week | None = None
+    description: Description | None = None
+    objectives: Objectives = []
+
+
+class TopicsIn(BaseModel):
+    """New topics for a course. `headings` marks ones kept from topic suggestions."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    topics: Annotated[list[TopicIn], Field(min_length=1, max_length=100)]
+    source: Literal[TopicSource.manual, TopicSource.headings] = TopicSource.manual
+
+
+class TopicPatch(BaseModel):
+    """Omitted fields stay as they are; null clears `week` or `description`. `objectives`
+    replaces the list."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: TopicName | None = None
+    week: Week | None = None
+    description: Description | None = None
+    objectives: Objectives | None = None
+
+
+class TopicOut(BaseModel):
+    id: UUID
+    course_id: UUID
+    name: str
+    week: int | None
+    description: str | None
+    source: TopicSource
+    objectives: list[str]
 
 
 class OutlineConfirmIn(BaseModel):

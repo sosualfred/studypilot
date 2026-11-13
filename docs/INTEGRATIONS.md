@@ -107,9 +107,9 @@
 - Keep provenance: page number, bbox and heading path from Docling items. For PPTX the slide number is `slide_no`. For PDFs exported from slides, page equals slide.
 - Chunking: Docling's hybrid chunker, with the tokenizer matched to the embedding model, and a 300 to 800 token target. Merge chunks under 300 tokens with neighbors under the same heading. Code blocks stay whole. Slides default to one chunk per slide.
 - Pages with low text density or formula items go to `page_transcriber`. Their chunks are replaced by the Markdown plus LaTeX output, with `parse_method = 'vision'`.
-- Topic tagging runs in batches of 20 chunks against the course topic list. If the course has no topics yet, `topic_proposer` suggests them from headings and the user confirms.
+- Topic tagging runs in batches of 20 chunks of one material against the course topic list. If the course has no topics yet, `topic_proposer` suggests them from headings and the user confirms. Topics added later tag the existing chunks (`TopicsUpdated`, new topics only). Details: `AI.md` section 7.3.
 - Embeddings: FastEmbed `BAAI/bge-base-en-v1.5` (768 dims) on CPU, in batches of 64. Use FastEmbed's passage embedding for chunks and query embedding for searches (check the method names in the installed version). The model cache is a volume.
-- One transaction inserts chunks, `chunk_topics` and the material status, then emits `MaterialIndexed`.
+- One transaction inserts the chunks. A second inserts `chunk_topics` and the material status, then emits `MaterialIndexed` (M-06: the chunks are committed before tagging, so a topic added meanwhile is never missed). A retry replaces the chunks a failed attempt left; an indexed material's chunks are never replaced.
 - Limits: 50 MB and 400 pages per file, the `ingest` queue at concurrency 1, and a 10-minute timeout per file.
 - Re-ingesting a material that already has chunks is out of scope for MVP. Upload the new version and archive the old one. Its chunks stay so existing citations still resolve.
 
