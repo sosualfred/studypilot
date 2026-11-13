@@ -161,8 +161,13 @@ export function MaterialsSection({ courseId }: { courseId: string }) {
   const [title, setTitle] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // An archived file's passages leave the topic coverage too.
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: [{ _id: "listMaterials" }] });
+    Promise.all(
+      ["listMaterials", "getTopicCoverage"].map((id) =>
+        queryClient.invalidateQueries({ queryKey: [{ _id: id }] }),
+      ),
+    );
 
   /** A picked or dropped file. A wrong one stays chosen, with the reason shown. */
   const choose = (f: File | undefined) => {

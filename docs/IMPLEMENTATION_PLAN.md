@@ -992,7 +992,7 @@ Progress (part 4: worker image and memory)
 - Still open before ticking M-05: the 400-page file end to end with the final settings. That run stopped when the 8 GB laptop ran out of memory with the dev stack running too. By the numbers above it should peak around 2.4 GB (237 MB worker plus a 2.1 GB child). Run it once on the VPS, or locally with nothing else running.
 
 ### M-06 Topics and tagging (4 h)
-- [ ] Done
+- [x] Done
 
 Scope: topic CRUD, `topic_proposer` for courses without an outline, `topic_tagger` batches, `chunk_topics`, the untagged-chunk list, `TopicsUpdated` handling (tag only new topics).
 
@@ -1051,6 +1051,22 @@ Progress (part 1: backend)
   - the suggestion review
   - the untagged list
   - SSE refreshes for `TopicsUpdated`, `MaterialIndexed` and `ChunksTagged`
+
+Progress (part 2: web topic map)
+- The course page has a Topics card after Materials (`web/src/features/courses/topics-section.tsx`):
+  - Each topic shows its week, description, objectives and passage count from `getTopicCoverage`, or "No material yet". UI copy says "passages" for chunks.
+  - Add and edit happen in place (objectives one per line), and delete sits behind a confirm dialog. A 422 shows on its field.
+  - "Suggest topics" shows once a material is indexed. Its review is keep or drop, like the outline's, and the kept rows go in one POST with `source: "headings"`.
+  - The untagged passages fold into a `<details>`. Each links to its material's file at `#page=N`.
+- SSE: `TopicsUpdated` refreshes topics and coverage, and `MaterialIndexed` and `ChunksTagged` refresh coverage. A PATCH without a rename emits no event, so each change also refetches both. The materials card refetches coverage after an archive.
+- Tests in `topics.test.tsx`: counts and "No material yet", the untagged links and headings, add with a 422, edit, delete, suggestions with a 409, and a course without material.
+- Checked in Chrome on SOEN 6431, at desktop width and 390 px:
+  - It showed 10 topics, "Tagged: 73 of 94", one topic with no material and 21 untagged passages.
+  - A new "Course logistics" topic showed "No material yet". About 20 s later, without a reload, it showed 18 passages, from the worker's retag and `ChunksTagged`. Untagged went from 21 to 9.
+  - A rename and new objectives saved, and the tags stayed.
+  - Suggestions returned 5 topics. The one kept was added with source `headings`.
+  - Deleting both test topics brought the course back to 10 topics and 73 of 94.
+  - An untagged outline link opened the PDF at its page.
 
 ### M-07 Hybrid retrieval and eval set (4 h)
 - [ ] Done

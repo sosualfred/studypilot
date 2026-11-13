@@ -45,6 +45,7 @@ import { plural, termLabel } from "./format";
 import { OutlineUpload } from "./outline";
 import { SchemeRows } from "./scheme-rows";
 import { Section } from "./section";
+import { TopicsSection } from "./topics-section";
 import { TAP, TAP_ICON, TAP_SELECT } from "./touch";
 import {
   emptyRow,
@@ -100,16 +101,18 @@ export function GradingPage({ id }: { id: string }) {
     />
   );
   const materials = <MaterialsSection key="materials" courseId={id} />;
+  const topics = <TopicsSection key="topics" courseId={id} />;
   // A new course starts from its outline. Once the scheme is set, grades come first.
   const sections = set
     ? [
         <Results key="results" courseId={id} components={components} />,
         <Projection key="need" course={course} components={components} />,
         materials,
+        topics,
         editor,
         outline,
       ]
-    : [outline, editor, materials];
+    : [outline, editor, materials, topics];
   return (
     <div className="grid gap-6">
       <PageHeader

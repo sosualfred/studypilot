@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
@@ -106,6 +107,12 @@ const PROJECTION = {
   },
 } satisfies ProjectionOut;
 
+/** The scheme editor's live message; the topic map has its own status while it loads. */
+const schemeStatus = () =>
+  within(screen.getByRole("region", { name: "Grading scheme" })).getByRole(
+    "status",
+  );
+
 function setup(
   scheme: GradingSchemeOut,
   extra: Parameters<typeof mockFetch>[0] = {},
@@ -118,6 +125,9 @@ function setup(
     "GET /api/courses/c1/results": () => json([]),
     "GET /api/courses/c1/projection": () => json(PROJECTION),
     "GET /api/courses/c1/materials": () => json([]),
+    "GET /api/courses/c1/topics": () => json([]),
+    "GET /api/courses/c1/topic-coverage": () =>
+      json({ chunk_count: 0, tagged_count: 0, topics: [], untagged: [] }),
     ...extra,
   });
   const queryClient = new QueryClient({
@@ -147,7 +157,7 @@ test("the save is blocked until the weights add up to 100, then the scheme is PU
   type(await screen.findByLabelText("Name"), "Exams");
   type(screen.getByLabelText("Weight %"), "60");
   const save = screen.getByRole("button", { name: "Save scheme" });
-  expect(screen.getByRole("status").textContent).toBe(
+  expect(schemeStatus().textContent).toBe(
     "Weights add up to 60%, so 40% is missing.",
   );
   expect((save as HTMLButtonElement).disabled).toBe(true);
@@ -189,9 +199,7 @@ test("the server's weight message and row errors are shown", async () => {
   });
   fireEvent.click(await screen.findByRole("button", { name: "Save scheme" }));
   expect(await screen.findByText(/item 3 has a result/)).toBeTruthy();
-  expect(screen.getByRole("status").textContent).toBe(
-    "Fix the rows marked below.",
-  );
+  expect(schemeStatus().textContent).toBe("Fix the rows marked below.");
 });
 
 test("what do I need: assumed cutoffs, per-letter needs, formulas and the final", async () => {

@@ -1,4 +1,4 @@
-import { ArchiveIcon } from "lucide-react";
+import { ArchiveIcon, Trash2Icon } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { TAP_ICON } from "./touch";
 
 /**
- * An archive button that asks first. The API has no unarchive yet, so a stray click or a double
+ * An archive (or delete) button that asks first. The API has no unarchive yet, so a stray click or a double
  * tap must not archive anything; the dialog opens with Cancel focused.
  */
 export function ConfirmArchive({
@@ -24,6 +24,7 @@ export function ConfirmArchive({
   disabled,
   className,
   onConfirm,
+  verb = "Archive",
 }: {
   /** What is archived, as the user knows it: "SOEN 6441", "Week 1 slides". */
   name: string;
@@ -32,32 +33,34 @@ export function ConfirmArchive({
   disabled?: boolean;
   className?: string;
   onConfirm: () => void;
+  verb?: "Archive" | "Delete";
 }) {
+  const Icon = verb === "Delete" ? Trash2Icon : ArchiveIcon;
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button
           variant="ghost"
           size="icon"
-          aria-label={`Archive ${name}`}
-          title="Archive"
+          aria-label={`${verb} ${name}`}
+          title={verb}
           disabled={disabled}
           className={cn(TAP_ICON, "text-muted-foreground", className)}
         >
-          <ArchiveIcon />
+          <Icon />
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className="wrap-anywhere">
-            Archive {name}?
+            {verb} {name}?
           </AlertDialogTitle>
           <AlertDialogDescription>{children}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="*:h-10 sm:*:h-8">
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={onConfirm}>
-            Archive
+            {verb}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

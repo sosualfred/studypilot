@@ -39,7 +39,7 @@ import { ExtractionProgress } from "@/features/capture/extraction-progress";
 import { DropPrompt, FileDrop } from "@/features/materials/file-drop";
 import { andList, plural } from "./format";
 import { Section } from "./section";
-import { TAP, TAP_SELECT } from "./touch";
+import { CHECK_CARD, CHECKBOX, TAP, TAP_SELECT } from "./touch";
 import {
   draftRows,
   emptyRow,
@@ -230,11 +230,6 @@ const flip = (list: boolean[], i: number, value: boolean) =>
   list.map((v, j) => (j === i ? value : v));
 
 const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1);
-
-/** A big tap target: the whole card is the checkbox's label. */
-const CHECK_CARD =
-  "flex min-h-10 cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50 has-checked:border-primary/30 has-checked:bg-muted/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50";
-const CHECKBOX = "mt-0.5 size-4 shrink-0 accent-primary outline-none";
 
 function Kept({ n, of }: { n: number; of: number }) {
   return (
