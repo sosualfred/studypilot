@@ -1117,6 +1117,24 @@ Notes
 - Tests: `tests/unit/test_capture_inputs.py` (the filter), `tests/integration/test_material_deadlines.py` (a dated Markdown assignment yields a candidate for its course, a re-index does not capture twice, a lecture without dates and an old exam make no model call), `sse.test.tsx` (the toast).
 - Not run against the real model or the dev data: the dev worker needs a restart to load the consumer, and a test upload would add a material and candidates to a real course.
 
+### M-22 Import from a link (2 h)
+- [x] Done
+
+Added 2026-11-13 at Alfred's request: paste a link (a Moodle file link from CloudFront, say) in the Outline or Materials box instead of downloading the file first. Read: `PRD.md` MAT-11, `API.md` section 4 (Links), `AUTH_SECURITY.md` section 13.
+
+Notes
+- `core/http.py` is the `safe_fetch` that `AUTH_SECURITY.md` 13 always described. It resolves the host itself, refuses a host with any non-public address, then connects to the checked IP with the host name kept for TLS (httpx's `sni_hostname` request extension, `Host` header), so DNS rebinding cannot swap the address. Each of up to 3 redirects goes through the same checks. One client per hop, so a pooled connection never carries one host's TLS session to another.
+- `POST /api/links:fetch` (`api/links.py`) returns the file as an attachment, and the upload box sends it like a dropped file, so every check and limit stays in the upload routes. Deviation: the file crosses the network twice (a `ponytail:` note says when to import on the server instead).
+  - The name comes from `Content-Disposition` (Moodle's CloudFront links carry it), else the path's last segment, else the host. A name without an extension gets one from `filetype`, else from the content type.
+  - A web page reached at a sign-in address (Moodle's `/login/`, Microsoft's and Google's sign-in hosts) is refused with a hint to copy the file's own link.
+- Links are credentials: the httpx logger is now at WARNING (it logged full URLs at INFO), and nothing logs the URL.
+- Web: `FileDrop` has an "Or paste a link" field, so the Outline and Materials boxes both take links. A paste fetches at once; Enter or "Get file" after typing. The capture form has no link field: materials feed Deadlines (M-21).
+- Rate limit: 60 link fetches per hour per user (`ratelimit.LINKS`).
+- Tests: `tests/unit/test_http.py` (address checks, pinning and SNI, redirects re-checked, size cap while streaming, error statuses, file names), `tests/integration/test_links.py` (the route, auth, a Moodle sign-in redirect), `materials.test.tsx` (a pasted link with an error, then a file that uploads).
+- Checked in Chrome with Alfred's three SOEN 6461 links (signed CloudFront URLs that expire the same day): the Syllabus (80 slides, 3.2 MB) and Course Rules (61 slides, 4.7 MB) came back with their Moodle names and were uploaded to SOEN 6461 as kind Outline. The outline PDF was not added, since that course's outline is already confirmed.
+  - Both were indexed within 3 minutes, one after the other: the Syllabus as 80 passages (5 slides read by `page_transcriber`), Course Rules as 61 (8). The 13 transcriptions cost $0.105 on Sonnet 5.5.
+  - Neither yielded deadline candidates, which is right: no slide states an absolute date next to an assessment word, so M-21 made no model call.
+
 ### M-07 Hybrid retrieval and eval set (4 h)
 - [ ] Done
 

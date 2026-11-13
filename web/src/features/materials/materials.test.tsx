@@ -236,3 +236,52 @@ test("each file shows where it is, and a failed one says why", async () => {
       .map((b) => b.getAttribute("aria-label")),
   ).toEqual(["Retry Week 1", "Retry Week 4"]);
 });
+
+test("a pasted link is fetched by the server and uploads like a file", async () => {
+  const append = vi.spyOn(FormData.prototype, "append");
+  const link =
+    "https://d228zi8tz1bntl.cloudfront.net/00/85/0085b5?Signature=s#objectfs-origin=/x.pdf";
+  let answer = json(
+    { detail: "That link opens a sign-in page.", errors: [] },
+    422,
+  );
+  const calls = setup({
+    "POST /api/links:fetch": () => answer,
+    "POST /api/courses/c1/materials": () =>
+      json(material("m3", "260911 - Course Outline"), 202),
+  });
+  const field = await screen.findByLabelText("Or paste a link");
+  const paste = () =>
+    fireEvent.paste(field, { clipboardData: { getData: () => ` ${link} ` } });
+
+  paste();
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "That link opens a sign-in page.",
+  );
+  answer = new Response(new Blob(["%PDF-1.4"]), {
+    headers: {
+      "content-type": "application/pdf",
+      "content-disposition":
+        "attachment; filename*=UTF-8''260911%20-%20Course%20Outline.pdf",
+    },
+  });
+  paste();
+  expect(
+    await screen.findByText("260911 - Course Outline.pdf, 0.0 MB"),
+  ).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  const fetches = calls.filter((c) => c.url.endsWith("/api/links:fetch"));
+  expect(await fetches[1].json()).toEqual({ url: link });
+
+  upload();
+  await waitFor(() =>
+    expect(sent(calls, "POST").map((c) => new URL(c.url).pathname)).toContain(
+      "/api/courses/c1/materials",
+    ),
+  );
+  const file = append.mock.calls.find(([k]) => k === "file")?.[1] as File;
+  expect([file.name, file.type]).toEqual([
+    "260911 - Course Outline.pdf",
+    "application/pdf",
+  ]);
+});

@@ -131,12 +131,13 @@ Cross-Origin-Opener-Policy: same-origin
 
 ## 13. Outbound HTTP (SSRF)
 
-`core.http.safe_fetch(url)` is used for ICS feeds, resource metadata and saved URLs. It:
-- allows `https` only, plus `http` for resource metadata
-- resolves DNS and blocks private, loopback, link-local, CGNAT, multicast and cloud metadata addresses (including `169.254.169.254` and `fd00::/8`)
-- connects to the validated IP, allows at most 3 redirects and re-validates each one
-- uses a 10-second timeout and a 5 MB cap
-- sends no cookies or auth headers, with a fixed User-Agent
+`core.http.safe_fetch(url)` is used for links pasted in an upload box (M-22), ICS feeds, resource metadata and saved URLs. It:
+- allows `https` only (resource metadata may add `http` when it is built)
+- resolves DNS itself and blocks private, loopback, link-local, CGNAT, multicast and cloud metadata addresses (including `169.254.169.254` and `fd00::/8`). A host with any such address is refused, and an IPv4 address inside IPv6 is judged as IPv4.
+- connects to the validated IP while TLS still checks the host name (httpx's `sni_hostname` request extension), allows at most 3 redirects and re-validates each one
+- uses a 10-second timeout per connect and read, a 120-second total, and a 5 MB cap by default (50 MB for link imports), counted on decompressed bytes
+- sends no cookies or auth headers and ignores proxy variables and `.netrc`, with a fixed User-Agent
+- never logs a URL, since a signed link is a credential. The httpx logger is at WARNING for the same reason.
 
 ## 14. LLM-specific controls
 

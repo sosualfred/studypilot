@@ -219,6 +219,7 @@ Response `200`: `{"confirmed": ["..."], "rejected": ["..."], "merged": [{"candid
 | | `POST /api/materials/{id}/retry` | Ingests a failed material again: 202, `status: uploaded`, `MaterialUploaded`; 409 unless it failed. Counts as an AI-triggering POST |
 | | `GET /api/materials/{id}/file?page=` | Streams the file inline and sandboxed (text as UTF-8), or with `page` the PNG that ingestion rendered; 404 past `page_count` or before the page exists |
 | | `GET /api/courses/{id}/search?q=` | Hybrid retrieval with citations |
+| Links | `POST /api/links:fetch` | `{url}`. The server fetches an https link (a Moodle file link, say) and returns the file as an attachment named in `Content-Disposition`, for an upload box to send like a dropped file (M-22). The name comes from `Content-Disposition`, else the link's last path segment, else its host, and gets an extension from the bytes or the content type when it has none. Up to 50 MB from a public address with 3 redirects, each re-checked (`AUTH_SECURITY.md` section 13). 422 (field `url`) for a link it cannot fetch, an error status or a sign-in page; 413 past 50 MB. Nothing is stored. No events |
 | Notes | `POST /api/topics/{id}/notes:generate`; `GET /api/topics/{id}/notes` | 202, `NotesRequested` |
 | Flashcards | `POST /api/topics/{id}/flashcards:generate` | 202, `CardsRequested` |
 | | `GET /api/flashcards/due?course_id=` | Due queue |
@@ -432,6 +433,7 @@ In-memory per process in v1 (one API instance). Redis-backed in V2.
 | Capture uploads | 60 per hour per user |
 | AI-triggering POSTs (tests, notes, cards, disputes, discover, topic suggestions) | 120 per hour per user |
 | Tutor and explain | 60 turns per hour per user |
+| Link fetches (`POST /api/links:fetch`) | 60 per hour per user |
 
 - The windows move. A refused call is not counted, and the 429 carries `Retry-After` in seconds until a slot frees.
 - Capture uploads count `POST /api/captures`, except an `Idempotency-Key` replay. `POST /api/captures/{id}/retry` counts as an AI-triggering POST.

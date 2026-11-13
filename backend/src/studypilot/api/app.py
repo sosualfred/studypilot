@@ -15,6 +15,7 @@ from sqlalchemy import Connection
 import studypilot.models  # noqa: F401  # pyright: ignore[reportUnusedImport]  # full metadata
 from studypilot.ai.telemetry import configure_tracing
 from studypilot.api.errors import PROBLEM_RESPONSES, install_error_handlers
+from studypilot.api.links import router as links_router
 from studypilot.api.middleware import RequestContextMiddleware
 from studypilot.api.sse import router as sse_router
 from studypilot.api.usage import router as usage_router
@@ -73,6 +74,7 @@ router.include_router(courses_router)
 router.include_router(capture_router)
 router.include_router(materials_router)
 router.include_router(usage_router)
+router.include_router(links_router)
 router.include_router(sse_router)
 
 

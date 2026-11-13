@@ -78,6 +78,8 @@ def configure_logging(level: str = "INFO", *, json: bool = True) -> None:
     logging.getLogger("uvicorn.access").disabled = True
     # /api/ready inspects migrations on every probe; Alembic logs its context at INFO each time.
     logging.getLogger("alembic").setLevel(logging.WARNING)
+    # httpx logs every request's full URL at INFO, and a signed link's query string is a credential.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     # DBOS adds its own plain-text console handler only when its logger has none.
     dbos = logging.getLogger("dbos")
     dbos.handlers[:] = [handler]

@@ -2577,6 +2577,49 @@
         }
       }
     },
+    "/api/links:fetch": {
+      "post": {
+        "tags": [
+          "links"
+        ],
+        "summary": "Fetch Link",
+        "description": "The file at an https link, for an upload box: up to 50 MB, from a public address, with\nat most 3 redirects. 422 (field `url`) for a link that cannot be fetched or opens a sign-in\npage, 413 past 50 MB. Nothing is stored.",
+        "operationId": "fetch_link",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The file, as an attachment named in Content-Disposition",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/events/stream": {
       "get": {
         "tags": [
@@ -4539,6 +4582,21 @@
         ],
         "title": "LetterNeed",
         "description": "The average needed on all remaining work for this letter."
+      },
+      "LinkIn": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "LinkIn"
       },
       "MaterialKind": {
         "type": "string",

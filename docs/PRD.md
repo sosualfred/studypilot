@@ -208,6 +208,7 @@ Phase labels: `Ph0` = Phase 0 slice, `MVP`, `V1`, `V2`. Acceptance criteria are 
 | MAT-8 | Exam cheat sheet that respects allowed-aid rules | V1 | One printable page |
 | MAT-9 | Flashcards with FSRS scheduling and a review queue | MVP | Due queue matches py-fsrs; a review takes 2 taps or fewer |
 | MAT-10 | Anki export (.apkg or CSV) | V1 | Imports into Anki with tags |
+| MAT-11 | Import a material or outline from a link, such as a Moodle file link | MVP | The file is fetched by the server and checked like an upload; a sign-in page or a private address is refused |
 
 ### 10.7 Practice, grading and disputes (PRA)
 

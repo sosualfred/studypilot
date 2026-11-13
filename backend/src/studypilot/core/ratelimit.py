@@ -13,6 +13,7 @@ from studypilot.core.errors import RateLimited
 AUTH = parse("10/minute")  # /api/auth/*, per IP
 CAPTURES = parse("60/hour")  # capture uploads, per user
 AI = parse("120/hour")  # AI-triggering POSTs, per user
+LINKS = parse("60/hour")  # link fetches, per user
 DENIED_SIGN_INS = parse("20/hour")  # per IP; the next one blocks the IP
 BLOCKED = parse("1/15minutes")  # an entry here blocks /api/auth/* for its IP
 

@@ -906,6 +906,16 @@ export type LetterNeed = {
 };
 
 /**
+ * LinkIn
+ */
+export type LinkIn = {
+    /**
+     * Url
+     */
+    url: string;
+};
+
+/**
  * MaterialKind
  */
 export type MaterialKind = 'lecture' | 'notes' | 'assignment' | 'past_exam' | 'worked_example' | 'outline' | 'reading' | 'other';
@@ -3663,6 +3673,31 @@ export type CreateCreditResponses = {
 };
 
 export type CreateCreditResponse = CreateCreditResponses[keyof CreateCreditResponses];
+
+export type FetchLinkData = {
+    body: LinkIn;
+    path?: never;
+    query?: never;
+    url: '/api/links:fetch';
+};
+
+export type FetchLinkErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type FetchLinkError = FetchLinkErrors[keyof FetchLinkErrors];
+
+export type FetchLinkResponses = {
+    /**
+     * The file, as an attachment named in Content-Disposition
+     */
+    200: Blob | File;
+};
+
+export type FetchLinkResponse = FetchLinkResponses[keyof FetchLinkResponses];
 
 export type StreamEventsData = {
     body?: never;
