@@ -1,0 +1,234 @@
+# retrieval cases (AI.md 13). One case per question a student might type into course search:
+#   inputs.course    the course code; retrieval searches that course only
+#   inputs.query     the question, in the student's own words
+#   expected_output  every page that answers it, as { material, page }: the material's title as
+#                    in evals/data/retrieval/corpus.jsonl, and its PDF page or PPTX slide
+# Scored: recall@8 (a gold page among the 8 hits) and rr (1 over the first gold hit's rank).
+# The target is a recall@8 of 0.90 or more.
+cases:
+  # SOEN 6431: Week 3: Technical debt (6)
+  - name: soen6431-debt-sprint-split
+    inputs: { course: SOEN 6431, query: "how much of each sprint should go to paying off old debt versus new features" }
+    expected_output:
+      - { material: "Week 3: Technical debt", page: 17 }
+  - name: soen6431-debt-learning-quadrant
+    inputs: { course: SOEN 6431, query: "what kind of tech debt comes from only realizing the right design later on" }
+    expected_output:
+      - { material: "Week 3: Technical debt", page: 7 }
+  - name: soen6431-debt-measure
+    inputs: { course: SOEN 6431, query: "how can I measure how much technical debt a project has" }
+    expected_output:
+      - { material: "Week 3: Technical debt", page: 14 }
+  - name: soen6431-debt-convince-management
+    inputs: { course: SOEN 6431, query: "how do I convince management to give us time to fix technical debt" }
+    expected_output:
+      - { material: "Week 3: Technical debt", page: 15 }
+  - name: soen6431-debt-tdd-steps
+    inputs: { course: SOEN 6431, query: "steps of writing tests before code" }
+    expected_output:
+      - { material: "Week 3: Technical debt", page: 19 }
+  - name: soen6431-debt-ai-code-smells
+    inputs: { course: SOEN 6431, query: "code smells typical of copilot output" }
+    expected_output:
+      - { material: "Week 3: Technical debt", page: 11 }
+
+  # SOEN 6431: Course outline (4)
+  - name: soen6431-outline-office-hours
+    inputs: { course: SOEN 6431, query: "when can I meet the professor outside class" }
+    expected_output:
+      - { material: "Course outline", page: 1 }
+  - name: soen6431-outline-ai-disclosure
+    inputs: { course: SOEN 6431, query: "how do I word the statement saying I used AI" }
+    expected_output:
+      - { material: "Course outline", page: 2 }
+  - name: soen6431-outline-exam-weights
+    inputs: { course: SOEN 6431, query: "midterm and final exam weight" }
+    expected_output:
+      - { material: "Course outline", page: 3 }
+  - name: soen6431-outline-plagiarism-rewording
+    inputs: { course: SOEN 6431, query: "is it still plagiarism if I reword someone else's work or translate it" }
+    expected_output:
+      - { material: "Course outline", page: 4 }
+
+  # SOEN 6431: Lecture 2_2 Introduction to Program Comprehension (3)
+  - name: soen6431-comprehension-reading-time
+    inputs: { course: SOEN 6431, query: "how much time do developers spend reading code compared to writing it" }
+    expected_output:
+      - { material: "Lecture 2_2 Introduction to Program Comprehension", page: 2 }
+  - name: soen6431-comprehension-top-down-bottom-up
+    inputs: { course: SOEN 6431, query: "when do developers read code top down versus bottom up" }
+    expected_output:
+      - { material: "Lecture 2_2 Introduction to Program Comprehension", page: 4 }
+  - name: soen6431-comprehension-barriers
+    inputs: { course: SOEN 6431, query: "what makes it hard to understand someone else's code" }
+    expected_output:
+      - { material: "Lecture 2_2 Introduction to Program Comprehension", page: 8 }
+
+  # SOEN 6431: Lecture 2_3 code_review_evolution (3)
+  - name: soen6431-review-inspection-steps
+    inputs: { course: SOEN 6431, query: "formal code inspection steps" }
+    expected_output:
+      - { material: "Lecture 2_3 code_review_evolution", page: 3 }
+  - name: soen6431-review-desk-check-downsides
+    inputs: { course: SOEN 6431, query: "downsides of having a teammate review code at your desk" }
+    expected_output:
+      - { material: "Lecture 2_3 code_review_evolution", page: 4 }
+  - name: soen6431-review-ai-risk-routing
+    inputs: { course: SOEN 6431, query: "how can machine learning decide which pull requests need a senior reviewer" }
+    expected_output:
+      - { material: "Lecture 2_3 code_review_evolution", page: 8 }
+
+  # SOEN 6431: 4_4 Mining Software Repositories_ Modern  Agentic AI Era (4)
+  - name: soen6431-msr-maintenance-types
+    inputs: { course: SOEN 6431, query: "types of software maintenance" }
+    expected_output:
+      - { material: "4_4 Mining Software Repositories_ Modern  Agentic AI Era", page: 7 }
+  - name: soen6431-msr-conway
+    inputs: { course: SOEN 6431, query: "why does a system's architecture end up mirroring how the team communicates" }
+    expected_output:
+      - { material: "4_4 Mining Software Repositories_ Modern  Agentic AI Era", page: 10 }
+  - name: soen6431-msr-bug-origin-commit
+    inputs: { course: SOEN 6431, query: "how can you find which commit originally caused a bug" }
+    expected_output:
+      - { material: "4_4 Mining Software Repositories_ Modern  Agentic AI Era", page: 12 }
+  - name: soen6431-msr-agent-risks
+    inputs: { course: SOEN 6431, query: "risks of letting AI agents change a repository and how to keep them in check" }
+    expected_output:
+      - { material: "4_4 Mining Software Repositories_ Modern  Agentic AI Era", page: 24 }
+
+  # SOEN 6441: 05_intro_fp (10)
+  - name: soen6441-fp-why-behavior-parameter
+    inputs: { course: SOEN 6441, query: "why pass behavior as a parameter instead of writing a new method for every filter" }
+    expected_output:
+      - { material: "05_intro_fp", page: 35 }
+  - name: soen6441-fp-sort-lambda
+    inputs: { course: SOEN 6441, query: "sort apples by weight lambda" }
+    expected_output:
+      - { material: "05_intro_fp", page: 28 }
+  - name: soen6441-fp-thread-lambda
+    inputs: { course: SOEN 6441, query: "how do I create a thread using a lambda instead of an anonymous class" }
+    expected_output:
+      - { material: "05_intro_fp", page: 31 }
+  - name: soen6441-fp-javafx-lambda
+    inputs: { course: SOEN 6441, query: "JavaFX button click handler lambda" }
+    expected_output:
+      - { material: "05_intro_fp", page: 33 }
+  - name: soen6441-fp-generic-filter
+    inputs: { course: SOEN 6441, query: "how do I make the filter method generic so it works on any kind of list" }
+    expected_output:
+      - { material: "05_intro_fp", page: 24 }
+      - { material: "05_intro_fp", page: 25 }
+  - name: soen6441-fp-anonymous-class-filter
+    inputs: { course: SOEN 6441, query: "anonymous inner class apple filter" }
+    expected_output:
+      - { material: "05_intro_fp", page: 21 }
+  - name: soen6441-fp-boolean-flag-filter
+    inputs: { course: SOEN 6441, query: "filter apples by colour or weight using a boolean parameter" }
+    expected_output:
+      - { material: "05_intro_fp", page: 7 }
+      - { material: "05_intro_fp", page: 8 }
+  - name: soen6441-fp-strategy-pattern
+    inputs: { course: SOEN 6441, query: "strategy pattern in the apple example" }
+    expected_output:
+      - { material: "05_intro_fp", page: 11 }
+  - name: soen6441-fp-red-and-heavy
+    inputs: { course: SOEN 6441, query: "how to select apples that are red and heavy at the same time" }
+    expected_output:
+      - { material: "05_intro_fp", page: 15 }
+  - name: soen6441-fp-first-requirement
+    inputs: { course: SOEN 6441, query: "what was the very first requirement in the apple filtering example" }
+    expected_output:
+      - { material: "05_intro_fp", page: 3 }
+
+  # SOEN 6461: 260911 - Course Syllabus Splitted) (11)
+  - name: soen6461-syllabus-grade-weights
+    inputs: { course: SOEN 6461, query: "how much are the quizzes, exercises, project and final exam each worth" }
+    expected_output:
+      - { material: "260911 - Course Syllabus Splitted)", page: 74 }
+  - name: soen6461-syllabus-class-time-room
+    inputs: { course: SOEN 6461, query: "lecture day time and room" }
+    expected_output:
+      - { material: "260911 - Course Syllabus Splitted)", page: 58 }
+  - name: soen6461-syllabus-weekly-workload
+    inputs: { course: SOEN 6461, query: "how many hours of work per week outside class should I plan for" }
+    expected_output:
+      - { material: "260911 - Course Syllabus Splitted)", page: 64 }
+  - name: soen6461-syllabus-prerequisite
+    inputs: { course: SOEN 6461, query: "what is the prerequisite course and what does it cover" }
+    expected_output:
+      - { material: "260911 - Course Syllabus Splitted)", page: 39 }
+      - { material: "260911 - Course Rules (Splitted)", page: 4 }
+  - name: soen6461-syllabus-topics-inheritance
+    inputs: { course: SOEN 6461, query: "are inheritance and polymorphism part of the course topics" }
+    expected_output:
+      - { material: "260911 - Course Syllabus Splitted)", page: 42 }
+  - name: soen6461-syllabus-bloom-activities
+    inputs: { course: SOEN 6461, query: "what am I expected to do at each Bloom's taxonomy level" }
+    expected_output:
+      - { material: "260911 - Course Syllabus Splitted)", page: 50 }
+  - name: soen6461-syllabus-sustainability-goal
+    inputs: { course: SOEN 6461, query: "UN goal behind the sustainability lab" }
+    expected_output:
+      - { material: "260911 - Course Syllabus Splitted)", page: 56 }
+  - name: soen6461-syllabus-concept-inventory-graded
+    inputs: { course: SOEN 6461, query: "is the concept inventory graded" }
+    expected_output:
+      - { material: "260911 - Course Syllabus Splitted)", page: 80 }
+  - name: soen6461-syllabus-teaching-assistant
+    inputs: { course: SOEN 6461, query: "who is the teaching assistant" }
+    expected_output:
+      - { material: "260911 - Course Syllabus Splitted)", page: 18 }
+  - name: soen6461-syllabus-prof-phd
+    inputs: { course: SOEN 6461, query: "what was the professor's doctoral thesis on" }
+    expected_output:
+      - { material: "260911 - Course Syllabus Splitted)", page: 8 }
+  - name: soen6461-syllabus-slides-location
+    inputs: { course: SOEN 6461, query: "where are the lecture slides posted" }
+    expected_output:
+      - { material: "260911 - Course Syllabus Splitted)", page: 65 }
+
+  # SOEN 6461: 260911 - Course Rules (Splitted) (9)
+  - name: soen6461-rules-email-subject
+    inputs: { course: SOEN 6461, query: "email subject line rule" }
+    expected_output:
+      - { material: "260911 - Course Rules (Splitted)", page: 60 }
+  - name: soen6461-rules-ai-allowed
+    inputs: { course: SOEN 6461, query: "can I use ChatGPT on the quizzes or the project" }
+    expected_output:
+      - { material: "260911 - Course Rules (Splitted)", page: 43 }
+      - { material: "260911 - Course Rules (Splitted)", page: 44 }
+      - { material: "260911 - Course Rules (Splitted)", page: 45 }
+  - name: soen6461-rules-final-on-paper
+    inputs: { course: SOEN 6461, query: "is the final exam on paper or on a computer" }
+    expected_output:
+      - { material: "260911 - Course Rules (Splitted)", page: 61 }
+  - name: soen6461-rules-llm-overconfidence
+    inputs: { course: SOEN 6461, query: "overrating your knowledge when using LLMs" }
+    expected_output:
+      - { material: "260911 - Course Rules (Splitted)", page: 34 }
+      - { material: "260911 - Course Rules (Splitted)", page: 35 }
+  - name: soen6461-rules-llm-code-correctness
+    inputs: { course: SOEN 6461, query: "what percent of AI assistant code is actually correct" }
+    expected_output:
+      - { material: "260911 - Course Rules (Splitted)", page: 29 }
+      - { material: "260911 - Course Rules (Splitted)", page: 30 }
+      - { material: "260911 - Course Rules (Splitted)", page: 31 }
+      - { material: "260911 - Course Rules (Splitted)", page: 32 }
+      - { material: "260911 - Course Rules (Splitted)", page: 33 }
+  - name: soen6461-rules-comp5541-prereqs
+    inputs: { course: SOEN 6461, query: "what courses do I need before COMP 5541" }
+    expected_output:
+      - { material: "260911 - Course Rules (Splitted)", page: 5 }
+  - name: soen6461-rules-late-penalty
+    inputs: { course: SOEN 6461, query: "penalty for submitting work late" }
+    expected_output:
+      - { material: "260911 - Course Rules (Splitted)", page: 52 }
+      - { material: "260911 - Course Syllabus Splitted)", page: 66 }
+  - name: soen6461-rules-friction-why
+    inputs: { course: SOEN 6461, query: "why does the professor make learning deliberately harder now that LLMs exist" }
+    expected_output:
+      - { material: "260911 - Course Rules (Splitted)", page: 42 }
+  - name: soen6461-rules-why-quizzes
+    inputs: { course: SOEN 6461, query: "why are there quizzes in almost every class" }
+    expected_output:
+      - { material: "260911 - Course Rules (Splitted)", page: 18 }

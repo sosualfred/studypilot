@@ -369,6 +369,11 @@ export type CapturePage = {
 export type CaptureStatus = 'received' | 'extracting' | 'extracted' | 'failed';
 
 /**
+ * ChunkKind
+ */
+export type ChunkKind = 'content' | 'worked_example' | 'past_exam' | 'assignment' | 'outline';
+
+/**
  * ComponentDraft
  */
 export type ComponentDraft = {
@@ -1545,6 +1550,47 @@ export type RunOut = {
  * RunStatus
  */
 export type RunStatus = 'ok' | 'error' | 'blocked_budget' | 'validation_failed';
+
+/**
+ * SearchHit
+ *
+ * A retrieved chunk with what a citation needs: its material and page or slide (M-07).
+ */
+export type SearchHit = {
+    /**
+     * Chunk Id
+     */
+    chunk_id: string;
+    /**
+     * Material Id
+     */
+    material_id: string;
+    /**
+     * Material Title
+     */
+    material_title: string;
+    kind: ChunkKind;
+    /**
+     * Page No
+     */
+    page_no: number | null;
+    /**
+     * Slide No
+     */
+    slide_no: number | null;
+    /**
+     * Heading Path
+     */
+    heading_path: Array<string>;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Score
+     */
+    score: number;
+};
 
 /**
  * SemesterOverview
@@ -3591,6 +3637,43 @@ export type GetTopicCoverageResponses = {
 };
 
 export type GetTopicCoverageResponse = GetTopicCoverageResponses[keyof GetTopicCoverageResponses];
+
+export type SearchCourseData = {
+    body?: never;
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query: {
+        /**
+         * Q
+         */
+        q: string;
+    };
+    url: '/api/courses/{course_id}/search';
+};
+
+export type SearchCourseErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type SearchCourseError = SearchCourseErrors[keyof SearchCourseErrors];
+
+export type SearchCourseResponses = {
+    /**
+     * Response Search Course
+     *
+     * Successful Response
+     */
+    200: Array<SearchHit>;
+};
+
+export type SearchCourseResponse = SearchCourseResponses[keyof SearchCourseResponses];
 
 export type GetUsageData = {
     body?: never;

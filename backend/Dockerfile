@@ -26,7 +26,11 @@ COPY migrations ./migrations
 COPY alembic.ini ./
 # The root filesystem is read-only at run time, so compile the app's bytecode now.
 RUN python -m compileall -q src migrations
-ENV PATH=/app/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# Models download on first use into the `models` volume at /models, which a new volume creates
+# owned by app: Docling's and the tokenizer's under HF_HOME, FastEmbed's under SP_FASTEMBED_CACHE
+# (default /models/fastembed). The worker parses and embeds; the api embeds search queries.
+ENV PATH=/app/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    HF_HOME=/models/huggingface
 USER 10001
 
 FROM base AS api
@@ -37,9 +41,7 @@ CMD ["uvicorn", "studypilot.api.app:create_app", "--factory", "--host", "0.0.0.0
      "--timeout-graceful-shutdown", "5", "--no-server-header"]
 
 FROM base AS worker
-# Models download on first use into the `models` volume at /models, which a new volume creates
-# owned by app: Docling's and the tokenizer's under HF_HOME, FastEmbed's under SP_FASTEMBED_CACHE
-# (default /models/fastembed). Everything else stays read-only. glibc gives each thread its own
-# malloc arena, which keeps what Docling's and torch's threads free; two cut a parse's peak.
-ENV HF_HOME=/models/huggingface MALLOC_ARENA_MAX=2
+# glibc gives each thread its own malloc arena, which keeps what Docling's and torch's threads
+# free; two cut a parse's peak.
+ENV MALLOC_ARENA_MAX=2
 CMD ["python", "-m", "studypilot.worker"]

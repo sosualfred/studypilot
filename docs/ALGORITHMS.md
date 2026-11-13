@@ -265,8 +265,9 @@ Golden case (Claude Sonnet 5.5: input $2, cache read $0.10, output $10 per milli
 ## 18. Hybrid retrieval
 
 - Vector: top 20 by cosine distance (`embedding <=> query_embedding`).
-- Full text: top 20 by `ts_rank_cd(tsv, websearch_to_tsquery('english', q))`.
-- Reciprocal rank fusion: `score(d) = sum over lists of 1 / (60 + rank(d))`. Return the top 8, with at most 2 chunks from the same material page.
-- Filters: `user_id`, `course_id`, allowed chunk kinds, optional topic IDs. Generation excludes chunks from `assignment` materials that are `active`.
+- Full text: top 20 by `ts_rank_cd(tsv, tq)`, where `tq` matches any of the query's words: `plainto_tsquery('english', q)` with `&` replaced by `|`. `websearch_to_tsquery` needs every word in one chunk, which a student's question rarely has: on the M-07 eval it found a gold page alone for 4 of 50 questions, and any-word matching took the hybrid's recall@8 from 0.86 to 0.90.
+- Reciprocal rank fusion: `score(d) = sum over lists of 1 / (60 + rank(d))`, ranks from 1. Ties keep the order of first appearance, vector list first. Return the top 8, with at most 2 chunks from the same material page (or slide). Chunks without a page or slide (Markdown, Word, a web page) are not capped.
+- Filters: `user_id`, `course_id`, indexed and unarchived materials, allowed chunk kinds, optional topic IDs (a chunk tagged with any of them). Generation excludes chunks from `assignment` materials that are `active`; course search keeps them.
+- The HNSW index filters after it searches, so the vector list sets `hnsw.iterative_scan = strict_order` and the scan goes on until 20 chunks pass the filters. At one student's size the planner skips the index and sorts exactly (2 ms on 141 chunks).
 
 Golden case: a chunk ranked 1st by vector and 3rd by full text scores 1/61 + 1/63 = 0.032266.

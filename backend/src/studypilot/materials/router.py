@@ -1,4 +1,4 @@
-"""Materials routes (API.md 4): materials, topic suggestions and topic coverage."""
+"""Materials routes (API.md 4): materials, topic suggestions, topic coverage and search."""
 
 from enum import StrEnum
 from typing import Annotated
@@ -17,6 +17,7 @@ from studypilot.materials.models import AssignmentStatus, MaterialKind
 from studypilot.materials.schemas import (
     MaterialOut,
     MaterialPatch,
+    SearchHit,
     TopicCoverageOut,
     TopicSuggestionsOut,
 )
@@ -155,3 +156,16 @@ async def get_topic_coverage(auth: CurrentUser, course_id: UUID, db: DB) -> Topi
     (a topic missing here has no material yet) and the first 100 untagged chunks."""
     async with db.begin():
         return await service.topic_coverage(db, auth.user.id, course_id)
+
+
+@router.get("/courses/{course_id}/search")
+async def search_course(
+    auth: CurrentUser,
+    course_id: UUID,
+    db: DB,
+    q: Annotated[str, Query(min_length=1, max_length=500, pattern=r"\S")],
+) -> list[SearchHit]:
+    """Hybrid retrieval over the course's indexed materials (ALGORITHMS.md 18): up to 8 chunks,
+    best first, each with its material and page or slide for a citation."""
+    async with db.begin():
+        return await service.retrieve(db, auth.user.id, course_id, q)

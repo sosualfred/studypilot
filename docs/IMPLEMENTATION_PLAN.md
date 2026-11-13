@@ -1170,13 +1170,31 @@ Notes
 - Checked in the dev app on TEST 0001 with a generated Word outline: a grading table, a dated midterm, an AI policy and three weekly topics. The review opened within 10 seconds. It showed the 4 components adding up to 100%, each quoting its table row (page 1), the midterm on Oct 26 at 6 p.m. with its sentence, and the 3 topics with their weeks. It warned that cutoffs, exam aids and the other dates are not stated. Not saved.
 
 ### M-07 Hybrid retrieval and eval set (4 h)
-- [ ] Done
+- [x] Done
 
 Read: `ALGORITHMS.md` section 18, `AI.md` section 8.
 
 Scope: the `materials.service.retrieve(...)` service with filters (kinds, topics, exclusion of active assignments), the search endpoint, and the retrieval eval suite (50 labeled questions).
 
 Acceptance: the RRF golden case passes, and recall@8 is 0.90 or more on the eval set (or the gap is recorded with a plan).
+
+Notes
+- `materials.service.retrieve(db, user_id, course_id, query, *, kinds=(), topic_ids=(), exclude_active_assignments=False, limit=8)` returns `SearchHit`s (`ALGORITHMS.md` 18):
+  - the 20 nearest chunks and the 20 best full-text matches, fused by `fuse` (RRF, k = 60), then `per_page` keeps at most 2 chunks of one material page or slide
+  - only indexed, unarchived materials; `topic_ids` keeps chunks tagged with any of them; generation sets `exclude_active_assignments`, course search does not
+  - it runs in the caller's transaction and is a 404 for another user's course
+- `GET /api/courses/{id}/search?q=` (`searchCourse`) returns the hits with what a citation needs: material, page or slide, heading path and text. `q` is 1 to 500 characters and not blank. No UI yet; M-08's citations are the first user.
+- Deviation: the full-text list matches any of the query's words (`plainto_tsquery` with `&` turned into `|`), not `websearch_to_tsquery`, which needs every word in one chunk. On the eval that AND list alone found a gold page for 4 of 50 questions, so the hybrid was the vector list alone. `ALGORITHMS.md` 18 is updated.
+- Query embeddings run in the API process (`embed_query` in a thread). The first search loads FastEmbed's model, about 1 s and 400 MB per uvicorn worker; after that a query takes 9 ms. `compose.prod.yml` mounts the `models` volume on the api too, and `HF_HOME` moved to the image's base stage. The images were not rebuilt.
+- pgvector's HNSW index filters after it searches, so the vector query sets `hnsw.iterative_scan = strict_order`. At this size the planner skips the index and sorts exactly (2 ms on SOEN 6461's 141 chunks).
+- Eval suite `retrieval` (`backend/evals/retrieval.py`, `AI.md` 13):
+  - Corpus: `evals/data/retrieval/corpus.jsonl`, 259 chunks of SOEN 6431, 6441 and 6461 as the dev app indexed them, page transcripts included, written by `python -m evals.retrieval snapshot <codes>`. The SOEN 6431 outline was re-ingested in dev first: it was indexed before M-05's chunk sizes, as 25 chunks, and is now 6.
+  - The suite loads the corpus into a throwaway pgvector container, embeds it with the production embedder and runs `retrieve` on each question. About 45 s and 900 MB; no model API.
+  - 50 questions in `evals/datasets/retrieval/cases.yaml`: SOEN 6431 20, SOEN 6441 10, SOEN 6461 20. A subagent wrote them in a student's words from the page texts alone, without seeing the retrieval code. Each is labeled with the pages that answer it. I checked every label against its page and dropped one loose page. A label naming a page missing from the corpus stops the run. Alfred may want to swap in questions of his own.
+  - Result: recall@8 0.90 (45 of 50), MRR 0.645. With `websearch_to_tsquery` it was 0.86 and 0.68 (`20261113T201719Z.json`). Final report: `backend/evals/reports/retrieval/20261113T202922Z.json`.
+  - Variants tried on the same set (scratch scripts, not committed): `ts_rank` 0.90 with MRR 0.661; `ts_rank_cd` with length normalization 0.80 to 0.90; 40 per list 0.88. Plain `ts_rank_cd` stays, as specified; the MRR gap is within one question.
+  - The 5 misses, for later: vocabulary the embedding misses ("TA" for teaching assistant, "ChatGPT" for LLMs); near-identical slides crowding the top 8 (SOEN 6461 has 17 "Regarding LLMs" slides, and the cap is per page, not per text); and two questions on single-topic decks, where every slide shares the query's common words ("technical debt", "apple filter") and the any-word list cannot tell them apart. To try when the corpus grows: merge near-duplicate chunks in results, expand queries, or weight the full-text list. This suite measures each.
+- Tests: `tests/unit/test_retrieval.py` (the golden case, ties, the page cap), `tests/integration/test_retrieval.py` (fusion with chosen vectors, any-word matching, every filter, auth, 404 and 422) and `tests/unit/test_eval_retrieval.py` (scoring, the label check, the 50 committed cases).
 
 ### M-08 Notes and citation viewer (5 h)
 - [ ] Done

@@ -2450,6 +2450,66 @@
         }
       }
     },
+    "/api/courses/{course_id}/search": {
+      "get": {
+        "tags": [
+          "materials"
+        ],
+        "summary": "Search Course",
+        "description": "Hybrid retrieval over the course's indexed materials (ALGORITHMS.md 18): up to 8 chunks,\nbest first, each with its material and page or slide for a citation.",
+        "operationId": "search_course",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "pattern": "\\S",
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SearchHit"
+                  },
+                  "title": "Response Search Course"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/usage": {
       "get": {
         "tags": [
@@ -3516,6 +3576,17 @@
           "failed"
         ],
         "title": "CaptureStatus"
+      },
+      "ChunkKind": {
+        "type": "string",
+        "enum": [
+          "content",
+          "worked_example",
+          "past_exam",
+          "assignment",
+          "outline"
+        ],
+        "title": "ChunkKind"
       },
       "ComponentDraft": {
         "properties": {
@@ -5843,6 +5914,78 @@
           "validation_failed"
         ],
         "title": "RunStatus"
+      },
+      "SearchHit": {
+        "properties": {
+          "chunk_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Chunk Id"
+          },
+          "material_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Material Id"
+          },
+          "material_title": {
+            "type": "string",
+            "title": "Material Title"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ChunkKind"
+          },
+          "page_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page No"
+          },
+          "slide_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slide No"
+          },
+          "heading_path": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Heading Path"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chunk_id",
+          "material_id",
+          "material_title",
+          "kind",
+          "page_no",
+          "slide_no",
+          "heading_path",
+          "text",
+          "score"
+        ],
+        "title": "SearchHit",
+        "description": "A retrieved chunk with what a citation needs: its material and page or slide (M-07)."
       },
       "SemesterOverview": {
         "properties": {

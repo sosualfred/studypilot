@@ -7,7 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from studypilot.materials.ai_schemas import ProposedTopic
-from studypilot.materials.models import AssignmentStatus, MaterialKind, MaterialStatus
+from studypilot.materials.models import AssignmentStatus, ChunkKind, MaterialKind, MaterialStatus
 
 Title = Annotated[str, Field(min_length=1, max_length=200)]
 
@@ -65,3 +65,17 @@ class TopicCoverageOut(BaseModel):
     tagged_count: int
     topics: list[TopicChunkCount]  # topics with at least one chunk
     untagged: list[UntaggedChunk]  # the first 100, in reading order
+
+
+class SearchHit(BaseModel):
+    """A retrieved chunk with what a citation needs: its material and page or slide (M-07)."""
+
+    chunk_id: UUID
+    material_id: UUID
+    material_title: str
+    kind: ChunkKind
+    page_no: int | None
+    slide_no: int | None
+    heading_path: list[str]
+    text: str
+    score: float  # reciprocal rank fusion, for ordering only

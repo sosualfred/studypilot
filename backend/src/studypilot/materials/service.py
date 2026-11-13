@@ -1,15 +1,20 @@
 """Materials (API.md 4, INTEGRATIONS.md 6): upload, list, edit, archive and retry, plus topic
-suggestions and coverage (M-06). Ingestion and tagging run in consumers.py."""
+suggestions and coverage (M-06) and hybrid retrieval (M-07). Ingestion and tagging run in
+consumers.py."""
 
 import asyncio
+from collections import Counter
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
 import structlog
-from sqlalchemy import ColumnElement, exists, func, select
+from sqlalchemy import ColumnElement, Text, exists, func, select, text
+from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from studypilot.ai.embeddings import embed_query
 from studypilot.ai.run import failure_detail, run_structured
 from studypilot.capture.uploads import reencode_image
 from studypilot.core.errors import (
@@ -31,6 +36,7 @@ from studypilot.materials.events import AssignmentSubmitted, MaterialUploaded
 from studypilot.materials.models import (
     AssignmentStatus,
     Chunk,
+    ChunkKind,
     ChunkTopic,
     Material,
     MaterialKind,
@@ -38,6 +44,7 @@ from studypilot.materials.models import (
 )
 from studypilot.materials.schemas import (
     MaterialPatch,
+    SearchHit,
     TopicChunkCount,
     TopicCoverageOut,
     UntaggedChunk,
@@ -301,3 +308,97 @@ async def topic_coverage(db: AsyncSession, user_id: UUID, course_id: UUID) -> To
             for c, m, title, page, slide, path, preview in untagged
         ],
     )
+
+
+# Hybrid retrieval (ALGORITHMS.md 18, AI.md 8)
+RRF_K = 60
+DEPTH = 20  # candidates from each list
+PER_PAGE = 2  # chunks of one material page in the results
+
+
+def fuse(*ranked: list[UUID]) -> list[tuple[UUID, float]]:
+    """Reciprocal rank fusion: each list adds 1 / (60 + rank) for a chunk, ranks from 1. Highest
+    first; a tie keeps the order the chunks first appeared in."""
+    scores: dict[UUID, float] = {}
+    for ids in ranked:
+        for rank, chunk_id in enumerate(ids, 1):
+            scores[chunk_id] = scores.get(chunk_id, 0.0) + 1 / (RRF_K + rank)
+    return sorted(scores.items(), key=lambda item: -item[1])
+
+
+def per_page(hits: list[SearchHit], limit: int) -> list[SearchHit]:
+    """The first `limit` hits, with at most 2 from one material page or slide. Chunks without
+    either (Markdown, Word, a web page) are each a place of their own."""
+    seen: Counter[tuple[UUID, int]] = Counter()
+    kept: list[SearchHit] = []
+    for hit in hits:
+        page = hit.page_no if hit.page_no is not None else hit.slide_no
+        if page is not None:
+            seen[hit.material_id, page] += 1
+            if seen[hit.material_id, page] > PER_PAGE:
+                continue
+        kept.append(hit)
+        if len(kept) == limit:
+            break
+    return kept
+
+
+async def retrieve(
+    db: AsyncSession,
+    user_id: UUID,
+    course_id: UUID,
+    query: str,
+    *,
+    kinds: Collection[ChunkKind] = (),
+    topic_ids: Collection[UUID] = (),
+    exclude_active_assignments: bool = False,
+    limit: int = 8,
+) -> list[SearchHit]:
+    """The course's chunks for `query`, best first: the 20 nearest the query's embedding and the
+    20 best full-text matches on any of its words, fused by reciprocal rank, with at most 2 from
+    one page. Only indexed, unarchived materials. `kinds` and `topic_ids` narrow the chunks (any
+    of the topics); generation sets `exclude_active_assignments`. 404 for a course that is not
+    the user's."""
+    await courses.get_course(db, user_id, course_id)
+    vector = await asyncio.to_thread(embed_query, query)
+    where = _indexed(user_id, course_id)
+    if kinds:
+        where.append(Chunk.kind.in_(kinds))
+    if topic_ids:
+        tagged = (ChunkTopic.chunk_id == Chunk.id, ChunkTopic.topic_id.in_(topic_ids))
+        where.append(exists().where(*tagged))
+    if exclude_active_assignments:
+        where.append(Material.assignment_status.is_distinct_from(AssignmentStatus.active))
+    candidates = (
+        select(Chunk.id).join(Material, Material.id == Chunk.material_id).where(*where).limit(DEPTH)
+    )
+    # The HNSW index filters after its search; an iterative scan goes on until 20 rows pass.
+    await db.execute(text("SET LOCAL hnsw.iterative_scan = strict_order"))
+    nearest = await db.scalars(candidates.order_by(Chunk.embedding.cosine_distance(vector)))
+    # Any of the words: a question rarely has all of them in one chunk, so websearch_to_tsquery
+    # (every word) found almost nothing; this took recall@8 from 0.86 to 0.90 (M-07 eval).
+    words = func.plainto_tsquery("english", query).cast(Text)
+    tsquery = func.replace(words, "&", "|").cast(TSQUERY)
+    matches = await db.scalars(
+        candidates.where(Chunk.tsv.bool_op("@@")(tsquery)).order_by(
+            func.ts_rank_cd(Chunk.tsv, tsquery).desc(), Chunk.id
+        )
+    )
+    fused = fuse(list(nearest), list(matches))
+    rows = await db.execute(
+        select(
+            Chunk.id.label("chunk_id"),
+            Chunk.material_id,
+            Material.title.label("material_title"),
+            Chunk.kind,
+            Chunk.page_no,
+            Chunk.slide_no,
+            Chunk.heading_path,
+            Chunk.text,
+        )
+        .join(Material, Material.id == Chunk.material_id)
+        .where(Chunk.id.in_([chunk_id for chunk_id, _ in fused]))
+    )
+    found = {row["chunk_id"]: row for row in rows.mappings()}
+    hits = [SearchHit.model_validate({**found[i], "score": score}) for i, score in fused]
+    return per_page(hits, limit)

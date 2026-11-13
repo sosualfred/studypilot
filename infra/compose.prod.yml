@@ -75,6 +75,7 @@ services:
     <<: *hardened
     build: *api-build
     environment: *app-env
+    volumes: [models:/models] # FastEmbed's model for search queries, shared with the worker
     networks: [db, dokploy-network]
     depends_on:
       migrate: { condition: service_completed_successfully }
