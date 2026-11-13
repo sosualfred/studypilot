@@ -19,6 +19,7 @@ import {
   getMeOptions,
   listAcademicEventsOptions,
   listCoursesOptions,
+  listMaterialsOptions,
   retryCaptureMutation,
 } from "@studypilot/api-client/react-query";
 import type {
@@ -79,7 +80,7 @@ const FAILURE: Record<string, string> = {
 const KIND_LABEL: Record<CaptureKind, string> = {
   image: "Image",
   pdf: "PDF",
-  text: "Text",
+  text: "Pasted text",
 };
 
 const STATUS_VARIANT: Record<
@@ -110,6 +111,13 @@ function Review({ capture }: { capture: CaptureDetail }) {
   const queryClient = useQueryClient();
   const me = useQuery(getMeOptions());
   const courses = useQuery(listCoursesOptions());
+  const code = courses.data?.find((c) => c.id === capture.course_id)?.code;
+  // A capture read from a course material (M-21) names it; the course's list has its title.
+  const materials = useQuery({
+    ...listMaterialsOptions({ path: { course_id: capture.course_id ?? "" } }),
+    enabled: Boolean(capture.material_id && capture.course_id),
+  });
+  const material = materials.data?.find((m) => m.id === capture.material_id);
   const { candidates } = capture;
   const [forms, setForms] = useState<Record<string, CandidateForm>>({});
   const [errors, setErrors] = useState<Record<string, FormErrors>>({});
@@ -238,8 +246,7 @@ function Review({ capture }: { capture: CaptureDetail }) {
               className={BACK_LINK}
             >
               <ChevronLeftIcon className="size-4" />
-              {courses.data?.find((c) => c.id === capture.course_id)?.code ??
-                "Course"}
+              {code ?? "Course"}
             </Link>
           ) : (
             <Link to="/courses" className={BACK_LINK}>
@@ -256,7 +263,22 @@ function Review({ capture }: { capture: CaptureDetail }) {
                 {STATUS_LABEL[capture.status]}
               </Badge>
             </span>
-            {KIND_LABEL[capture.kind]} ·{" "}
+            {capture.material_id ? (
+              <span>
+                From{" "}
+                <a
+                  href={`/api/materials/${capture.material_id}/file`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline underline-offset-4"
+                >
+                  {material?.title ?? "a course material"}
+                </a>
+              </span>
+            ) : (
+              KIND_LABEL[capture.kind]
+            )}{" "}
+            ·{" "}
             {formatInZone(
               capture.created_at,
               me.data?.user.timezone ?? "America/Toronto",
@@ -372,8 +394,17 @@ function Review({ capture }: { capture: CaptureDetail }) {
               <CheckIcon />
               <AlertTitle>All reviewed</AlertTitle>
               <AlertDescription>
-                Confirmed deadlines show up on <Link to="/">Home</Link> and in{" "}
-                <Link to="/plan">Plan</Link>.
+                Confirmed deadlines show up{" "}
+                {capture.course_id && (
+                  <>
+                    on the{" "}
+                    <Link to="/courses/$id" params={{ id: capture.course_id }}>
+                      {code ?? "course"}
+                    </Link>{" "}
+                    page,{" "}
+                  </>
+                )}
+                on <Link to="/">Home</Link> and in <Link to="/plan">Plan</Link>.
               </AlertDescription>
             </Alert>
           )}

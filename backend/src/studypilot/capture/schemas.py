@@ -26,6 +26,7 @@ class CaptureOut(BaseModel):
     status: CaptureStatus
     kind: CaptureKind
     course_id: UUID | None
+    material_id: UUID | None  # set when read from a course material (M-21)
     mime: str | None
     size_bytes: int | None
     page_count: int | None

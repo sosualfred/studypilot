@@ -267,6 +267,10 @@ export type CaptureDetail = {
      */
     course_id: string | null;
     /**
+     * Material Id
+     */
+    material_id: string | null;
+    /**
      * Mime
      */
     mime: string | null;
@@ -315,6 +319,10 @@ export type CaptureOut = {
      * Course Id
      */
     course_id: string | null;
+    /**
+     * Material Id
+     */
+    material_id: string | null;
     /**
      * Mime
      */

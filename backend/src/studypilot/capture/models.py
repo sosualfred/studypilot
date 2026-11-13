@@ -73,6 +73,10 @@ class Capture(Base):
     course_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("courses.id", ondelete="SET NULL")
     )
+    # The course material a capture was read from (M-21); null for the user's own captures.
+    material_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("materials.id", ondelete="SET NULL")
+    )
     kind: Mapped[CaptureKind] = mapped_column(StrEnumType(CaptureKind))
     storage_key: Mapped[str | None]  # null for text-only captures
     mime: Mapped[str | None]

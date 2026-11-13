@@ -106,6 +106,7 @@ async def capture_material(
         id=new_id(),
         user_id=user_id,
         course_id=course_id,
+        material_id=material_id,
         status=CaptureStatus.received,
         idempotency_key=key,
         kind=CaptureKind.text,

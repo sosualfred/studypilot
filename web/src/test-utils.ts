@@ -91,6 +91,7 @@ export const CAPTURE = {
   status: "received",
   kind: "image",
   course_id: null,
+  material_id: null,
   mime: "image/png",
   size_bytes: 1000,
   page_count: null,

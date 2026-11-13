@@ -3216,6 +3216,18 @@
             ],
             "title": "Course Id"
           },
+          "material_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Id"
+          },
           "mime": {
             "anyOf": [
               {
@@ -3290,6 +3302,7 @@
           "status",
           "kind",
           "course_id",
+          "material_id",
           "mime",
           "size_bytes",
           "page_count",
@@ -3333,6 +3346,18 @@
               }
             ],
             "title": "Course Id"
+          },
+          "material_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Id"
           },
           "mime": {
             "anyOf": [
@@ -3401,6 +3426,7 @@
           "status",
           "kind",
           "course_id",
+          "material_id",
           "mime",
           "size_bytes",
           "page_count",

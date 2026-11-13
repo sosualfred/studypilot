@@ -1111,7 +1111,7 @@ Notes
   - Relative dates ("due next Friday") are not sent, since a slide's own date is unknown. Past exams and worked examples are skipped, since their dates are not this term's.
   - Small Markdown sections join one chunk (M-05's 300-token rule), so a passage often carries its neighbours too. That only costs tokens.
   - Materials uploaded before M-21 are not read. Re-uploading one is the way for now.
-- The review page labels any text capture "Text", since a material's capture is not pasted. Naming the material there would need `captures.material_id`; left out until that matters.
+- Follow-up the same day: migration `0010` adds `captures.material_id` (backfilled from the `material:{id}` keys), so the review page says "From <material>" with a link to its file. A text capture without one is "Pasted text" again. The review's "All reviewed" note links to the course page too.
 - SSE: `DeadlineCaptured` now fetches the capture and toasts "N new deadlines to review" only when it has open candidates, so a material read that found nothing stays quiet.
 - The Materials section's description says deadlines in uploads show up under Deadlines.
 - Tests: `tests/unit/test_capture_inputs.py` (the filter), `tests/integration/test_material_deadlines.py` (a dated Markdown assignment yields a candidate for its course, a re-index does not capture twice, a lecture without dates and an old exam make no model call), `sse.test.tsx` (the toast).

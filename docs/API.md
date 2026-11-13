@@ -166,6 +166,8 @@ Course fields: `code` is normalized to single spaces and upper case ("SOEN 6441"
 }
 ```
 
+Captures also carry `course_id`, and `material_id` when the capture was read from a course material rather than sent by the user (M-21).
+
 `POST /api/captures/{id}/confirm`:
 
 ```json

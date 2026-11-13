@@ -375,3 +375,30 @@ test("detail polls every 3 seconds until extracted, with candidates in their tim
   await vi.advanceTimersByTimeAsync(10_000);
   expect(count()).toBe(before);
 });
+
+test("a capture read from a material names it, and the review leads back to its course", async () => {
+  renderAt("/capture/cap1", {
+    "GET /api/captures/cap1": () =>
+      json({
+        ...CAPTURE_DETAIL,
+        kind: "text",
+        status: "extracted",
+        course_id: "c1",
+        material_id: "m1",
+        candidates: [event({ id: "e1", title: "Assignment 4" })],
+      }),
+    "GET /api/courses/c1/materials": () =>
+      json([{ id: "m1", title: "Assignment 4 handout" }]),
+  });
+  const source = await screen.findByRole("link", {
+    name: "Assignment 4 handout",
+  });
+  expect(source.getAttribute("href")).toBe("/api/materials/m1/file");
+  expect(await screen.findByText("All reviewed")).toBeTruthy();
+  // The back link and the "show up on the SOEN 6431 page" link.
+  expect(
+    screen
+      .getAllByRole("link", { name: "SOEN 6431" })
+      .map((a) => a.getAttribute("href")),
+  ).toEqual(["/courses/c1", "/courses/c1"]);
+});

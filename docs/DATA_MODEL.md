@@ -233,6 +233,7 @@ captures -- Ph0
   id uuid pk
   user_id uuid fk users
   course_id uuid null fk courses on delete set null
+  material_id uuid null fk materials on delete set null        -- read from a course material (M-21)
   kind text not null check (kind in ('image','pdf','text'))
   storage_key text                                            -- null for text-only
   mime text

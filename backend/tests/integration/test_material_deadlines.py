@@ -91,10 +91,11 @@ async def test_a_dated_material_yields_candidates_for_its_course(
     )
     material = await upload(client, course, ASSIGNMENT, "assignment")
     [capture] = await captures_of(material)
-    assert capture.course_id == UUID(course[0])
+    assert (capture.course_id, capture.material_id) == (UUID(course[0]), UUID(material))
     assert capture.text_content is not None
     assert "due Nov 17 at 11:55 pm" in capture.text_content
     detail = (await client.get(f"/api/captures/{capture.id}")).json()
+    assert detail["material_id"] == material
     assert [(c["title"], c["course_id"]) for c in detail["candidates"]] == [
         ("Assignment 3", course[0])
     ]
