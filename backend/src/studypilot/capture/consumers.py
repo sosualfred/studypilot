@@ -16,6 +16,7 @@ from studypilot.capture.ai_schemas import DeadlineExtraction
 from studypilot.capture.events import CaptureReceived
 from studypilot.capture.inputs import (
     PageText,
+    dated_passages,
     extraction_context,
     model_image,
     prompt_parts,
@@ -27,6 +28,8 @@ from studypilot.core.time import utc_now
 from studypilot.courses import service as courses
 from studypilot.courses.events import OutlineConfirmed
 from studypilot.events import consumer, load_event
+from studypilot.materials import service as materials
+from studypilot.materials.events import MaterialIndexed
 from studypilot.storage import base as storage
 
 log = structlog.get_logger("studypilot.capture")
@@ -172,3 +175,39 @@ async def create_events_from_outline(event_id: str) -> None:
     """The outline's dated events become confirmed deadlines, then mirror like any other."""
     created = await create_outline_events(event_id)
     log.info("outline_events_created", event_id=event_id, created=created)
+
+
+# Their dates belong to past terms or to the worked problem, not to this course's deadlines.
+UNDATED_KINDS = frozenset({"past_exam", "worked_example"})
+
+
+@DBOS.step()
+async def capture_material(event_id: str) -> str | None:
+    """The material's dated passages become one text capture for its course, or nothing."""
+    envelope = await load_event(event_id)
+    indexed = envelope.payload_as(MaterialIndexed)
+    if envelope.user_id is None:
+        return None
+    async with transaction() as db:
+        material = await materials.material_text(db, envelope.user_id, indexed.material_id)
+        if material is None or material.kind in UNDATED_KINDS:
+            return None
+        passages = dated_passages(material.chunks)
+        if not passages:
+            return None  # no model call for a material without dates
+        capture = await service.capture_material(
+            db,
+            envelope.user_id,
+            indexed.material_id,
+            material.course_id,
+            f'From the course material "{material.title}" ({material.kind}).\n\n{passages}',
+        )
+    return str(capture.id) if capture else None
+
+
+@consumer("MaterialIndexed", name="capture.material_deadlines")
+@DBOS.workflow()
+async def material_deadlines(event_id: str) -> None:
+    """Deadlines in an uploaded material go to review like any capture (M-21, PRD CAP-12)."""
+    capture_id = await capture_material(event_id)
+    log.info("material_captured", event_id=event_id, capture_id=capture_id)

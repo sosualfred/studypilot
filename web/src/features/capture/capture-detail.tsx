@@ -79,7 +79,7 @@ const FAILURE: Record<string, string> = {
 const KIND_LABEL: Record<CaptureKind, string> = {
   image: "Image",
   pdf: "PDF",
-  text: "Pasted text",
+  text: "Text",
 };
 
 const STATUS_VARIANT: Record<

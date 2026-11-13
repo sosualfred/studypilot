@@ -444,6 +444,8 @@ class ResourceScore(BaseModel):
 4. Convert times (`ALGORITHMS.md` section 1), compute fingerprints, and match against existing events (section 8 there).
 5. Insert candidates and emit `DeadlineCaptured`, or emit `CaptureFailed` with a reason code.
 
+A course material runs the same pipeline (M-21): on `MaterialIndexed`, the chunks that state a date next to an assessment word, up to 20,000 characters, become one text capture for the material's course. It spends the capture budget. A material with no such chunk, a past exam or a worked example makes no model call.
+
 ### 7.2 Outline extraction (MVP)
 Run Docling on the outline. Send the Markdown plus images of pages that contain tables to `outline_extractor`. Implementation (M-02): no Docling yet. Every page goes as an image plus its PDF text layer, as for captures. Outlines are short, Sonnet reads their tables from the images, and Docling would bring PyTorch and layout models to a small VPS. PDF only; DOCX waits for Docling, which is decided at M-05, where long materials need it. Check that weights sum to 100 (excluding bonus) and that every component is cited. Show the review form. On confirm, write components, topics and policy, then emit `OutlineConfirmed` and `GradingSchemeSet`.
 

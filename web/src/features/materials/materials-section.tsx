@@ -216,7 +216,7 @@ export function MaterialsSection({ courseId }: { courseId: string }) {
     <Section
       id="materials"
       title="Materials"
-      description="Slides, notes, assignments and past exams. They feed notes, flashcards and practice."
+      description="Slides, notes, assignments and past exams. They feed notes, flashcards and practice, and any deadlines in them show up under Deadlines for review."
     >
       <form
         onSubmit={(e) => void onUpload(e)}

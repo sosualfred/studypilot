@@ -2,6 +2,7 @@
 suggestions and coverage (M-06). Ingestion and tagging run in consumers.py."""
 
 import asyncio
+from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
@@ -172,6 +173,31 @@ async def retry_material(db: AsyncSession, user_id: UUID, material_id: UUID) -> 
         )
         await emit(db, new_event(event, aggregate_id=row.id, user_id=user_id))
     return row
+
+
+@dataclass(frozen=True)
+class MaterialText:
+    """An indexed material's text, for capture to read deadlines from (M-21)."""
+
+    course_id: UUID
+    title: str
+    kind: str
+    chunks: list[tuple[list[str], str]]  # (heading path, text), in reading order
+
+
+async def material_text(db: AsyncSession, user_id: UUID, material_id: UUID) -> MaterialText | None:
+    """None when the material is archived or gone."""
+    try:
+        row = await get_material(db, user_id, material_id)
+    except NotFound:
+        return None
+    rows = await db.execute(
+        select(Chunk.heading_path, Chunk.text)
+        .where(Chunk.user_id == user_id, Chunk.material_id == material_id)
+        .order_by(Chunk.ordinal)
+    )
+    chunks = [(list(headings), text) for headings, text in rows]
+    return MaterialText(row.course_id, row.title, str(row.kind), chunks)
 
 
 # Topic suggestions and coverage (M-06, PRD CRS-6 and MAT-4)

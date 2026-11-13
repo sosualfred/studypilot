@@ -1095,13 +1095,27 @@ Notes
 - Checked in Chrome on SOEN 6431: the section, the open form, 390 px with no overflow, and the review page's back link. Nothing was captured or deleted, so the dev data is unchanged.
 
 ### M-21 Deadlines from materials (3 h)
-- [ ] Done
+- [x] Done
 
 Added 2026-11-13 at Alfred's request: a material uploaded to a course also yields deadlines to review, so one upload does both. Read: `PRD.md` CAP-12, `INTEGRATIONS.md` sections 3 and 6.
 
 Scope: on `MaterialIndexed`, capture takes the material's chunks that state a date next to an assessment word (a deterministic filter, capped in size), creates one text capture for the material's course and runs the usual extraction. The candidates show in the course page's Deadlines section. Past exams and worked examples are skipped, since their dates are old.
 
 Acceptance: a material with dated items yields candidates for its course; a material without them spends no model call; indexing the same material again does not capture it twice.
+
+Notes
+- `capture.material_deadlines` (in `capture/consumers.py`) reads the material through `materials.service.material_text` and keeps chunks with an absolute date and an assessment word (`capture/inputs.dated_passages`), each under its heading path, up to 20,000 characters (about 5,000 tokens).
+  - The capture's text starts with the material's title and kind, so the model knows the source. It goes in the untrusted block like any capture.
+  - `service.capture_material` inserts it with idempotency key `material:{id}` and emits `CaptureReceived` (actor `system`) in the same transaction, so `capture.extract_deadlines` reads it as usual.
+- Deviations:
+  - Relative dates ("due next Friday") are not sent, since a slide's own date is unknown. Past exams and worked examples are skipped, since their dates are not this term's.
+  - Small Markdown sections join one chunk (M-05's 300-token rule), so a passage often carries its neighbours too. That only costs tokens.
+  - Materials uploaded before M-21 are not read. Re-uploading one is the way for now.
+- The review page labels any text capture "Text", since a material's capture is not pasted. Naming the material there would need `captures.material_id`; left out until that matters.
+- SSE: `DeadlineCaptured` now fetches the capture and toasts "N new deadlines to review" only when it has open candidates, so a material read that found nothing stays quiet.
+- The Materials section's description says deadlines in uploads show up under Deadlines.
+- Tests: `tests/unit/test_capture_inputs.py` (the filter), `tests/integration/test_material_deadlines.py` (a dated Markdown assignment yields a candidate for its course, a re-index does not capture twice, a lecture without dates and an old exam make no model call), `sse.test.tsx` (the toast).
+- Not run against the real model or the dev data: the dev worker needs a restart to load the consumer, and a test upload would add a material and candidates to a real course.
 
 ### M-07 Hybrid retrieval and eval set (4 h)
 - [ ] Done

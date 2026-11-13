@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { getCaptureOptions } from "@studypilot/api-client/react-query";
 
 type DomainEvent = {
   event_id: string;
@@ -69,9 +70,20 @@ export function useDomainEvents() {
         `/outlines/${event.aggregate_id}`,
       ].includes(router.state.location.pathname);
       if (event.type === "DeadlineCaptured" && !here) {
-        toast.success("Capture read. Review the deadlines.", {
-          action: { label: "Review", onClick: open },
-        });
+        // Materials are captured on their own (M-21), so a read that found nothing stays quiet.
+        void queryClient
+          .fetchQuery(
+            getCaptureOptions({ path: { capture_id: event.aggregate_id } }),
+          )
+          .then(({ candidates }) => {
+            const n = candidates.filter((c) => c.status === "candidate").length;
+            if (n === 0) return;
+            toast.success(
+              `${n} new ${n === 1 ? "deadline" : "deadlines"} to review.`,
+              { action: { label: "Review", onClick: open } },
+            );
+          })
+          .catch(() => {}); // the course page and Home still list them
       } else if (event.type === "CaptureFailed" && !here) {
         toast.error("A capture could not be read.", {
           action: { label: "Open", onClick: open },

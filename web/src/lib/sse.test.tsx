@@ -4,7 +4,13 @@ import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { configureApiClient } from "./api";
 import { createAppRouter } from "./router";
-import { FakeEventSource, ME, json, mockFetch } from "@/test-utils";
+import {
+  CAPTURE_DETAIL,
+  FakeEventSource,
+  ME,
+  json,
+  mockFetch,
+} from "@/test-utils";
 
 beforeAll(configureApiClient);
 afterEach(() => {
@@ -13,11 +19,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderHome() {
+function renderHome(extra: Parameters<typeof mockFetch>[0] = {}) {
   const calls = mockFetch({
     "GET /api/me": () => json(ME),
     "GET /api/courses": () => json([]),
     "GET /api/academic-events": () => json([]),
+    ...extra,
   });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -83,4 +90,35 @@ test("a failed capture shows a toast", async () => {
   await screen.findByText("Nothing due in the next 14 days.");
   FakeEventSource.last!.emit(event("CaptureFailed"));
   expect(await screen.findByText("A capture could not be read.")).toBeTruthy();
+});
+
+test("a capture that found deadlines says how many, and one that found none stays quiet", async () => {
+  const calls = renderHome({
+    "GET /api/captures/cap1": () =>
+      json({
+        ...CAPTURE_DETAIL,
+        status: "extracted",
+        candidates: [
+          { id: "e1", status: "candidate" },
+          { id: "e2", status: "candidate" },
+          { id: "e3", status: "rejected" },
+        ],
+      }),
+    "GET /api/captures/cap2": () =>
+      json({ ...CAPTURE_DETAIL, id: "cap2", status: "extracted" }),
+  });
+  await screen.findByText("Nothing due in the next 14 days.");
+  FakeEventSource.last!.emit(event("DeadlineCaptured"));
+  expect(await screen.findByText("2 new deadlines to review.")).toBeTruthy();
+  FakeEventSource.last!.emit({
+    ...event("DeadlineCaptured"),
+    aggregate_id: "cap2",
+  });
+  await waitFor(() =>
+    expect(
+      calls.some((c) => new URL(c.url).pathname === "/api/captures/cap2"),
+    ).toBe(true),
+  );
+  await new Promise((r) => setTimeout(r, 50));
+  expect(screen.getAllByText(/to review\./)).toHaveLength(1);
 });

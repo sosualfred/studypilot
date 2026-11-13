@@ -160,7 +160,7 @@ Phase is when the event first exists. Consumers listed as "UI" only drive SSE in
 
 | Event | Producer | Consumers | Key payload | Phase |
 |---|---|---|---|---|
-| CaptureReceived | capture API | capture.extract_deadlines | capture_id, kind, course_id | Ph0 |
+| CaptureReceived | capture API, capture.material_deadlines | capture.extract_deadlines | capture_id, kind, course_id | Ph0 |
 | DeadlineCaptured | capture workflow | UI | capture_id, candidate_ids, nothing_found_reason | Ph0 |
 | CaptureFailed | capture workflow | UI | capture_id, reason_code (`budget_exhausted`, `model_unavailable`, `invalid_output`, `error`) | Ph0 |
 | DeadlineConfirmed | capture API, capture.create_events_from_outline, ICS sync (auto-confirm) | calendar.mirror_deadline, planning, UI | academic_event_id, version, type, title, course_id, start_at, end_at, due_at, all_day, timezone, weight_pct | Ph0 |
@@ -174,7 +174,7 @@ Phase is when the event first exists. Consumers listed as "UI" only drive SSE in
 | Event | Producer | Consumers | Key payload | Phase |
 |---|---|---|---|---|
 | MaterialUploaded | materials API | materials.ingest (queue `ingest`) | material_id, course_id, kind, mime | MVP |
-| MaterialIndexed | materials workflow | UI | material_id, course_id, chunk_count, topic_ids (the topics its chunks are tagged with, M-06) | MVP |
+| MaterialIndexed | materials workflow | capture.material_deadlines, UI | material_id, course_id, chunk_count, topic_ids (the topics its chunks are tagged with, M-06) | MVP |
 | MaterialFailed | materials workflow | UI | material_id, course_id, reason_code (`parse_failed` or `error`) | MVP |
 | AssignmentSubmitted | materials API | UI (integrity mode reads status directly) | material_id, course_id | MVP |
 | ChunksTagged | materials.retag_new_topics | UI | course_id, topic_ids (the topics just added), chunk_count (chunks tagged with one of them) | MVP |

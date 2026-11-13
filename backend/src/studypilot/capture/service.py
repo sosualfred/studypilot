@@ -94,6 +94,32 @@ async def create_capture(
     return capture
 
 
+async def capture_material(
+    db: AsyncSession, user_id: UUID, material_id: UUID, course_id: UUID, text: str
+) -> Capture | None:
+    """A text capture of a material's dated passages for its course, once per material (M-21).
+    Runs in the caller's transaction. None when the material was captured before."""
+    key = f"material:{material_id}"
+    if await by_idempotency_key(db, user_id, key):
+        return None
+    capture = Capture(
+        id=new_id(),
+        user_id=user_id,
+        course_id=course_id,
+        status=CaptureStatus.received,
+        idempotency_key=key,
+        kind=CaptureKind.text,
+        text_content=text,
+        mime="text/plain",
+        size_bytes=len(text.encode()),
+    )
+    db.add(capture)
+    await db.flush()
+    event = CaptureReceived(capture_id=capture.id, kind=capture.kind, course_id=course_id)
+    await emit(db, new_event(event, aggregate_id=capture.id, user_id=user_id, actor=Actor.system))
+    return capture
+
+
 async def get_capture(db: AsyncSession, user_id: UUID, capture_id: UUID) -> Capture:
     capture = await db.scalar(
         select(Capture).where(Capture.id == capture_id, Capture.user_id == user_id)

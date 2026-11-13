@@ -148,3 +148,41 @@ def locate_quote(quote: str, page: PageText) -> Box | None:
         max(b[2] for b in boxes),
         max(b[3] for b in boxes),
     )
+
+
+# Deadlines from a course material (M-21): only passages that state a date next to an
+# assessment word reach the model, so a material without dates costs nothing.
+_MONTH = (
+    r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
+    r"|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
+)
+DATED = re.compile(
+    rf"\b{_MONTH}\s+\d{{1,2}}(?:st|nd|rd|th)?\b"  # Nov 17, November 17th
+    rf"|\b\d{{1,2}}(?:st|nd|rd|th)?\s+(?:of\s+)?{_MONTH}(?!\w)"  # 17 Nov, 17th of November
+    r"|\b\d{4}-\d{2}-\d{2}\b"  # 2026-11-17
+    r"|\b\d{1,2}/\d{1,2}/\d{2,4}\b",  # 17/11/2026
+    re.IGNORECASE,
+)
+ASSESSED = re.compile(
+    r"\b(?:due|deadline|submi(?:t|ts|tted|ssion)|exam|midterm|quiz|test|assignment|project"
+    r"|deliverable|presentation|lab|report|demo)s?\b",
+    re.IGNORECASE,
+)
+MATERIAL_CHARS = 20_000  # about 5,000 tokens a material
+
+
+def dated_passages(chunks: Sequence[tuple[Sequence[str], str]]) -> str:
+    """The chunks that state a date next to an assessment word, each under its heading path,
+    in reading order and cut at MATERIAL_CHARS. Empty when none does."""
+    # ponytail: relative dates ("due next Friday") are skipped; they need the lecture's date.
+    out: list[str] = []
+    size = 0
+    for headings, text in chunks:
+        if not (DATED.search(text) and ASSESSED.search(text)):
+            continue
+        passage = "\n".join([" > ".join(headings), text] if headings else [text])
+        if size + len(passage) > MATERIAL_CHARS:
+            break
+        out.append(passage)
+        size += len(passage) + 2
+    return "\n\n".join(out)
