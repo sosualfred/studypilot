@@ -156,7 +156,7 @@ test.each([
   ["received", "Received"],
   ["extracting", "Extracting"],
   ["extracted", "Extracted"],
-  ["failed", "Failed (llm_error)"],
+  ["failed", "Failed"],
 ] as const)("detail renders status %s", async (status, label) => {
   renderAt("/capture/cap1", {
     "GET /api/captures/cap1": () =>
@@ -173,6 +173,57 @@ test.each([
   );
   if (status === "extracted")
     expect(screen.getByText("No dates found.")).toBeTruthy();
+  // The reason code stays on hand, under the plain-words failure.
+  if (status === "failed") {
+    expect(screen.getByText("Code: llm_error")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+  }
+});
+
+test("while extracting, progress sits in a live region with the current step", async () => {
+  renderAt("/capture/cap1", {
+    "GET /api/captures/cap1": () =>
+      json({ ...CAPTURE_DETAIL, status: "extracting" }),
+  });
+  const message = await screen.findByText(
+    "Reading your capture. Deadlines show up here in a moment.",
+  );
+  expect(message.closest("[aria-live=polite]")).toBeTruthy();
+  const current = screen.getByText("Reading").closest("li");
+  expect(current?.getAttribute("aria-current")).toBe("step");
+});
+
+test("on a phone, Take photo opens the camera and Choose file still takes a PDF", async () => {
+  renderAt("/capture", {});
+  await screen.findByText("Recent captures");
+  const camera = screen.getByLabelText("Take photo") as HTMLInputElement;
+  expect(camera.getAttribute("capture")).toBe("environment");
+  expect(camera.accept).toBe("image/*");
+  expect(screen.getByLabelText("Choose file")).toBe(fileInput());
+  expect(fileInput().accept).toContain("application/pdf");
+
+  fireEvent.change(camera, {
+    target: { files: [new File(["png"], "board.jpg", { type: "image/jpeg" })] },
+  });
+  expect(await screen.findByText("board.jpg")).toBeTruthy();
+  expect(screen.getByLabelText("Choose another file")).toBe(fileInput());
+  fireEvent.click(screen.getByRole("button", { name: "Remove file" }));
+  expect(screen.queryByText("board.jpg")).toBeNull();
+});
+
+test("a screenshot pasted anywhere is picked, but a paste into the text box stays text", async () => {
+  renderAt("/capture", {});
+  await screen.findByText("Recent captures");
+  const shot = new File(["png"], "shot.png", { type: "image/png" });
+  fireEvent.paste(screen.getByLabelText("Or paste text"), {
+    clipboardData: { files: [shot] },
+  });
+  expect(screen.queryByText("shot.png")).toBeNull();
+  fireEvent.paste(document.body, { clipboardData: { files: [shot] } });
+  expect(await screen.findByText("shot.png")).toBeTruthy();
+  expect(
+    (screen.getByLabelText("Or paste text") as HTMLTextAreaElement).disabled,
+  ).toBe(true);
 });
 
 test("detail polls every 3 seconds until extracted, with candidates in their timezone", async () => {

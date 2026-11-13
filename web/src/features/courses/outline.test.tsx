@@ -129,6 +129,7 @@ function renderAt(path: string, extra: Parameters<typeof mockFetch>[0]) {
     "GET /api/auth/csrf": () => json({ csrf_token: ME.csrf_token }),
     "GET /api/courses": () => json([COURSE]),
     "GET /api/courses/c1/grading-scheme": () => json({ components: [] }),
+    "GET /api/courses/c1/materials": () => json([]),
     ...extra,
   });
   const queryClient = new QueryClient({
@@ -184,11 +185,16 @@ test("the review saves the edited outline and returns to the course", async () =
   expect(
     await screen.findByText("No source quote for Final exam."),
   ).toBeTruthy();
-  expect(screen.getByText('Midterm: "Midterm 30%" (page 3)')).toBeTruthy();
+  // Each component shows the outline's words under its row.
+  expect(screen.getByText('"Midterm 30%" (page 3)')).toBeTruthy();
   const save = screen.getByRole("button", { name: "Save to course" });
   expect(screen.getByRole("status").textContent).toBe(
     "Weights add up to 95%, so 5% is missing.",
   );
+  // The same gap shows under the rows, next to the weights.
+  expect(
+    screen.getAllByText("Weights add up to 95%, so 5% is missing."),
+  ).toHaveLength(2);
   expect((save as HTMLButtonElement).disabled).toBe(true);
 
   fireEvent.change(screen.getAllByLabelText("Weight %")[2], {
@@ -200,6 +206,12 @@ test("the review saves the edited outline and returns to the course", async () =
   expect((screen.getByLabelText("AI use") as HTMLSelectElement).value).toBe(
     "limited",
   );
+  expect(screen.getByText("Weights add up to 100%.")).toBeTruthy();
+  expect(
+    screen.getByText(
+      "Saves 3 components, 1 deadline and 1 topic to SOEN 6431.",
+    ),
+  ).toBeTruthy();
   fireEvent.click(save);
 
   await waitFor(() =>

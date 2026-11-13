@@ -2,9 +2,12 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { Link } from "@tanstack/react-router";
+import { BookOpenIcon, PlusIcon } from "lucide-react";
+import { toast } from "sonner";
 import {
   archiveCourseMutation,
   createCourseMutation,
+  getMeOptions,
   listCoursesOptions,
   listCoursesQueryKey,
 } from "@studypilot/api-client/react-query";
@@ -12,7 +15,18 @@ import type { CourseOut } from "@studypilot/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { Problem } from "@/lib/api";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { problemMessage, type Problem } from "@/lib/api";
+import { termOf, toLocal } from "@/lib/time";
+import { cn } from "@/lib/utils";
+import { ConfirmArchive } from "./confirm-archive";
+import { newestTermFirst, plural, termLabel } from "./format";
+import { Section } from "./section";
+import { EmptyState, PageHeader } from "./stand-ins";
+import { TAP, TAP_SELECT } from "./touch";
 import {
   LETTERS,
   courseResolver,
@@ -25,112 +39,170 @@ import {
 
 export function CoursesPage() {
   const { data, isPending, isError } = useQuery(listCoursesOptions());
+  const [adding, setAdding] = useState(false);
+  // Set once the form has closed, so New course comes back focused and the focus is not lost.
+  const [closed, setClosed] = useState(false);
+  const close = () => {
+    setAdding(false);
+    setClosed(true);
+  };
+  const empty = data?.length === 0;
   return (
-    <>
-      <h1 className="mb-4 text-xl font-semibold">Courses</h1>
+    <div className="grid gap-6">
+      <PageHeader
+        title="Courses"
+        description="Grades, outlines and materials for each course."
+        actions={
+          data &&
+          !empty &&
+          !adding && (
+            <Button
+              className={TAP}
+              autoFocus={closed}
+              onClick={() => setAdding(true)}
+            >
+              <PlusIcon />
+              New course
+            </Button>
+          )
+        }
+      />
       {isPending && <p>Loading...</p>}
       {isError && <p role="alert">Could not load courses.</p>}
-      {data &&
-        (data.length === 0 ? (
-          <p className="mb-6">No courses yet. Add one below.</p>
-        ) : (
-          <ul className="mb-6 grid gap-2">
-            {data.map((c) => (
-              <CourseRow key={c.id} course={c} />
-            ))}
-          </ul>
-        ))}
-      <CourseForm />
-    </>
+      {empty && (
+        <EmptyState icon={<BookOpenIcon />} title="No courses yet">
+          Add your first course to track its grades, deadlines and materials.
+        </EmptyState>
+      )}
+      {(adding || empty) && (
+        <CourseForm
+          autoFocus={adding}
+          onAdded={close}
+          onCancel={empty ? undefined : close}
+        />
+      )}
+      {data && !empty && <CourseList courses={data} />}
+    </div>
   );
 }
 
-function CourseRow({ course }: { course: CourseOut }) {
+/** Courses by term, newest first. Within a term they keep the API's order, by code. */
+function CourseList({ courses }: { courses: CourseOut[] }) {
+  const terms = [...new Set(courses.map((c) => c.term))].sort(newestTermFirst);
+  return (
+    <div className="grid gap-6">
+      {terms.map((term) => (
+        <section
+          key={term}
+          aria-labelledby={`term-${term}`}
+          className="grid gap-3"
+        >
+          <h2
+            id={`term-${term}`}
+            className="text-sm font-medium text-muted-foreground"
+          >
+            {termLabel(term)}
+          </h2>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {courses
+              .filter((c) => c.term === term)
+              .map((c) => (
+                <CourseCard key={c.id} course={c} />
+              ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function CourseCard({ course }: { course: CourseOut }) {
   const queryClient = useQueryClient();
-  const [confirming, setConfirming] = useState(false);
   const archive = useMutation({
     ...archiveCourseMutation(),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: listCoursesQueryKey() }),
+    onSuccess: () => {
+      toast.success(`Archived ${course.code}.`);
+      return queryClient.invalidateQueries({ queryKey: listCoursesQueryKey() });
+    },
   });
   const details = [
-    course.term,
-    course.credits && `${course.credits} credits`,
+    course.credits && plural(Number(course.credits), "credit"),
     course.target_letter && `Target ${course.target_letter}`,
   ].filter(Boolean);
   return (
-    <li className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
-      <div className="mr-auto">
+    // The link's ::after covers the card, so the whole card opens the course.
+    <li className="relative flex items-start gap-2 rounded-xl bg-card p-4 text-card-foreground ring-1 ring-foreground/10 transition-colors hover:bg-muted/50 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50">
+      <div className="grid min-w-0 flex-1 gap-1">
         <Link
           to="/courses/$id"
           params={{ id: course.id }}
-          className="font-medium underline-offset-4 hover:underline"
+          className="grid gap-0.5 outline-none after:absolute after:inset-0 after:rounded-xl"
         >
-          {course.code}
-          {course.title && ` ${course.title}`}
+          <span className="font-semibold">{course.code}</span>
+          {course.title && (
+            <span className="text-sm wrap-break-word text-muted-foreground">
+              {course.title}
+            </span>
+          )}
         </Link>
-        <div className="text-sm text-muted-foreground">
-          {details.join(" · ")}
-        </div>
+        {details.length > 0 && (
+          <p className="text-sm text-muted-foreground">{details.join(" · ")}</p>
+        )}
+        {archive.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {problemMessage(archive.error, "Could not archive the course.")}
+          </p>
+        )}
       </div>
-      {confirming ? (
-        <>
-          <span className="text-sm">Archive {course.code}?</span>
-          <Button
-            variant="destructive"
-            size="sm"
-            disabled={archive.isPending}
-            onClick={() => archive.mutate({ path: { course_id: course.id } })}
-          >
-            Confirm archive
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setConfirming(false)}
-          >
-            Cancel
-          </Button>
-        </>
-      ) : (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setConfirming(true)}
-          aria-label={`Archive ${course.code}`}
-        >
-          Archive
-        </Button>
-      )}
-      {archive.isError && (
-        <p role="alert" className="w-full text-sm text-destructive">
-          Could not archive the course.
-        </p>
-      )}
+      <ConfirmArchive
+        name={course.code}
+        disabled={archive.isPending}
+        className="relative z-10 -mt-1.5 -mr-1.5"
+        onConfirm={() => archive.mutate({ path: { course_id: course.id } })}
+      >
+        {`It leaves your course list, and ${course.code} cannot be added again for ${termLabel(course.term)}. There is no undo yet.`}
+      </ConfirmArchive>
     </li>
   );
 }
 
-function CourseForm() {
+function CourseForm({
+  autoFocus,
+  onAdded,
+  onCancel,
+}: {
+  autoFocus: boolean;
+  onAdded: () => void;
+  /** Shows a Cancel button. None while the form is all there is on the page. */
+  onCancel?: () => void;
+}) {
   const queryClient = useQueryClient();
+  const me = useQuery(getMeOptions());
   const mutation = useMutation(createCourseMutation());
+  // Most courses are added for the term in progress, so the form starts there.
+  const [defaults] = useState<CourseFormValues>(() => ({
+    ...emptyCourse,
+    term: termOf(
+      toLocal(Date.now(), me.data?.user.timezone ?? "America/Toronto").date,
+    ),
+  }));
   const { register, handleSubmit, setError, reset, formState } = useForm<
     CourseFormValues,
     unknown,
     CourseParsed
-  >({ resolver: courseResolver, defaultValues: emptyCourse });
+  >({ resolver: courseResolver, defaultValues: defaults });
   const { errors } = formState;
 
   const onSubmit = async (values: CourseParsed) => {
+    let course: CourseOut;
     try {
-      await mutation.mutateAsync({ body: toBody(values) });
-      reset(emptyCourse);
-      await queryClient.invalidateQueries({ queryKey: listCoursesQueryKey() });
+      course = await mutation.mutateAsync({ body: toBody(values) });
     } catch (error) {
       const problem = error as Problem;
       if (problem.status === 409) {
         setError("root", {
-          message: "You already have this course for this term.",
+          message:
+            "You already have this course for this term. Archived courses count too.",
         });
         return;
       }
@@ -144,87 +216,147 @@ function CourseForm() {
       }
       if (!shown) {
         setError("root", {
-          message: problem.detail ?? problem.title ?? "Could not add course.",
+          message: problemMessage(error, "Could not add course."),
         });
       }
+      return;
     }
+    toast.success(`Added ${course.code}.`);
+    reset(defaults);
+    // Closed before the list refreshes, so New course is back, and focused, when it does.
+    onAdded();
+    await queryClient.invalidateQueries({ queryKey: listCoursesQueryKey() });
   };
 
+  /** A labelled input. Its hint and error describe it, so a screen reader reads them with it. */
   const field = (
     name: keyof CourseFormValues,
     label: string,
-    input: React.ReactNode,
-  ) => (
-    <div className="grid gap-1.5">
-      <Label htmlFor={name}>{label}</Label>
-      {input}
-      {errors[name] && (
-        <p role="alert" className="text-sm text-destructive">
-          {errors[name]?.message}
-        </p>
-      )}
-    </div>
-  );
+    input: (aria: React.AriaAttributes) => React.ReactNode,
+    { hint, className }: { hint?: string; className?: string } = {},
+  ) => {
+    const error = errors[name]?.message;
+    const describedBy = [hint && `${name}-hint`, error && `${name}-error`]
+      .filter(Boolean)
+      .join(" ");
+    return (
+      <div className={cn("grid content-start gap-1.5", className)}>
+        <Label htmlFor={name}>{label}</Label>
+        {input({
+          "aria-invalid": error ? true : undefined,
+          "aria-describedby": describedBy || undefined,
+        })}
+        {hint && (
+          <p id={`${name}-hint`} className="text-xs text-muted-foreground">
+            {hint}
+          </p>
+        )}
+        {error && (
+          <p
+            id={`${name}-error`}
+            role="alert"
+            className="text-sm text-destructive"
+          >
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  };
 
   return (
-    <form
-      onSubmit={handleSubmit(onSubmit)}
-      noValidate
-      aria-label="Add course"
-      className="grid max-w-md gap-4"
-    >
-      <h2 className="font-semibold">Add a course</h2>
-      {field(
-        "code",
-        "Code",
-        <Input id="code" placeholder="SOEN 6441" {...register("code")} />,
-      )}
-      {field(
-        "term",
-        "Term (YYYY-winter, YYYY-summer or YYYY-fall)",
-        <Input id="term" placeholder="2026-fall" {...register("term")} />,
-      )}
-      {field(
-        "title",
-        "Title (optional)",
-        <Input id="title" {...register("title")} />,
-      )}
-      {field(
-        "credits",
-        "Credits (optional)",
-        <Input
-          id="credits"
-          inputMode="decimal"
-          placeholder="4.0"
-          {...register("credits")}
-        />,
-      )}
-      {field(
-        "target_letter",
-        "Target letter (optional)",
-        <select
-          id="target_letter"
-          className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm"
-          {...register("target_letter")}
-        >
-          <option value="">None</option>
-          {LETTERS.map((l) => (
-            <option key={l} value={l}>
-              {l}
-            </option>
+    <Section id="add-course" title="Add a course">
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        aria-labelledby="add-course"
+        className="grid gap-4"
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          {field("code", "Code", (aria) => (
+            <Input
+              id="code"
+              className={TAP}
+              placeholder="SOEN 6441"
+              autoFocus={autoFocus}
+              {...aria}
+              {...register("code")}
+            />
           ))}
-        </select>,
-      )}
-      {errors.root && (
-        <p role="alert" className="text-sm text-destructive">
-          {errors.root.message}
-        </p>
-      )}
-      <div>
-        <Button type="submit" disabled={mutation.isPending}>
-          Add course
-        </Button>
-      </div>
-    </form>
+          {field(
+            "term",
+            "Term",
+            (aria) => (
+              <Input
+                id="term"
+                className={TAP}
+                placeholder="2026-fall"
+                {...aria}
+                {...register("term")}
+              />
+            ),
+            { hint: "YYYY-winter, YYYY-summer or YYYY-fall" },
+          )}
+          {field(
+            "title",
+            "Title (optional)",
+            (aria) => (
+              <Input
+                id="title"
+                className={TAP}
+                {...aria}
+                {...register("title")}
+              />
+            ),
+            { className: "sm:col-span-2" },
+          )}
+          {field("credits", "Credits (optional)", (aria) => (
+            <Input
+              id="credits"
+              inputMode="decimal"
+              className={TAP}
+              placeholder="4"
+              {...aria}
+              {...register("credits")}
+            />
+          ))}
+          {field("target_letter", "Target letter (optional)", (aria) => (
+            <NativeSelect
+              id="target_letter"
+              className={cn("w-full", TAP_SELECT)}
+              {...aria}
+              {...register("target_letter")}
+            >
+              <NativeSelectOption value="">None</NativeSelectOption>
+              {LETTERS.map((l) => (
+                <NativeSelectOption key={l} value={l}>
+                  {l}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          ))}
+        </div>
+        {errors.root && (
+          <p role="alert" className="text-destructive">
+            {errors.root.message}
+          </p>
+        )}
+        <div className="grid gap-2 sm:flex">
+          <Button type="submit" className={TAP} disabled={mutation.isPending}>
+            Add course
+          </Button>
+          {onCancel && (
+            <Button
+              type="button"
+              variant="ghost"
+              className={TAP}
+              onClick={onCancel}
+            >
+              Cancel
+            </Button>
+          )}
+        </div>
+      </form>
+    </Section>
   );
 }

@@ -3,16 +3,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   CheckIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  LoaderCircleIcon,
+  PencilIcon,
+  RotateCcwIcon,
   TriangleAlertIcon,
+  XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   confirmCaptureMutation,
   getCaptureOptions,
   getCaptureQueryKey,
+  getMeOptions,
   listAcademicEventsOptions,
   listCoursesOptions,
   retryCaptureMutation,
@@ -21,22 +25,20 @@ import type {
   AcademicEventOut,
   CandidateOut,
   CaptureDetail,
+  CaptureKind,
+  CaptureStatus,
   CourseOut,
   Decision,
   EventFields,
 } from "@studypilot/api-client";
-import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardAction,
   CardContent,
+  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -50,7 +52,11 @@ import {
 import { problemMessage } from "@/lib/api";
 import { formatInZone } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { STATUS_LABEL } from "./format";
+import { andList } from "@/features/courses/format";
+import { BACK_LINK, PageHeader } from "@/features/courses/stand-ins";
+import { TAP, TAP_ICON, TAP_SELECT } from "@/features/courses/touch";
+import { ExtractionProgress } from "./extraction-progress";
+import { STATUS_LABEL, whenLabel } from "./format";
 import {
   EVENT_TYPES,
   LOW_CONFIDENCE,
@@ -70,6 +76,22 @@ const FAILURE: Record<string, string> = {
   invalid_output: "The AI answer could not be used.",
 };
 
+const KIND_LABEL: Record<CaptureKind, string> = {
+  image: "Image",
+  pdf: "PDF",
+  text: "Pasted text",
+};
+
+const STATUS_VARIANT: Record<
+  CaptureStatus,
+  "secondary" | "outline" | "destructive"
+> = {
+  received: "outline",
+  extracting: "outline",
+  extracted: "secondary",
+  failed: "destructive",
+};
+
 export function CaptureDetailPage({ id }: { id: string }) {
   const { data, isPending, isError } = useQuery({
     ...getCaptureOptions({ path: { capture_id: id } }),
@@ -86,6 +108,7 @@ export function CaptureDetailPage({ id }: { id: string }) {
 
 function Review({ capture }: { capture: CaptureDetail }) {
   const queryClient = useQueryClient();
+  const me = useQuery(getMeOptions());
   const courses = useQuery(listCoursesOptions());
   const { candidates } = capture;
   const [forms, setForms] = useState<Record<string, CandidateForm>>({});
@@ -204,25 +227,30 @@ function Review({ capture }: { capture: CaptureDetail }) {
     (capture.kind === "pdf" && capture.status === "extracted");
 
   return (
-    <div className="grid gap-4">
-      <Link
-        to="/capture"
-        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ChevronLeftIcon className="size-4" />
-        Capture
-      </Link>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Review capture
-        </h1>
-        <p className="text-sm text-muted-foreground" aria-live="polite">
-          {STATUS_LABEL[capture.status]}
-          {capture.status === "failed" && capture.error_code
-            ? ` (${capture.error_code})`
-            : ""}
-        </p>
-      </div>
+    <div className="grid gap-6">
+      <PageHeader
+        back={
+          <Link to="/capture" className={BACK_LINK}>
+            <ChevronLeftIcon className="size-4" />
+            Capture
+          </Link>
+        }
+        title="Review capture"
+        description={
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span aria-live="polite">
+              <Badge variant={STATUS_VARIANT[capture.status]}>
+                {STATUS_LABEL[capture.status]}
+              </Badge>
+            </span>
+            {KIND_LABEL[capture.kind]} ·{" "}
+            {formatInZone(
+              capture.created_at,
+              me.data?.user.timezone ?? "America/Toronto",
+            )}
+          </span>
+        }
+      />
       <div
         className={cn(
           "grid items-start gap-6",
@@ -230,7 +258,9 @@ function Review({ capture }: { capture: CaptureDetail }) {
         )}
       >
         {showSource && (
+          // On a phone the deadlines come first and the source follows them.
           <SourceView
+            className="order-last lg:order-none"
             capture={capture}
             page={page}
             setPage={setPage}
@@ -246,30 +276,37 @@ function Review({ capture }: { capture: CaptureDetail }) {
         )}
         <div className="grid gap-4">
           {working && (
-            <p className="flex items-center gap-2 text-sm">
-              <LoaderCircleIcon className="size-4 animate-spin" />
-              Reading your capture. Deadlines show up here in a moment.
-            </p>
+            <ExtractionProgress
+              title={
+                capture.status === "received"
+                  ? "Waiting to start reading. This takes a few seconds."
+                  : "Reading your capture. Deadlines show up here in a moment."
+              }
+            />
           )}
           {capture.status === "failed" && (
             <Alert variant="destructive">
               <AlertTitle>Could not read this capture</AlertTitle>
-              <AlertDescription>
-                {FAILURE[capture.error_code ?? ""] ?? "Something went wrong."}{" "}
-                Try again, or paste the text instead.
-              </AlertDescription>
-              <AlertAction>
+              <AlertDescription className="grid gap-3">
+                <p>
+                  {FAILURE[capture.error_code ?? ""] ?? "Something went wrong."}{" "}
+                  Try again, or paste the text instead.
+                </p>
+                {capture.error_code && (
+                  <p className="text-xs">Code: {capture.error_code}</p>
+                )}
                 <Button
-                  size="sm"
                   variant="outline"
+                  className={cn(TAP, "w-full sm:w-fit")}
                   disabled={retry.isPending}
                   onClick={() =>
                     retry.mutate({ path: { capture_id: capture.id } })
                   }
                 >
+                  <RotateCcwIcon />
                   Retry
                 </Button>
-              </AlertAction>
+              </AlertDescription>
             </Alert>
           )}
           {capture.nothing_found_reason && (
@@ -281,16 +318,18 @@ function Review({ capture }: { capture: CaptureDetail }) {
             </Alert>
           )}
           {open.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
               <p className="text-sm text-muted-foreground">
                 {open.length} to review. Times are in {zones}.
               </p>
               {high.length > 0 && (
                 <Button
                   variant="secondary"
+                  className={TAP}
                   disabled={decide.isPending}
                   onClick={() => confirm(high)}
                 >
+                  <CheckIcon />
                   Confirm {high.length} high-confidence
                 </Button>
               )}
@@ -332,6 +371,7 @@ function Review({ capture }: { capture: CaptureDetail }) {
 }
 
 function SourceView({
+  className,
   capture,
   page,
   setPage,
@@ -339,6 +379,7 @@ function SourceView({
   decided,
   onPick,
 }: {
+  className?: string;
   capture: CaptureDetail;
   page: number;
   setPage: (page: number) => void;
@@ -352,7 +393,7 @@ function SourceView({
     ? `/api/captures/${capture.id}/pages/${page}`
     : `/api/captures/${capture.id}/file`;
   return (
-    <figure className="grid gap-2 lg:sticky lg:top-6">
+    <figure className={cn("grid gap-2 lg:sticky lg:top-6", className)}>
       <div className="relative">
         <img
           src={src}
@@ -370,7 +411,7 @@ function SourceView({
               aria-label={`Show candidate ${i + 1}: ${c.title}`}
               onClick={() => onPick(c)}
               className={cn(
-                "absolute rounded-sm border-2 transition-colors",
+                "absolute rounded-sm border-2 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 c.id === active
                   ? "border-primary bg-primary/15"
                   : decided(c)
@@ -395,7 +436,8 @@ function SourceView({
         <figcaption className="flex items-center justify-center gap-2 text-sm">
           <Button
             variant="outline"
-            size="icon-sm"
+            size="icon"
+            className={TAP_ICON}
             aria-label="Previous page"
             disabled={page <= 1}
             onClick={() => setPage(page - 1)}
@@ -405,7 +447,8 @@ function SourceView({
           Page {page} of {pages}
           <Button
             variant="outline"
-            size="icon-sm"
+            size="icon"
+            className={TAP_ICON}
             aria-label="Next page"
             disabled={page >= pages}
             onClick={() => setPage(page + 1)}
@@ -420,9 +463,20 @@ function SourceView({
 
 const DONE_LABEL: Record<Outcome | "cancelled", string> = {
   confirmed: "Confirmed",
-  rejected: "Rejected",
+  rejected: "Discarded",
   merged: "Merged",
   cancelled: "Cancelled",
+};
+
+/** Confidence keys as words, for "Check weight and start". */
+const FIELD_NAME: Record<string, string> = {
+  type: "type",
+  title: "title",
+  start: "start",
+  end: "end",
+  due: "due date",
+  location: "location",
+  weight_pct: "weight",
 };
 
 type TextKey = Exclude<keyof CandidateForm, "type" | "all_day">;
@@ -472,14 +526,30 @@ function CandidateCard({
       ? `"${e.title}" on ${formatInZone(when, e.timezone, true)}`
       : fallback;
   };
+  const course = courses.find((x) => x.id === form.course_id)?.code;
+  // The scannable line: what, when, which course, where and how much it counts.
+  const summary = [
+    form.type[0].toUpperCase() + form.type.slice(1),
+    whenLabel(form),
+    course ?? "No course",
+    form.location.trim(),
+    form.weight_pct.trim() && `${Number(form.weight_pct) || form.weight_pct}%`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   if (done) {
     return (
       <Card id={`candidate-${c.id}`} size="sm">
         <CardContent className="flex items-center gap-2">
           <Num n={n} />
-          <span className="font-medium">{form.title}</span>
-          <Badge variant="secondary" className="ml-auto">
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium">{form.title}</span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {summary}
+            </span>
+          </span>
+          <Badge variant="secondary">
             {done === "confirmed" && <CheckIcon />}
             {DONE_LABEL[done]}
           </Badge>
@@ -487,6 +557,15 @@ function CandidateCard({
       </Card>
     );
   }
+
+  const low = Object.entries(conf)
+    .filter(([key, v]) => key in FIELD_NAME && v < LOW_CONFIDENCE)
+    .map(([key]) => FIELD_NAME[key]);
+  // Opened when something needs a look; a confident candidate stays one tap from Confirm.
+  const attention =
+    low.length > 0 ||
+    Boolean(c.ambiguity || c.possible_duplicate_of || c.supersedes_id) ||
+    Object.keys(errors).length > 0;
 
   const when = (key: "start" | "end" | "due", label: string) => (
     <div className="grid gap-1.5">
@@ -496,13 +575,13 @@ function CandidateCard({
       <div className="flex gap-2">
         <Input
           type="date"
-          className="min-w-0 flex-1"
+          className={cn(TAP, "min-w-0 flex-1")}
           {...bind(`${key}_date`)}
         />
         <Input
           type="time"
           aria-label={`${label} time`}
-          className="w-28"
+          className={cn(TAP, "w-32")}
           disabled={form.all_day}
           {...bind(`${key}_time`)}
         />
@@ -522,15 +601,31 @@ function CandidateCard({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Num n={n} />
-          {form.title || "Untitled"}
+          <span className="min-w-0 wrap-break-word">
+            {form.title || "Untitled"}
+          </span>
         </CardTitle>
-        {isHighConfidence(c) && (
+        {isHighConfidence(c) ? (
           <CardAction>
             <Badge variant="secondary">High confidence</Badge>
           </CardAction>
+        ) : (
+          low.length > 0 && (
+            <CardAction>
+              <Badge variant="outline" className={AMBER_BADGE}>
+                Check {andList(low)}
+              </Badge>
+            </CardAction>
+          )
         )}
+        <CardDescription className="text-foreground">{summary}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
+        {c.source.quote && (
+          <blockquote className="rounded-r-md border-l-2 border-primary/30 bg-muted/50 py-1.5 pr-2 pl-3 text-muted-foreground italic wrap-break-word">
+            {c.source.quote}
+          </blockquote>
+        )}
         {c.supersedes_id && (
           <Note>
             This updates{" "}
@@ -546,106 +641,133 @@ function CandidateCard({
           </Note>
         )}
         {c.ambiguity && <Note>Check: {c.ambiguity}</Note>}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor={id("type")} confidence={conf.type}>
-              Type
-            </FieldLabel>
-            <NativeSelect
-              id={id("type")}
-              className="w-full"
-              value={form.type}
-              onChange={(e) =>
-                onEdit("type", e.target.value as CandidateForm["type"])
-              }
-            >
-              {EVENT_TYPES.map((t) => (
-                <NativeSelectOption key={t} value={t}>
-                  {t[0].toUpperCase() + t.slice(1)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor={id("course_id")}>Course</Label>
-            <NativeSelect className="w-full" {...bind("course_id")}>
-              <NativeSelectOption value="">No course</NativeSelectOption>
-              {courses.map((course) => (
-                <NativeSelectOption key={course.id} value={course.id}>
-                  {course.code}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </div>
-        </div>
-        <div className="grid gap-1.5">
-          <FieldLabel htmlFor={id("title")} confidence={conf.title}>
-            Title
-          </FieldLabel>
-          <Input {...bind("title")} />
-          <FieldError message={errors.title} />
-        </div>
-        {when("start", "Start")}
-        {when("end", "End")}
-        {when("due", "Due")}
-        <div className="flex items-center gap-2">
-          <input
-            id={id("all_day")}
-            type="checkbox"
-            checked={form.all_day}
-            onChange={(e) => onEdit("all_day", e.target.checked)}
-          />
-          <Label htmlFor={id("all_day")}>All day</Label>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor={id("location")} confidence={conf.location}>
-              Location
-            </FieldLabel>
-            <Input {...bind("location")} />
-          </div>
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor={id("weight_pct")} confidence={conf.weight_pct}>
-              Weight %
-            </FieldLabel>
-            <Input inputMode="decimal" {...bind("weight_pct")} />
-            <FieldError message={errors.weight_pct} />
-          </div>
-        </div>
-        {c.source.quote && (
-          <blockquote className="border-l-2 pl-3 text-muted-foreground italic">
-            {c.source.quote}
-          </blockquote>
-        )}
         {conf.source !== undefined && conf.source < LOW_CONFIDENCE && (
           <Note>
             This text was not found on the page, so the highlight may be off.
           </Note>
         )}
+        <div className="grid gap-1.5">
+          <Label htmlFor={id("course_id")}>Course</Label>
+          <NativeSelect
+            className={cn("w-full sm:w-64", TAP_SELECT)}
+            {...bind("course_id")}
+          >
+            <NativeSelectOption value="">No course</NativeSelectOption>
+            {courses.map((course) => (
+              <NativeSelectOption key={course.id} value={course.id}>
+                {course.code}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        <details open={attention} className="group rounded-lg border">
+          <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-3 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+            <PencilIcon className="size-4 text-muted-foreground" />
+            Edit details
+            <ChevronDownIcon className="ml-auto size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="grid gap-3 border-t p-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <FieldLabel htmlFor={id("type")} confidence={conf.type}>
+                  Type
+                </FieldLabel>
+                <NativeSelect
+                  id={id("type")}
+                  className={cn("w-full", TAP_SELECT)}
+                  value={form.type}
+                  onChange={(e) =>
+                    onEdit("type", e.target.value as CandidateForm["type"])
+                  }
+                >
+                  {EVENT_TYPES.map((t) => (
+                    <NativeSelectOption key={t} value={t}>
+                      {t[0].toUpperCase() + t.slice(1)}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </div>
+              <div className="grid gap-1.5">
+                <FieldLabel htmlFor={id("title")} confidence={conf.title}>
+                  Title
+                </FieldLabel>
+                <Input className={TAP} {...bind("title")} />
+                <FieldError message={errors.title} />
+              </div>
+            </div>
+            {when("start", "Start")}
+            {when("end", "End")}
+            {when("due", "Due")}
+            <label className="flex min-h-10 w-fit items-center gap-2 text-sm font-medium sm:min-h-8">
+              <input
+                id={id("all_day")}
+                type="checkbox"
+                className="size-4 accent-primary"
+                checked={form.all_day}
+                onChange={(e) => onEdit("all_day", e.target.checked)}
+              />
+              All day
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <FieldLabel htmlFor={id("location")} confidence={conf.location}>
+                  Location
+                </FieldLabel>
+                <Input className={TAP} {...bind("location")} />
+              </div>
+              <div className="grid gap-1.5">
+                <FieldLabel
+                  htmlFor={id("weight_pct")}
+                  confidence={conf.weight_pct}
+                >
+                  Weight %
+                </FieldLabel>
+                <Input
+                  inputMode="decimal"
+                  className={TAP}
+                  {...bind("weight_pct")}
+                />
+                <FieldError message={errors.weight_pct} />
+              </div>
+            </div>
+          </div>
+        </details>
       </CardContent>
-      <CardFooter className="flex flex-wrap justify-end gap-2">
+      <CardFooter className="flex flex-wrap gap-2 *:flex-1 sm:justify-end sm:*:flex-none">
         <Button
-          variant="ghost"
+          variant="outline"
+          className={TAP}
           disabled={busy}
           onClick={() => onDecide("reject")}
         >
-          Reject
+          <XIcon />
+          Discard
         </Button>
         {c.possible_duplicate_of ? (
           <>
             <Button
               variant="outline"
+              className={TAP}
               disabled={busy}
               onClick={() => onDecide("confirm")}
             >
               Confirm as new
             </Button>
-            <Button disabled={busy} onClick={() => onDecide("merge")}>
+            <Button
+              className={TAP}
+              disabled={busy}
+              onClick={() => onDecide("merge")}
+            >
               Merge
             </Button>
           </>
         ) : (
-          <Button disabled={busy} onClick={() => onDecide("confirm")}>
+          <Button
+            className={TAP}
+            disabled={busy}
+            onClick={() => onDecide("confirm")}
+          >
+            <CheckIcon />
             Confirm
           </Button>
         )}
@@ -653,6 +775,9 @@ function CandidateCard({
     </Card>
   );
 }
+
+const AMBER_BADGE =
+  "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200";
 
 function Num({ n }: { n: number }) {
   return (
@@ -679,10 +804,7 @@ function FieldLabel({
         <Badge
           variant="outline"
           data-low={low || undefined}
-          className={cn(
-            "text-muted-foreground",
-            low && "border-amber-300 bg-amber-50 text-amber-900",
-          )}
+          className={cn("text-muted-foreground", low && AMBER_BADGE)}
         >
           <span className="sr-only">Confidence </span>
           {Math.round(confidence * 100)}%
@@ -702,9 +824,14 @@ function FieldError({ message }: { message?: string }) {
 
 function Note({ children }: { children: React.ReactNode }) {
   return (
-    <Alert role="note" className="border-amber-300 bg-amber-50 text-amber-950">
+    <Alert
+      role="note"
+      className="border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100"
+    >
       <TriangleAlertIcon />
-      <AlertDescription className="text-amber-950">{children}</AlertDescription>
+      <AlertDescription className="text-amber-950 dark:text-amber-100">
+        {children}
+      </AlertDescription>
     </Alert>
   );
 }

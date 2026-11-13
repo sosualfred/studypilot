@@ -6,6 +6,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import type {
   ComponentKind,
   CourseOut,
@@ -14,8 +15,8 @@ import type {
 } from "@studypilot/api-client";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { configureApiClient, setCsrfToken } from "@/lib/api";
+import { createAppRouter } from "@/lib/router";
 import { ME, json, mockFetch } from "@/test-utils";
-import { GradingPage } from "./grading-page";
 
 beforeAll(configureApiClient);
 afterEach(() => {
@@ -110,6 +111,7 @@ function setup(
   extra: Parameters<typeof mockFetch>[0] = {},
 ) {
   const calls = mockFetch({
+    "GET /api/me": () => json(ME),
     "GET /api/auth/csrf": () => json({ csrf_token: ME.csrf_token }),
     "GET /api/courses": () => json([COURSE]),
     "GET /api/courses/c1/grading-scheme": () => json(scheme),
@@ -118,13 +120,17 @@ function setup(
     "GET /api/courses/c1/materials": () => json([]),
     ...extra,
   });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  // Through the router: the page links back to the course list.
+  const router = createAppRouter(
+    queryClient,
+    createMemoryHistory({ initialEntries: ["/courses/c1"] }),
+  );
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
-      <GradingPage id="c1" />
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
   return calls;

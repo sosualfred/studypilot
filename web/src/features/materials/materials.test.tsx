@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { MaterialOut } from "@studypilot/api-client";
@@ -109,7 +110,7 @@ test("lists materials and uploads a file with its kind and title", async () => {
   );
 });
 
-test("kind and status save in place, a failed file retries, and archive deletes", async () => {
+test("kind and status save in place, a failed file retries, and archive asks first", async () => {
   const calls = setup({
     "PATCH /api/materials/m1": () => json(material("m1", "Week 1")),
     "PATCH /api/materials/m2": () => json(LIST[1]),
@@ -142,6 +143,9 @@ test("kind and status save in place, a failed file retries, and archive deletes"
   ).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "Archive Week 1" }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(sent(calls, "DELETE")).toEqual([]);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Archive" }));
   await waitFor(() => expect(sent(calls, "DELETE")).toHaveLength(1));
   expect(new URL(sent(calls, "DELETE")[0].url).pathname).toBe(
     "/api/materials/m1",
@@ -149,4 +153,86 @@ test("kind and status save in place, a failed file retries, and archive deletes"
   expect(sent(calls, "DELETE")[0].headers.get("x-csrf-token")).toBe(
     ME.csrf_token,
   );
+});
+
+test("archive opens with Cancel focused, and Cancel keeps the file", async () => {
+  const calls = setup({
+    "DELETE /api/materials/m1": () => new Response(null, { status: 204 }),
+  });
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Archive Week 1" }),
+  );
+  const dialog = await screen.findByRole("alertdialog");
+  expect(within(dialog).getByText("Archive Week 1?")).toBeTruthy();
+  // A second tap or Enter lands on Cancel, not on Archive.
+  const cancel = within(dialog).getByRole("button", { name: "Cancel" });
+  await waitFor(() => expect(document.activeElement).toBe(cancel));
+  fireEvent.click(cancel);
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(sent(calls, "DELETE")).toEqual([]);
+  expect(screen.getByText("Week 1")).toBeTruthy();
+});
+
+test("a file dropped on the zone is checked, shown and uploaded", async () => {
+  const append = vi.spyOn(FormData.prototype, "append");
+  const calls = setup({
+    "POST /api/courses/c1/materials": () =>
+      json(material("m3", "notes.md"), 202),
+  });
+  await screen.findByText("Week 1");
+  const drop = (file: File) =>
+    fireEvent.drop(screen.getByLabelText("Material file"), {
+      dataTransfer: { files: [file] },
+    });
+
+  drop(new File(["x"], "notes.docm"));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Files with macros are not accepted. Save it as .docx or .pptx.",
+  );
+
+  drop(new File(["# Notes"], "notes.md"));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByText("notes.md, 0.0 MB")).toBeTruthy();
+  upload();
+  await waitFor(() => expect(sent(calls, "POST")).toHaveLength(1));
+  const fields = Object.fromEntries(append.mock.calls.map(([k, v]) => [k, v]));
+  expect((fields.file as File).name).toBe("notes.md");
+  expect(fields.kind).toBe("lecture");
+});
+
+test("each file shows where it is, and a failed one says why", async () => {
+  setup({
+    "GET /api/courses/c1/materials": () =>
+      json([
+        material("m1", "Week 1", {
+          status: "failed",
+          error_code: "parse_failed",
+        }),
+        material("m2", "Week 2", { status: "ingesting" }),
+        material("m3", "Week 3", { status: "indexed" }),
+        material("m4", "Week 4", { status: "failed", error_code: "error" }),
+        material("m5", "Week 5"),
+      ]),
+  });
+  expect(
+    await screen.findByText(
+      "Could not read this file. Check that it opens, then retry.",
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      "Something went wrong while reading it. Retry, or upload it again.",
+    ),
+  ).toBeTruthy();
+  const badge = { selector: "[data-slot=badge]" };
+  for (const label of ["Uploaded", "Reading", "Ready"]) {
+    expect(screen.getByText(label, badge)).toBeTruthy();
+  }
+  expect(screen.getAllByText("Failed", badge)).toHaveLength(2);
+  expect(screen.getByText("1 ready, 2 reading, 2 failed")).toBeTruthy();
+  expect(
+    screen
+      .getAllByRole("button", { name: /^Retry/ })
+      .map((b) => b.getAttribute("aria-label")),
+  ).toEqual(["Retry Week 1", "Retry Week 4"]);
 });

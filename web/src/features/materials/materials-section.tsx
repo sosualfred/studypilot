@@ -1,6 +1,16 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  CircleAlertIcon,
+  CircleCheckIcon,
+  ClockIcon,
+  FileCodeIcon,
+  FileTextIcon,
+  LoaderCircleIcon,
+  PresentationIcon,
+  RotateCcwIcon,
+} from "lucide-react";
+import {
   archiveMaterialMutation,
   listMaterialsOptions,
   retryMaterialMutation,
@@ -23,6 +33,11 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { problemMessage } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { ConfirmArchive } from "@/features/courses/confirm-archive";
+import { Section } from "@/features/courses/section";
+import { TAP, TAP_SELECT } from "@/features/courses/touch";
+import { DropPrompt, FileDrop } from "./file-drop";
 
 const KIND_LABEL: Record<MaterialKind, string> = {
   lecture: "Lecture",
@@ -41,6 +56,20 @@ const STATUS_LABEL: Record<MaterialStatus, string> = {
   indexed: "Ready",
   failed: "Failed",
 };
+
+const STATUS_ICON = {
+  uploaded: ClockIcon,
+  ingesting: LoaderCircleIcon,
+  indexed: CircleCheckIcon,
+  failed: CircleAlertIcon,
+} satisfies Record<MaterialStatus, unknown>;
+
+/** MaterialFailed reason codes (EVENTS.md), shown as `error_code`. */
+const FAILURE: Record<string, string> = {
+  parse_failed: "Could not read this file. Check that it opens, then retry.",
+};
+const FAILED =
+  "Something went wrong while reading it. Retry, or upload it again.";
 
 // API.md 9; the server checks the contents too.
 const ALLOWED = [
@@ -72,14 +101,43 @@ function materialFileError(file: File): string | null {
   return null;
 }
 
+const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
 const size = (m: MaterialOut) =>
   [
     m.page_count !== null &&
       `${m.page_count} ${m.mime.includes("presentation") ? "slides" : "pages"}`,
-    `${(m.size_bytes / 1024 / 1024).toFixed(1)} MB`,
+    mb(m.size_bytes),
   ]
     .filter(Boolean)
     .join(", ");
+
+function FileIcon({ mime }: { mime: string }) {
+  const className = "mt-0.5 size-5 shrink-0 text-muted-foreground";
+  if (mime.includes("presentation")) {
+    return <PresentationIcon className={className} />;
+  }
+  if (mime.startsWith("text/x-") || mime === "text/javascript") {
+    return <FileCodeIcon className={className} />;
+  }
+  return <FileTextIcon className={className} />;
+}
+
+/** "3 ready, 1 reading, 1 failed": announced as files move along. */
+function tally(list: MaterialOut[]) {
+  const count = (...s: MaterialStatus[]) =>
+    list.filter((m) => s.includes(m.status)).length;
+  return (
+    [
+      [count("indexed"), "ready"],
+      [count("uploaded", "ingesting"), "reading"],
+      [count("failed"), "failed"],
+    ] as const
+  )
+    .filter(([n]) => n > 0)
+    .map(([n, label]) => `${n} ${label}`)
+    .join(", ");
+}
 
 /** On the course page: upload course files, set their kind, and track assignments. */
 export function MaterialsSection({ courseId }: { courseId: string }) {
@@ -102,8 +160,16 @@ export function MaterialsSection({ courseId }: { courseId: string }) {
   const [kind, setKind] = useState<MaterialKind>("lecture");
   const [title, setTitle] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: [{ _id: "listMaterials" }] });
+
+  /** A picked or dropped file. A wrong one stays chosen, with the reason shown. */
+  const choose = (f: File | undefined) => {
+    setNotice("");
+    setFile(f ?? null);
+    setError(f ? (materialFileError(f) ?? "") : "");
+  };
 
   const onUpload = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,9 +181,9 @@ export function MaterialsSection({ courseId }: { courseId: string }) {
         path: { course_id: courseId },
         body: { file, kind, ...(title.trim() ? { title: title.trim() } : {}) },
       });
+      setNotice(`Uploaded ${file.name}. Reading it now.`);
       setFile(null);
       setTitle("");
-      (e.target as HTMLFormElement).reset();
       await refresh();
     } catch (err) {
       setError(problemMessage(err, "Upload failed. Try again."));
@@ -140,160 +206,222 @@ export function MaterialsSection({ courseId }: { courseId: string }) {
       "Could not save the change.",
     );
 
+  const list = materials.data ?? [];
   return (
-    <section aria-labelledby="materials" className="mb-8">
-      <h2 id="materials" className="mb-1 font-medium">
-        Materials
-      </h2>
-      <p className="mb-2 text-sm text-muted-foreground">
-        Slides, notes, assignments and past exams for notes, flashcards and
-        practice. PDF, PPTX, DOCX, Markdown, text or code, up to 50 MB.
-      </p>
+    <Section
+      id="materials"
+      title="Materials"
+      description="Slides, notes, assignments and past exams. They feed notes, flashcards and practice."
+    >
       <form
         onSubmit={(e) => void onUpload(e)}
         noValidate
         aria-label="Upload material"
-        className="flex flex-wrap items-end gap-2"
+        className="grid gap-3"
       >
-        <div className="grid gap-1">
-          <Label htmlFor="material-file">Material file</Label>
-          <Input
-            id="material-file"
-            type="file"
-            accept={ALLOWED.map((x) => `.${x}`).join(",")}
-            onChange={(e) => {
-              setError("");
-              setFile(e.target.files?.[0] ?? null);
-            }}
-          />
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor="material-kind">Material kind</Label>
-          <NativeSelect
-            id="material-kind"
-            value={kind}
-            onChange={(e) => setKind(e.target.value as MaterialKind)}
-          >
-            {Object.entries(KIND_LABEL).map(([value, label]) => (
-              <NativeSelectOption key={value} value={value}>
-                {label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor="material-title">Title (optional)</Label>
-          <Input
-            id="material-title"
-            value={title}
-            maxLength={200}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-        </div>
-        <Button type="submit" disabled={upload.isPending}>
-          {upload.isPending ? "Uploading..." : "Upload"}
-        </Button>
-      </form>
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      {materials.isError && (
-        <p role="alert" className="mt-2 text-sm">
-          Could not load the materials.
-        </p>
-      )}
-      {materials.data && materials.data.length > 0 && (
-        <ul className="mt-3 grid gap-2">
-          {materials.data.map((m) => (
-            <li
-              key={m.id}
-              className="flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm"
+        <FileDrop
+          id="material-file"
+          label="Material file"
+          accept={ALLOWED.map((x) => `.${x}`).join(",")}
+          hint="PDF, PPTX, DOCX, Markdown, text or code, up to 50 MB"
+          disabled={upload.isPending}
+          onFile={choose}
+        >
+          {upload.isPending ? (
+            `Uploading ${file?.name}...`
+          ) : file ? (
+            `${file.name}, ${mb(file.size)}`
+          ) : (
+            <DropPrompt what="a file" />
+          )}
+        </FileDrop>
+        <div className="grid gap-3 sm:grid-cols-[12rem_minmax(0,1fr)_auto] sm:items-end">
+          <div className="grid gap-1.5">
+            <Label htmlFor="material-kind">Material kind</Label>
+            <NativeSelect
+              id="material-kind"
+              className={cn("w-full", TAP_SELECT)}
+              value={kind}
+              onChange={(e) => setKind(e.target.value as MaterialKind)}
             >
-              <span className="mr-auto">
-                <span className="font-medium">{m.title}</span>{" "}
-                <span className="text-muted-foreground">{size(m)}</span>
-              </span>
-              <Badge
-                variant={m.status === "failed" ? "destructive" : "outline"}
-              >
-                {STATUS_LABEL[m.status]}
-              </Badge>
-              <NativeSelect
-                aria-label={`Kind of ${m.title}`}
-                value={m.kind}
-                disabled={update.isPending}
-                onChange={(e) =>
-                  void change(m, { kind: e.target.value as MaterialKind })
+              {Object.entries(KIND_LABEL).map(([value, label]) => (
+                <NativeSelectOption key={value} value={value}>
+                  {label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="material-title">Title (optional)</Label>
+            <Input
+              id="material-title"
+              className={TAP}
+              value={title}
+              maxLength={200}
+              placeholder={file?.name ?? "The file name"}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </div>
+          <Button type="submit" className={TAP} disabled={upload.isPending}>
+            {upload.isPending ? "Uploading..." : "Upload"}
+          </Button>
+        </div>
+        {error && (
+          <p role="alert" className="text-destructive">
+            {error}
+          </p>
+        )}
+        <p aria-live="polite" className="sr-only">
+          {notice}
+        </p>
+      </form>
+      {materials.isError && <p role="alert">Could not load the materials.</p>}
+      {materials.data && list.length === 0 && (
+        <p className="text-muted-foreground">
+          No materials yet. Start with this week's slides.
+        </p>
+      )}
+      {list.length > 0 && (
+        <div className="grid gap-2">
+          <p aria-live="polite" className="text-muted-foreground">
+            {tally(list)}
+          </p>
+          <ul className="divide-y rounded-lg border">
+            {list.map((m) => (
+              <MaterialRow
+                key={m.id}
+                m={m}
+                busy={update.isPending}
+                retrying={retry.isPending}
+                archiving={archive.isPending}
+                onChange={(body) => void change(m, body)}
+                onRetry={() =>
+                  void act(
+                    retry.mutateAsync({ path: { material_id: m.id } }),
+                    "Could not retry.",
+                  )
                 }
-              >
-                {Object.entries(KIND_LABEL).map(([value, label]) => (
-                  <NativeSelectOption key={value} value={value}>
-                    {label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-              {m.assignment_status && (
-                <NativeSelect
-                  aria-label={`Status of ${m.title}`}
-                  value={m.assignment_status}
-                  disabled={update.isPending}
-                  onChange={(e) =>
-                    void change(m, {
-                      assignment_status: e.target.value as AssignmentStatus,
-                    })
-                  }
-                >
-                  <NativeSelectOption value="active">Active</NativeSelectOption>
-                  <NativeSelectOption value="submitted">
-                    Submitted
-                  </NativeSelectOption>
-                </NativeSelect>
-              )}
-              <a
-                href={`/api/materials/${m.id}/file`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline-offset-4 hover:underline"
-              >
-                Open
-              </a>
-              {m.status === "failed" && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-label={`Retry ${m.title}`}
-                  disabled={retry.isPending}
-                  onClick={() =>
-                    void act(
-                      retry.mutateAsync({ path: { material_id: m.id } }),
-                      "Could not retry.",
-                    )
-                  }
-                >
-                  Retry
-                </Button>
-              )}
-              {/* ponytail: one click archives; the file stays, but the UI has no unarchive yet */}
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label={`Archive ${m.title}`}
-                disabled={archive.isPending}
-                onClick={() =>
+                onArchive={() =>
                   void act(
                     archive.mutateAsync({ path: { material_id: m.id } }),
                     "Could not archive the material.",
                   )
                 }
-              >
-                Archive
-              </Button>
-            </li>
-          ))}
-        </ul>
+              />
+            ))}
+          </ul>
+        </div>
       )}
-    </section>
+    </Section>
+  );
+}
+
+function MaterialRow({
+  m,
+  busy,
+  retrying,
+  archiving,
+  onChange,
+  onRetry,
+  onArchive,
+}: {
+  m: MaterialOut;
+  busy: boolean;
+  retrying: boolean;
+  archiving: boolean;
+  onChange: (body: MaterialPatch) => void;
+  onRetry: () => void;
+  onArchive: () => void;
+}) {
+  const StatusIcon = STATUS_ICON[m.status];
+  return (
+    <li className="grid gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4">
+      <div className="flex min-w-0 items-start gap-3">
+        <FileIcon mime={m.mime} />
+        <div className="grid min-w-0 flex-1 gap-0.5">
+          <a
+            href={`/api/materials/${m.id}/file`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-fit rounded-sm font-medium wrap-anywhere underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {m.title}
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+          <p className="text-xs text-muted-foreground">{size(m)}</p>
+          {m.status === "failed" && (
+            <p className="text-destructive">
+              {FAILURE[m.error_code ?? ""] ?? FAILED}
+            </p>
+          )}
+        </div>
+        <Badge
+          variant={m.status === "failed" ? "destructive" : "outline"}
+          className={cn(
+            "shrink-0",
+            m.status === "indexed" && "text-emerald-700 dark:text-emerald-400",
+          )}
+        >
+          <StatusIcon
+            className={cn(
+              m.status === "ingesting" && "motion-safe:animate-spin",
+            )}
+          />
+          {STATUS_LABEL[m.status]}
+        </Badge>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 pl-8 sm:justify-end sm:pl-0">
+        <NativeSelect
+          aria-label={`Kind of ${m.title}`}
+          className={TAP_SELECT}
+          value={m.kind}
+          disabled={busy}
+          onChange={(e) => onChange({ kind: e.target.value as MaterialKind })}
+        >
+          {Object.entries(KIND_LABEL).map(([value, label]) => (
+            <NativeSelectOption key={value} value={value}>
+              {label}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        {m.assignment_status && (
+          <NativeSelect
+            aria-label={`Status of ${m.title}`}
+            className={TAP_SELECT}
+            value={m.assignment_status}
+            disabled={busy}
+            onChange={(e) =>
+              onChange({
+                assignment_status: e.target.value as AssignmentStatus,
+              })
+            }
+          >
+            <NativeSelectOption value="active">Active</NativeSelectOption>
+            <NativeSelectOption value="submitted">Submitted</NativeSelectOption>
+          </NativeSelect>
+        )}
+        {m.status === "failed" && (
+          <Button
+            variant="outline"
+            className={TAP}
+            aria-label={`Retry ${m.title}`}
+            disabled={retrying}
+            onClick={onRetry}
+          >
+            <RotateCcwIcon />
+            Retry
+          </Button>
+        )}
+        <ConfirmArchive
+          name={m.title}
+          disabled={archiving}
+          className="ml-auto sm:ml-0"
+          onConfirm={onArchive}
+        >
+          It leaves this list. Notes that cite it keep working. There is no undo
+          yet.
+        </ConfirmArchive>
+      </div>
+    </li>
   );
 }

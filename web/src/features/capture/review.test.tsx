@@ -199,6 +199,42 @@ test("a possible duplicate names the existing event and merges edits into it", a
   });
 });
 
+test("each card leads with a summary and the quote; only uncertain ones open their fields", async () => {
+  renderReview([
+    candidate(),
+    candidate({ id: "e2", field_confidence: { title: 0.95, weight_pct: 0.6 } }),
+  ]);
+  const first = await card(1);
+  expect(
+    first.getByText(/^Midterm · .*Feb 20.* · No course · H-110 · 25%$/),
+  ).toBeTruthy();
+  expect(first.getByText("Midterm Feb 20, 6-8pm, H-110 (25%)")).toBeTruthy();
+  const fields = (c: Awaited<ReturnType<typeof card>>) =>
+    c.getByText("Edit details").closest("details")!;
+  expect(fields(first).open).toBe(false);
+  const second = await card(2);
+  expect(second.getByText("Check weight")).toBeTruthy();
+  expect(fields(second).open).toBe(true);
+
+  // A blocked confirm opens the fields, so the error is in view.
+  type(first.getByLabelText("Title"), "");
+  fireEvent.click(first.getByRole("button", { name: "Confirm" }));
+  expect((await first.findByRole("alert")).textContent).toBe("Add a title.");
+  expect(fields(first).open).toBe(true);
+});
+
+test("discard sends a reject and the card says Discarded", async () => {
+  const calls = renderReview([candidate()], {
+    [CONFIRM]: () => json({ confirmed: [], rejected: ["e1"], merged: [] }),
+  });
+  fireEvent.click((await card(1)).getByRole("button", { name: "Discard" }));
+  await waitFor(() => expect(confirms(calls)).toHaveLength(1));
+  expect(await confirms(calls)[0].json()).toEqual({
+    decisions: [{ candidate_id: "e1", action: "reject" }],
+  });
+  expect(await screen.findByText("Discarded")).toBeTruthy();
+});
+
 test("the source shows a box per candidate that selects its card", async () => {
   renderReview([candidate()]);
   const box = await screen.findByRole("button", {
