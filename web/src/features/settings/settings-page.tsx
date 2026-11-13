@@ -51,12 +51,7 @@ export function SettingsPage({ calendar }: { calendar?: CalendarResult } = {}) {
         title="Settings"
         description="Your calendar, study limits and writing style."
       />
-      <Card>
-        {/* The calendar section brings its own heading and bottom margin. */}
-        <CardContent className="[&>section]:mb-0">
-          <CalendarSection result={calendar} />
-        </CardContent>
-      </Card>
+      <CalendarSection result={calendar} />
       {settings.isPending && (
         <Card>
           <CardContent>

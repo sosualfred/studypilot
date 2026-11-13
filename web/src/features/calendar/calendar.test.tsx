@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
@@ -89,6 +90,30 @@ test("disconnect sends POST with the CSRF header", async () => {
   expect(
     calls.filter((c) => c.method === "POST")[0].headers.get("X-CSRF-Token"),
   ).toBe("tok-123");
+});
+
+test("a failed status shows the server's message and retries", async () => {
+  let down = true;
+  setup("active", undefined, {
+    "GET /api/calendar/status": () =>
+      down
+        ? json(
+            {
+              status: 503,
+              code: "upstream_unavailable",
+              title: "Upstream unavailable",
+              detail: "The database is restarting.",
+            },
+            503,
+          )
+        : json({ ...ME.calendar, status: "active" }),
+  });
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("Could not load calendar status.");
+  expect(alert.textContent).toContain("The database is restarting.");
+  down = false;
+  fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText("Connected")).toBeTruthy();
 });
 
 test.each([
