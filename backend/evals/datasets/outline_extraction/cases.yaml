@@ -32,3 +32,13 @@ cases:
         - { name: Exercises, weight_pct: 20, item_count: 7 }
         - { name: Project, weight_pct: 20 }
         - { name: Final exam, weight_pct: 40 }
+  - name: soen6441-fall-2026 # exams grouped as one 55% line; lab reports gate the exams but carry no weight
+    inputs:
+      file: soen6441-fall-2026.pdf
+      today: 2026-09-08
+      course: { code: SOEN 6441, title: Advanced Programming Practices }
+    expected_output:
+      components:
+        - { name: Project, weight_pct: 45, item_count: 2 }
+        - { name: Midterm, weight_pct: 25 }
+        - { name: Final exam, weight_pct: 30 }

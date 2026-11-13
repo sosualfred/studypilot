@@ -84,6 +84,7 @@ def test_the_committed_cases_load() -> None:
     assert [case.name for case in suite.dataset().cases] == [
         "soen6431-fall-2026",
         "soen6461-fall-2026",
+        "soen6441-fall-2026",
     ]
 
 

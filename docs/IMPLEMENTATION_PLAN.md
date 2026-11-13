@@ -723,7 +723,7 @@ Notes
   - The panel showed "Nothing graded yet", the assumed-cutoffs badge, one row per letter with its formula, and the prompt to record a result first.
 
 ### M-02 Outline extraction and review (6 h)
-- [ ] Done
+- [x] Done
 
 Read: `AI.md` section 7.2, `INTEGRATIONS.md` section 4, PRD CRS-3, CRS-6, CRS-7 and CAP-7.
 
@@ -806,6 +806,14 @@ Progress (part 4: eval)
 - First run: 1.0 on every metric for both, with Sonnet 5.5, 6 to 11 s each.
 - Not done: acceptance asks for 3 to 5 outlines, and only 2 were found on disk. The next real outline (SOEN 6441's, or a past term's) completes it.
 - Unit tests in `tests/unit/test_eval_outlines.py`: scoring, the committed cases, and the task on a fake model, including a case that fails.
+
+Progress (part 5: the third outline)
+- SOEN 6441 Fall 2026, exported from its Google Doc, is the third case. One 55% exams line holds both the midterm and the final, and lab reports gate the exams but carry no weight. The expected scheme was checked against the PDF text and the Doc.
+- `just evals outline_extraction`: 1.0 on every metric for all three outlines, Sonnet 5.5, 11 to 14 s each (report `20261113T043549Z.json`).
+- Checked in Chrome on the dev SOEN 6441 course, which had no scheme and no topics:
+  - The review split the exams line into Midterm exam 25% and Final exam 30%, with Project 45% in 2 items, each quoting page 2. It also had 11 topics (week 6 is the midterm), policy "limited", no cutoffs, no events, and a warning that lab reports have no weight.
+  - Nothing was saved before confirm. Confirm saved 3 components and 11 topics and created no events.
+- After the frontend merge, the phone tab bar covered the review's sticky save bar. Fixed in `7fb276e`.
 
 ### M-03 Credit balances and usage page (2 h)
 - [x] Done
