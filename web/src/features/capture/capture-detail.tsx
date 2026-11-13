@@ -31,6 +31,7 @@ import type {
   Decision,
   EventFields,
 } from "@studypilot/api-client";
+import { BACK_LINK, PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,7 +54,6 @@ import { problemMessage } from "@/lib/api";
 import { formatInZone } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { andList } from "@/features/courses/format";
-import { BACK_LINK, PageHeader } from "@/features/courses/stand-ins";
 import { TAP, TAP_ICON, TAP_SELECT } from "@/features/courses/touch";
 import { ExtractionProgress } from "./extraction-progress";
 import { STATUS_LABEL, whenLabel } from "./format";

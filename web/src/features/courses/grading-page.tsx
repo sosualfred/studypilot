@@ -29,6 +29,7 @@ import type {
   LetterNeed,
   ResultOut,
 } from "@studypilot/api-client";
+import { BACK_LINK, PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,7 +45,6 @@ import { plural, termLabel } from "./format";
 import { OutlineUpload } from "./outline";
 import { SchemeRows } from "./scheme-rows";
 import { Section } from "./section";
-import { BACK_LINK, PageHeader } from "./stand-ins";
 import { TAP, TAP_ICON, TAP_SELECT } from "./touch";
 import {
   emptyRow,

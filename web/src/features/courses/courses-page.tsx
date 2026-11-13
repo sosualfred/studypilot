@@ -12,6 +12,8 @@ import {
   listCoursesQueryKey,
 } from "@studypilot/api-client/react-query";
 import type { CourseOut } from "@studypilot/api-client";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,7 +27,6 @@ import { cn } from "@/lib/utils";
 import { ConfirmArchive } from "./confirm-archive";
 import { newestTermFirst, plural, termLabel } from "./format";
 import { Section } from "./section";
-import { EmptyState, PageHeader } from "./stand-ins";
 import { TAP, TAP_SELECT } from "./touch";
 import {
   LETTERS,
@@ -70,9 +71,11 @@ export function CoursesPage() {
       {isPending && <p>Loading...</p>}
       {isError && <p role="alert">Could not load courses.</p>}
       {empty && (
-        <EmptyState icon={<BookOpenIcon />} title="No courses yet">
-          Add your first course to track its grades, deadlines and materials.
-        </EmptyState>
+        <EmptyState
+          icon={BookOpenIcon}
+          title="No courses yet"
+          description="Add your first course to track its grades, deadlines and materials."
+        />
       )}
       {(adding || empty) && (
         <CourseForm

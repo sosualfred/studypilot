@@ -31,6 +31,7 @@ import {
   listCoursesOptions,
 } from "@studypilot/api-client/react-query";
 import type { CaptureKind, CaptureStatus } from "@studypilot/api-client";
+import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,7 +44,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { problemMessage } from "@/lib/api";
 import { formatInZone } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { PageHeader } from "@/features/courses/stand-ins";
 import { TAP, TAP_ICON, TAP_SELECT } from "@/features/courses/touch";
 import { STATUS_LABEL } from "./format";
 import { MB, fileKind, validateFile, validateText } from "./validate";

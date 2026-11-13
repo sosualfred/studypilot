@@ -22,6 +22,7 @@ import type {
   OutlineOut,
   OutlineReview,
 } from "@studypilot/api-client";
+import { BACK_LINK, PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,7 +39,6 @@ import { ExtractionProgress } from "@/features/capture/extraction-progress";
 import { DropPrompt, FileDrop } from "@/features/materials/file-drop";
 import { andList, plural } from "./format";
 import { Section } from "./section";
-import { BACK_LINK, PageHeader } from "./stand-ins";
 import { TAP, TAP_SELECT } from "./touch";
 import {
   draftRows,
