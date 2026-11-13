@@ -10,6 +10,7 @@ from uuid import UUID
 import httpx
 import pypdfium2 as pdfium  # pyright: ignore[reportMissingTypeStubs]
 import pytest
+from docx import Document  # pyright: ignore[reportMissingTypeStubs]
 from pydantic_ai import BinaryContent
 from pydantic_ai.exceptions import UnexpectedModelBehavior
 from sqlalchemy import func, select
@@ -162,6 +163,47 @@ async def test_an_outline_is_extracted_checked_and_converted_for_review(
     assert sum(isinstance(p, BinaryContent) for p in prompt) == 2  # one image per page
 
 
+def word_outline() -> bytes:
+    document = Document()
+    document.add_heading("SOEN 6431 Software maintenance", 1)
+    table = document.add_table(rows=3, cols=2)
+    for row, cells in zip(
+        table.rows,
+        [("Component", "Weight"), ("Assignments", "40%"), ("Final exam", "60%")],
+        strict=True,
+    ):
+        row.cells[0].text, row.cells[1].text = cells
+    out = BytesIO()
+    document.save(out)
+    return out.getvalue()
+
+
+async def test_a_word_outline_goes_to_the_model_as_markdown_text(
+    client: httpx.AsyncClient,
+    csrf: dict[str, str],
+    model: FakeModel,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(consumers, "isolated", lambda fn, *args: fn(*args))  # in-process
+    course = await new_course(client, csrf)
+    model.outputs.append(OutlineExtraction(components=SCHEME))
+    r = await upload(client, csrf, course, word_outline(), "Outline.docx")
+    assert r.status_code == 202, r.text
+    assert r.json()["page_count"] == 1
+    await drain()
+    await assert_emitted("OutlineExtracted", extraction_id=r.json()["id"], components=3)
+
+    [prompt] = model.prompts
+    assert prompt[1] == "Page 1"
+    assert not any(isinstance(p, BinaryContent) for p in prompt)  # no page image
+    assert '<untrusted_source kind="docx_text" page="1">' in prompt[2]
+    assert "| Assignments | 40% |" in prompt[2]  # the table, as compact Markdown
+
+    macros = word_outline()  # a .docx name does not let a macro package through
+    r = await upload(client, csrf, course, macros, "Outline.docm")
+    assert r.status_code == 415
+
+
 async def test_a_model_failure_marks_the_outline_failed(
     client: httpx.AsyncClient, csrf: dict[str, str], model: FakeModel
 ) -> None:
@@ -180,7 +222,7 @@ async def test_uploads_are_pdfs_within_limits_and_scoped_to_their_user(
     course = await new_course(client, csrf)
     r = await upload(client, csrf, course, b"\x89PNG\r\n\x1a\n" + bytes(64), "outline.png")
     assert r.status_code == 415
-    assert r.json()["detail"] == "Upload the outline as a PDF. Save a Word file as PDF first."
+    assert r.json()["detail"] == "Upload the outline as a PDF or a Word file (.docx)."
     r = await upload(client, csrf, course, pdf(21), "outline.pdf")
     assert (r.status_code, r.json()["detail"]) == (413, "Outlines can have up to 20 pages.")
     r = await client.post(f"/api/courses/{course}/outline", headers=csrf)

@@ -292,10 +292,10 @@ Results
 Operation IDs: `uploadOutline`, `getOutline` and `confirmOutline`.
 
 `POST /api/courses/{id}/outline`
-- Takes multipart `file`: a PDF up to 10 MB and 20 pages. DOCX waits for Docling (M-05), so save a Word outline as PDF first.
+- Takes multipart `file`: a PDF up to 10 MB and 20 pages, or a Word file (`.docx`, checked as a package without macros) up to 10 MB (M-24). A Word outline counts as one page: `page_count` is 1.
 - Returns 202 with the outline, `status: received`, and emits `OutlineSubmitted`. Extraction runs in the background.
 - Errors:
-  - 415: the file is not a PDF.
+  - 415: the file is not a PDF or a `.docx`, its contents do not match, or it has macros.
   - 413: the file is over 10 MB or 20 pages. The body is read under a byte cap.
   - 422: no file.
   - 404: another user's course.

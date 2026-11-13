@@ -121,6 +121,17 @@ def convert(data: bytes, ext: str) -> DoclingDocument:
     return result.document
 
 
+def compact_table(markdown: str) -> str:
+    """Docling pads table cells to the widest one; a run of dashes costs a token per few."""
+    return re.sub(r" {2,}", " ", re.sub(r"-{4,}", "---", markdown))
+
+
+def word_markdown(data: bytes) -> str:
+    """A Word file as Markdown, tables included (a Word outline goes to the model this way)."""
+    lines = convert(data, "docx").export_to_markdown().split("\n")
+    return "\n".join(compact_table(line) if line.startswith("|") else line for line in lines)
+
+
 def _bbox(
     doc: DoclingDocument, item: TextItem | TableItem
 ) -> tuple[int | None, tuple[float, ...] | None]:
@@ -149,9 +160,7 @@ def pieces(doc: DoclingDocument) -> list[Piece]:
         path = title + sections
         kind: PieceKind = "text"
         if isinstance(item, TableItem):
-            # Docling pads cells to the widest one; a run of dashes costs a token per few.
-            padded = item.export_to_markdown(doc)
-            text, kind = re.sub(r" {2,}", " ", re.sub(r"-{4,}", "---", padded)), "table"
+            text, kind = compact_table(item.export_to_markdown(doc)), "table"
         elif isinstance(item, TextItem) and not isinstance(item, FormulaItem):
             text = item.text  # formulas come back from page_transcriber instead
             if isinstance(item, TitleItem | SectionHeaderItem):

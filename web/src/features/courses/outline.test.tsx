@@ -149,27 +149,31 @@ function renderAt(path: string, extra: Parameters<typeof mockFetch>[0]) {
 }
 
 const pick = (file: File) =>
-  fireEvent.change(screen.getByLabelText("Outline PDF"), {
+  fireEvent.change(screen.getByLabelText("Outline file"), {
     target: { files: [file] },
   });
 const posts = (calls: Request[]) => calls.filter((c) => c.method === "POST");
 
-test("the course page uploads a PDF outline and opens its review", async () => {
+test("the course page uploads a PDF or Word outline and opens its review", async () => {
   const { calls, router } = renderAt("/courses/c1", {
     "POST /api/courses/c1/outline": () => json(RECEIVED, 202),
     "GET /api/outline-extractions/o1": () => json(RECEIVED),
   });
   await screen.findByText("Course outline");
-  pick(new File(["x"], "outline.docx", { type: "application/msword" }));
+  pick(new File(["x"], "outline.doc", { type: "application/msword" }));
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "Upload the outline as a PDF. Save a Word file as PDF first.",
+    "Upload the outline as a PDF or a Word file (.docx).",
   );
   expect(posts(calls)).toEqual([]);
 
-  pick(new File(["%PDF"], "outline.pdf", { type: "application/pdf" }));
+  pick(new File(["PK"], "Outline.docx"));
   await waitFor(() =>
     expect(router.state.location.pathname).toBe("/outlines/o1"),
   );
+  await router.navigate({ to: "/courses/$id", params: { id: "c1" } });
+  await screen.findByText("Course outline");
+  pick(new File(["%PDF"], "outline.pdf", { type: "application/pdf" }));
+  await waitFor(() => expect(posts(calls)).toHaveLength(2));
   const post = posts(calls)[0];
   expect(post.headers.get("content-type")).toContain("multipart/form-data");
   expect(post.headers.get("x-csrf-token")).toBe(ME.csrf_token);

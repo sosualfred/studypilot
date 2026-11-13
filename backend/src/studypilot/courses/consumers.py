@@ -1,17 +1,21 @@
 """Courses consumers: outline extraction (AI.md 7.2, INTEGRATIONS.md 4)."""
 
+import asyncio
+
 import structlog
 from dbos import DBOS
 from pydantic_ai.messages import UserContent
 
 from studypilot.ai.run import failure_detail, failure_reason, run_structured
-from studypilot.capture.inputs import PageText, prompt_parts, render_pdf
+from studypilot.capture.inputs import PageText, prompt_parts, render_pdf, untrusted
 from studypilot.courses import outlines
 from studypilot.courses.agents import outline_extractor
 from studypilot.courses.ai_schemas import OutlineExtraction
 from studypilot.courses.events import OutlineSubmitted
 from studypilot.courses.outlines import OutlineJob
 from studypilot.events import consumer, load_event
+from studypilot.materials.ingest import isolated
+from studypilot.materials.parsing import word_markdown
 from studypilot.storage import base as storage
 
 log = structlog.get_logger("studypilot.courses")
@@ -29,11 +33,22 @@ async def claim_outline(event_id: str) -> OutlineJob | None:
     return await outlines.claim(event.payload_as(OutlineSubmitted).extraction_id, event.user_id)
 
 
+def _word(job: OutlineJob) -> bool:
+    return job.storage_key.endswith(".docx")
+
+
 @DBOS.step(retries_allowed=True, max_attempts=3)
 async def render_outline(job: OutlineJob) -> None:
-    """Each page as a PNG with its text layer, stored so the prompt and the review UI read them."""
+    """Each page as a PNG with its text layer, stored so the prompt and the review UI read them.
+    A Word outline becomes Docling's Markdown instead, in a process of its own."""
     store = storage.get_storage()
-    for n, (png, text) in enumerate(render_pdf(await _read(job.storage_key)), start=1):
+    data = await _read(job.storage_key)
+    if _word(job):
+        markdown = await asyncio.to_thread(isolated, word_markdown, data)
+        key = outlines.page_key(job.user_id, job.outline_id, 1, "md")
+        cut = markdown[: outlines.OUTLINE_MAX_CHARS]  # ponytail: the rest of a long one is left out
+        return await store.put(key, cut.encode(), "text/markdown")
+    for n, (png, text) in enumerate(render_pdf(data), start=1):
         await store.put(outlines.page_key(job.user_id, job.outline_id, n, "png"), png, "image/png")
         await store.put(
             outlines.page_key(job.user_id, job.outline_id, n, "json"),
@@ -43,7 +58,11 @@ async def render_outline(job: OutlineJob) -> None:
 
 
 async def _prompt(job: OutlineJob) -> list[UserContent]:
-    """Built from stored objects only, so a replay builds the same prompt."""
+    """Built from stored objects only, so a replay builds the same prompt. A Word outline is one
+    page of text, its tables kept as Markdown."""
+    if _word(job):
+        text = await _read(outlines.page_key(job.user_id, job.outline_id, 1, "md"))
+        return [job.context, "Page 1", untrusted("docx_text", text.decode(), page=1)]
     pages: list[tuple[bytes, PageText]] = []
     for n in range(1, job.page_count + 1):
         png = await _read(outlines.page_key(job.user_id, job.outline_id, n, "png"))

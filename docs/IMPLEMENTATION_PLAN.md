@@ -1156,6 +1156,19 @@ Notes
   - A 1200 x 800 JPEG with three lines of text came back from `page_transcriber` word for word, as one vision passage on page 1.
   - The saved page's file response carries the strict CSP.
 
+### M-24 Word outlines (1 h)
+- [x] Done
+
+Added 2026-11-13 at Alfred's request, with M-22 and M-23: the Outline box takes a Word file (`.docx`) as well as a PDF. Read: `API.md` section 4.2, `AI.md` section 7.2, `INTEGRATIONS.md` section 4.
+
+Notes
+- `outlines.submit_outline` checks a `.docx` with the materials check (a Word package, no macros), keeps the 10 MB cap and stores it as `.docx` with `page_count` 1.
+- The workflow's render step converts it with Docling (`materials.parsing.word_markdown`, in a process of its own like ingestion) and stores the Markdown as page 1, cut at 60,000 characters. Table cells are compacted as for materials, since Docling pads them.
+- The prompt is the usual context, then "Page 1" and a `docx_text` untrusted block, with no image. The prompt file is unchanged: the model cites page 1 and quotes, and the review shows only quotes.
+- Web: the box says "Outline file", "PDF or Word (.docx), up to 10 MB", and refuses other types with "Upload the outline as a PDF or a Word file (.docx)."
+- Tests: `test_outlines.py` (a Word outline's table reaches the model as compact Markdown with no image; `.docm` is refused; the new 415 message), `outline.test.tsx` (a `.doc` is refused, a `.docx` uploads).
+- Checked in the dev app on TEST 0001 with a generated Word outline: a grading table, a dated midterm, an AI policy and three weekly topics. The review opened within 10 seconds. It showed the 4 components adding up to 100%, each quoting its table row (page 1), the midterm on Oct 26 at 6 p.m. with its sentence, and the 3 topics with their weeks. It warned that cutoffs, exam aids and the other dates are not stated. Not saved.
+
 ### M-07 Hybrid retrieval and eval set (4 h)
 - [ ] Done
 

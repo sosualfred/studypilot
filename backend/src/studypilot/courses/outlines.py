@@ -3,6 +3,7 @@ payload. Nothing reaches the course until the user confirms it."""
 
 from dataclasses import dataclass
 from decimal import Decimal
+from pathlib import Path
 from uuid import UUID
 
 from sqlalchemy import select
@@ -44,10 +45,13 @@ from studypilot.courses.schemas import (
     TopicSource,
 )
 from studypilot.events import emit, new_event
+from studypilot.materials.uploads import check_material
 from studypilot.storage import base as storage
 
 OUTLINE_MAX_BYTES = 10 * MB  # API.md 9
 OUTLINE_MAX_PAGES = 20
+OUTLINE_MAX_CHARS = 60_000  # a Word outline's text, about 15,000 tokens
+NOT_AN_OUTLINE = "Upload the outline as a PDF or a Word file (.docx)."
 
 
 def page_key(user_id: UUID, outline_id: UUID, page: int, ext: str) -> str:
@@ -57,24 +61,32 @@ def page_key(user_id: UUID, outline_id: UUID, page: int, ext: str) -> str:
 async def submit_outline(
     db: AsyncSession, user_id: UUID, course_id: UUID, data: bytes, filename: str | None
 ) -> OutlineRecord:
-    """Store the PDF, insert the outline and emit OutlineSubmitted."""
-    try:
-        mime = sniff(data, filename)
-    except UnsupportedMediaType:
-        mime = None
-    if mime != PDF:  # ponytail: PDF only; DOCX waits for Docling (M-05)
-        raise UnsupportedMediaType("Upload the outline as a PDF. Save a Word file as PDF first.")
+    """Store the PDF or Word file, insert the outline and emit OutlineSubmitted. A Word outline
+    counts as one page: the worker sends its text, with no page image."""
+    if Path(filename or "").suffix.lower() == ".docx":
+        mime, ext, _ = check_material(data, filename)  # a Word package without macros
+        pages = 1
+    else:
+        ext = "pdf"
+        try:
+            mime = sniff(data, filename)
+        except UnsupportedMediaType:
+            mime = None
+        if mime != PDF:
+            raise UnsupportedMediaType(NOT_AN_OUTLINE)
+        pages = 0  # counted below, once the size is known to be fine
     if len(data) > OUTLINE_MAX_BYTES:
         raise PayloadTooLarge("Outlines can be up to 10 MB.")
-    pages = pdf_page_count(data)
-    if pages > OUTLINE_MAX_PAGES:
-        raise PayloadTooLarge(f"Outlines can have up to {OUTLINE_MAX_PAGES} pages.")
+    if mime == PDF:
+        pages = pdf_page_count(data)
+        if pages > OUTLINE_MAX_PAGES:
+            raise PayloadTooLarge(f"Outlines can have up to {OUTLINE_MAX_PAGES} pages.")
     async with db.begin():
         await service.get_course(db, user_id, course_id)  # 404 before anything is stored
     outline_id = new_id()
-    key = storage.object_key(user_id, "outline", outline_id, "pdf")
+    key = storage.object_key(user_id, "outline", outline_id, ext)
     # ponytail: as for captures, a failed insert after this leaves an orphan object.
-    await storage.get_storage().put(key, data, PDF)
+    await storage.get_storage().put(key, data, mime)
     async with db.begin():
         row = OutlineRecord(
             id=outline_id,

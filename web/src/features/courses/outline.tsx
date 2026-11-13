@@ -68,7 +68,7 @@ const POLICIES: [AiPolicy, string][] = [
   ["unknown", "Not stated"],
 ];
 
-/** On the course page: upload the outline PDF, then review it. `replace` once a scheme is set. */
+/** On the course page: upload the outline (PDF or Word), then review it. `replace` once a scheme is set. */
 export function OutlineUpload({
   courseId,
   replace,
@@ -83,10 +83,8 @@ export function OutlineUpload({
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
-    if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
-      return setError(
-        "Upload the outline as a PDF. Save a Word file as PDF first.",
-      );
+    if (file.type !== "application/pdf" && !/\.(pdf|docx)$/i.test(file.name)) {
+      return setError("Upload the outline as a PDF or a Word file (.docx).");
     }
     if (file.size > MAX_BYTES) return setError("Outlines can be up to 10 MB.");
     setError("");
@@ -114,16 +112,16 @@ export function OutlineUpload({
     >
       <FileDrop
         id="outline-file"
-        label="Outline PDF"
-        accept="application/pdf"
-        hint="PDF, up to 10 MB"
+        label="Outline file"
+        accept="application/pdf,.pdf,.docx"
+        hint="PDF or Word (.docx), up to 10 MB"
         disabled={upload.isPending}
         onFile={(f) => void pick(f)}
       >
         {upload.isPending ? (
           `Uploading ${name}...`
         ) : (
-          <DropPrompt what="the outline PDF" />
+          <DropPrompt what="the outline" />
         )}
       </FileDrop>
       {error && (
