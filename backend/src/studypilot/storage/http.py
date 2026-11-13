@@ -12,6 +12,8 @@ FILE_HEADERS = {
     "Content-Security-Policy": "sandbox",
     "Cache-Control": "private, max-age=300",
 }
+# A saved web page also loads nothing from its site (images, fonts, trackers).
+PAGE_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
 
 
 async def stream_object(key: str, mime: str | None) -> StreamingResponse:
@@ -30,4 +32,7 @@ async def stream_object(key: str, mime: str | None) -> StreamingResponse:
         async for chunk in chunks:
             yield chunk
 
-    return StreamingResponse(body(), media_type=mime, headers=FILE_HEADERS)
+    headers = FILE_HEADERS
+    if mime == "text/html":
+        headers = {**FILE_HEADERS, "Content-Security-Policy": PAGE_CSP}
+    return StreamingResponse(body(), media_type=mime, headers=headers)

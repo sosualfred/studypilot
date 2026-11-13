@@ -214,10 +214,10 @@ Response `200`: `{"confirmed": ["..."], "rejected": ["..."], "merged": [{"candid
 | | `POST /api/courses/{id}/topics:suggest` | Suggestions from the materials' headings; nothing is saved (section 4.3). Counts as an AI-triggering POST |
 | | `GET /api/courses/{id}/topic-coverage` | Tagged chunk counts, chunks per topic and the untagged chunks (section 4.3) |
 | Conventions | `GET, POST /api/courses/{id}/convention-notes`; `PATCH /api/convention-notes/{id}` | `ConventionNoteAdded` |
-| Materials | `POST /api/courses/{id}/materials` (multipart) | `file`, `kind`, optional `assignment_status` and `title` (default: the file name). 202, `MaterialUploaded`, `status: uploaded`. 415 for a type outside section 9, a mismatch with the extension, or a macro format (`.docm`, `.pptm`, or a package with macros); 413 past 50 MB, 400 pages or slides, or 250 MB unpacked; 422 for a missing or unknown `kind` or a status on a non-assignment |
+| Materials | `POST /api/courses/{id}/materials` (multipart) | `file`, `kind`, optional `assignment_status` and `title` (default: the file name). 202, `MaterialUploaded`, `status: uploaded`. 415 for a type outside section 9, a mismatch with the extension, or a macro format (`.docm`, `.pptm`, `.xlsm`, or a package with macros). An image is re-encoded without EXIF, as for captures; 413 past 50 MB, 400 pages or slides, or 250 MB unpacked; 422 for a missing or unknown `kind` or a status on a non-assignment |
 | | `GET /api/courses/{id}/materials`; `GET, PATCH, DELETE /api/materials/{id}` | The list is newest first, without archived materials. PATCH sets `kind`, `assignment_status` and `title`: an assignment always has a status (active by default), other kinds none, and marking one `submitted` emits `AssignmentSubmitted`. DELETE archives (204): the file and its chunks stay so citations resolve |
 | | `POST /api/materials/{id}/retry` | Ingests a failed material again: 202, `status: uploaded`, `MaterialUploaded`; 409 unless it failed. Counts as an AI-triggering POST |
-| | `GET /api/materials/{id}/file?page=` | Streams the file inline and sandboxed (text as UTF-8), or with `page` the PNG that ingestion rendered; 404 past `page_count` or before the page exists |
+| | `GET /api/materials/{id}/file?page=` | Streams the file inline and sandboxed (text as UTF-8; a web page also loads nothing from its site), or with `page` the PNG that ingestion rendered; 404 past `page_count` or before the page exists |
 | | `GET /api/courses/{id}/search?q=` | Hybrid retrieval with citations |
 | Links | `POST /api/links:fetch` | `{url}`. The server fetches an https link (a Moodle file link, say) and returns the file as an attachment named in `Content-Disposition`, for an upload box to send like a dropped file (M-22). The name comes from `Content-Disposition`, else the link's last path segment, else its host, and gets an extension from the bytes or the content type when it has none. Up to 50 MB from a public address with 3 redirects, each re-checked (`AUTH_SECURITY.md` section 13). 422 (field `url`) for a link it cannot fetch, an error status or a sign-in page; 413 past 50 MB. Nothing is stored. No events |
 | Notes | `POST /api/topics/{id}/notes:generate`; `GET /api/topics/{id}/notes` | 202, `NotesRequested` |
@@ -447,6 +447,6 @@ In-memory per process in v1 (one API instance). Redis-backed in V2.
 | Capture image | 15 MB | JPEG, PNG, WebP, HEIC |
 | Capture PDF | 25 MB, 20 pages | PDF |
 | Capture text | 50,000 characters | text |
-| Material | 50 MB, 400 pages | PDF, PPTX, DOCX, MD, TXT, code files (.java, .py, .ts, .js, .c, .cpp) |
+| Material | 50 MB, 400 pages | PDF, PPTX, DOCX, XLSX, CSV, HTML, MD, TXT, code files (.java, .py, .ts, .js, .c, .cpp), images (JPEG, PNG, WebP, HEIC) |
 | Outline | 10 MB | PDF, DOCX |
 | Graded exam | 25 MB, 20 pages | PDF, JPEG, PNG, HEIC |

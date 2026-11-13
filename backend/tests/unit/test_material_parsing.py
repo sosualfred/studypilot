@@ -11,6 +11,7 @@ from docling_core.types.doc.base import BoundingBox, CoordOrigin, Size
 from docling_core.types.doc.common.reference import ProvenanceItem
 from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.labels import DocItemLabel
+from openpyxl import Workbook
 from pptx import Presentation  # pyright: ignore[reportMissingTypeStubs]
 from pptx.util import Inches  # pyright: ignore[reportMissingTypeStubs]
 
@@ -71,6 +72,43 @@ def test_markdown_and_plain_text_convert_with_headings_and_tables() -> None:
     table = "| a | b |\n|---|---|\n| 1 | 2 |"  # without Docling's padding, which costs tokens
     assert (table, "table") in [(p.text, p.kind) for p in got]
     assert [p.text for p in pieces(convert(b"Just a note.", "txt"))] == ["Just a note."]
+
+
+def test_web_pages_csv_and_spreadsheets_convert_to_headings_and_tables() -> None:
+    page = b"""<html><head><title>T</title><script>steal()</script></head><body>
+<h1>SOEN 6441</h1><h2>Assessments</h2><p>Assignment 1 is due November 20.</p>
+<img src="https://tracker.example/x.png"><table><tr><th>Item</th><th>Weight</th></tr>
+<tr><td>Quiz</td><td>10%</td></tr></table></body></html>"""
+    got = [(p.text, p.heading_path, p.kind) for p in pieces(convert(page, "htm"))]
+    path = ("SOEN 6441", "Assessments")
+    assert ("Assignment 1 is due November 20.", path, "text") in got
+    assert ("| Item | Weight |\n|---|---|\n| Quiz | 10% |", path, "table") in got
+    assert not any("steal" in text for text, _, _ in got)  # scripts are not text
+
+    csv = pieces(convert(b"week,topic\n1,Intro\n", "csv"))
+    table = "| week | topic |\n|---|---|\n| 1 | Intro |"
+    assert [(p.text, p.kind) for p in csv] == [(table, "table")]
+
+    book = Workbook()
+    book.active.append(["Week", "Topic"])  # pyright: ignore[reportOptionalMemberAccess]
+    book.create_sheet("Grades").append(["Final", "40%"])
+    out = BytesIO()
+    book.save(out)
+    sheets = pieces(convert(out.getvalue(), "xlsx"))
+    assert [(p.page_no, p.kind) for p in sheets] == [(1, "table"), (2, "table")]  # page = sheet
+
+
+def test_a_web_page_loses_its_menus_but_keeps_its_content() -> None:
+    page = b"""<body><header>Site banner</header><nav>Home | Courses</nav>
+<main><article><header><h1>Five tips</h1></header><p>Use a planner.</p></article></main>
+<form><p>Content an ASP.NET site wraps in a form.</p></form>
+<aside>Related links</aside><footer>Contact us</footer></body>"""
+    got = [p.text for p in pieces(convert(page, "html"))]
+    assert got == ["Five tips", "Use a planner.", "Content an ASP.NET site wraps in a form."]
+
+
+def test_an_image_is_one_page_for_the_transcriber() -> None:
+    assert ingest.parse(b"any image", "jpg") == ingest.Parsed([], [1], slides=False)
 
 
 def test_a_pptx_becomes_one_chunk_per_slide_without_a_page() -> None:

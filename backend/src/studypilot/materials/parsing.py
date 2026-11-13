@@ -1,5 +1,6 @@
 """Material parsing and chunking (INTEGRATIONS.md 6, AI.md 7.3). Docling converts PDF, PPTX,
-DOCX and Markdown with page provenance; everything after the conversion is plain code."""
+DOCX, XLSX, CSV, HTML and Markdown with page provenance; everything after the conversion is plain
+code."""
 
 import re
 from collections import defaultdict
@@ -59,9 +60,10 @@ def parser_version() -> str:
 @cache
 def _converter() -> "DocumentConverter":
     """Built once per process: the PDF pipeline loads its layout and table models."""
+    from docling.datamodel.backend_options import HTMLBackendOptions
     from docling.datamodel.base_models import InputFormat
     from docling.datamodel.pipeline_options import PdfPipelineOptions
-    from docling.document_converter import DocumentConverter, PdfFormatOption
+    from docling.document_converter import DocumentConverter, HTMLFormatOption, PdfFormatOption
 
     # No OCR: pages with little text go to page_transcriber, which also reads math. Each stage
     # queues up to 100 pages by default, each with its text layer and image, so a 400-page file
@@ -74,17 +76,47 @@ def _converter() -> "DocumentConverter":
         layout_batch_size=1,
         table_batch_size=1,
     )
+    # A web page is data: nothing it links to (images, stylesheets) is fetched, here or anywhere.
+    page = HTMLBackendOptions.model_validate(
+        {"enable_remote_fetch": False, "enable_local_fetch": False}
+    )
     return DocumentConverter(
-        allowed_formats=[InputFormat.PDF, InputFormat.PPTX, InputFormat.DOCX, InputFormat.MD],
-        format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)},
+        allowed_formats=[
+            InputFormat.PDF,
+            InputFormat.PPTX,
+            InputFormat.DOCX,
+            InputFormat.XLSX,
+            InputFormat.CSV,
+            InputFormat.HTML,
+            InputFormat.MD,
+        ],
+        format_options={
+            InputFormat.PDF: PdfFormatOption(pipeline_options=options),
+            InputFormat.HTML: HTMLFormatOption(backend_options=page),
+        },
     )
 
 
+def without_menus(page: bytes) -> bytes:
+    """A web page without its menus, site banner, footer and sidebars, which read as noise. A
+    header inside <main> or <article> is the content's own and stays."""
+    from bs4 import BeautifulSoup
+
+    # ponytail: tag names only; a site that builds menus from plain divs keeps them as text.
+    soup = BeautifulSoup(page, "html.parser")
+    for tag in soup(["nav", "footer", "aside", "header"]):
+        if tag.name != "header" or not tag.find_parent(["main", "article"]):
+            tag.decompose()
+    return soup.encode()
+
+
 def convert(data: bytes, ext: str) -> DoclingDocument:
-    """A PDF, PPTX, DOCX, Markdown or plain-text file as a Docling document."""
+    """A PDF, PPTX, DOCX, XLSX, CSV, web page, Markdown or plain-text file as a Docling document."""
     from docling.datamodel.base_models import DocumentStream
 
-    name = f"material.{'md' if ext == 'txt' else ext}"  # plain text parses as Markdown
+    name = f"material.{ {'txt': 'md', 'htm': 'html'}.get(ext, ext) }"  # plain text is Markdown
+    if ext in {"html", "htm"}:
+        data = without_menus(data)
     result = _converter().convert(DocumentStream(name=name, stream=BytesIO(data)))
     return result.document
 

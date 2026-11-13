@@ -89,7 +89,7 @@ test("lists materials and uploads a file with its kind and title", async () => {
   pick(new File(["x"], "deck.pptm"));
   upload();
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "Files with macros are not accepted. Save it as .docx or .pptx.",
+    "Files with macros are not accepted. Save it as .docx, .pptx or .xlsx.",
   );
   expect(sent(calls, "POST")).toEqual([]);
 
@@ -187,7 +187,7 @@ test("a file dropped on the zone is checked, shown and uploaded", async () => {
 
   drop(new File(["x"], "notes.docm"));
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "Files with macros are not accepted. Save it as .docx or .pptx.",
+    "Files with macros are not accepted. Save it as .docx, .pptx or .xlsx.",
   );
 
   drop(new File(["# Notes"], "notes.md"));

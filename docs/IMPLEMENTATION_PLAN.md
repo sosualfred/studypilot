@@ -1135,6 +1135,27 @@ Notes
   - Both were indexed within 3 minutes, one after the other: the Syllabus as 80 passages (5 slides read by `page_transcriber`), Course Rules as 61 (8). The 13 transcriptions cost $0.105 on Sonnet 5.5.
   - Neither yielded deadline candidates, which is right: no slide states an absolute date next to an assessment word, so M-21 made no model call.
 
+### M-23 Web pages, spreadsheets and images as materials (3 h)
+- [x] Done
+
+Added 2026-11-13 at Alfred's request, with M-22: materials also take web pages (HTML), spreadsheets (XLSX, CSV) and images (photos and scans). Read: `PRD.md` MAT-1, `API.md` section 9, `INTEGRATIONS.md` section 6.
+
+Notes
+- Docling's own `format-html` and `format-xlsx` extras add beautifulsoup4 and openpyxl; CSV needs nothing. beautifulsoup4 is also a direct dependency, since parsing uses it. The converter allows XLSX, CSV and HTML, with the HTML backend's remote and local fetches off explicitly (they default to off).
+  - A web page keeps its headings, text and tables; scripts go. `parsing.without_menus` drops `<nav>`, `<footer>`, `<aside>` and the site's `<header>` (one inside `<main>` or `<article>` stays) before Docling. `<form>` stays, since some sites wrap the whole page in one. A site that builds menus from plain divs keeps them (`ponytail:` note).
+  - Each sheet of a workbook is a page, so a chunk's `page_no` is its sheet. Sheet names are not kept as headings.
+- Upload checks (`materials/uploads.py`): XLSX is a package like DOCX and PPTX (`.xlsm` and friends are refused as macros), CSV and HTML must be UTF-8, and an image is sniffed and then re-encoded by `capture.uploads.reencode_image` (no EXIF or GPS, JPEG or PNG). An image's `page_count` is null.
+- An image skips Docling: `ingest.parse` returns it as page 1 for `page_transcriber`, which reads the stored image (shrunk to 2048 px by `model_image`, as for captures). No page PNG is rendered, so `?page=` is a 404 for images; `/file` shows the image.
+- A saved web page is served with `sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:`, so opening it runs nothing and loads nothing from its site.
+- A link to a web page (M-22) is named by its `<title>`, so the material's title is the page's.
+- Web: the Materials box accepts the new extensions, with icons for images, spreadsheets and web pages, and "1 page" instead of "1 pages".
+- Tests: `test_material_uploads.py` (each new type, mismatches, UTF-8, `.xlsm`), `test_material_parsing.py` (HTML, CSV and XLSX to headings and tables, menus dropped, an image as one page), `test_ingest.py` (a photo with GPS data is stored without it and read as one vision page; a web page is indexed and served under the strict CSP), `test_http.py` (page titles as names).
+- Checked in the dev app on a throwaway course, "TEST 0001 Format check (delete me)", left for Alfred to look at:
+  - A Concordia Student Success Centre page by link, named by its `<title>`. Without the menu pass it gave 476 words and a first passage of menu items. With it: 261 words, one passage with all five tips, then one with the centre's hours.
+  - A two-sheet XLSX became 1 passage. Its "Assignment 2 due 2026-11-27" row went through M-21 and became an Assignment 2 candidate due Nov 27 at 23:59.
+  - A 1200 x 800 JPEG with three lines of text came back from `page_transcriber` word for word, as one vision passage on page 1.
+  - The saved page's file response carries the strict CSP.
+
 ### M-07 Hybrid retrieval and eval set (4 h)
 - [ ] Done
 

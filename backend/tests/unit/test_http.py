@@ -144,6 +144,20 @@ async def test_explains_an_error_status() -> None:
         ("https://h.example/syllabus", "text/html", None, b"<html>", "syllabus.html"),
         ("https://www.prof.example/", "text/html", None, b"<html>", "prof.example.html"),
         ("https://h.example/f", None, "..\\..\\evil\x07.md", b"", "evil .md"),
+        (
+            "https://h.example/a/b",
+            "text/html",
+            None,
+            b"<title>A &amp; B / Fall</title>",
+            "A & B Fall.html",
+        ),
+        (
+            "https://h.example/x.html",
+            "text/html",
+            None,
+            b"<TITLE>\n Lecture 3.2\n</TITLE>",
+            "Lecture 3.2.html",
+        ),
     ],
 )
 def test_link_filename(

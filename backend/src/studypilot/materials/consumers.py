@@ -51,9 +51,14 @@ async def store_pages(job: IngestJob, pages: list[int]) -> None:
 
 
 async def _transcribe(job: IngestJob, page: int) -> str:
-    """Built from the stored page only, so a replay builds the same prompt."""
-    png = await _read(service.page_key(job.user_id, job.material_id, page, "png"))
-    prompt = [f"Page {page} of a course file.", model_image(png, "image/png")]
+    """Built from stored objects only, so a replay builds the same prompt. An uploaded image is
+    its own page."""
+    if job.ext in ingest.IMAGE_EXTS:
+        image = model_image(await _read(job.storage_key), ingest.IMAGE_EXTS[job.ext])
+    else:
+        png = await _read(service.page_key(job.user_id, job.material_id, page, "png"))
+        image = model_image(png, "image/png")
+    prompt = [f"Page {page} of a course file.", image]
     output = await run_structured(page_transcriber, prompt, deps=None, user_id=job.user_id)
     return output.markdown
 
@@ -81,7 +86,7 @@ async def fail_material(job: IngestJob, reason: str) -> None:
 async def _transcribed(job: IngestJob, parsed: Parsed) -> list[ChunkDraft]:
     """The drafts with each page page_transcriber reads replaced by its transcript."""
     drafts = parsed.drafts
-    if parsed.transcribe:
+    if parsed.transcribe and job.ext not in ingest.IMAGE_EXTS:
         await store_pages(job, parsed.transcribe)
     for page in parsed.transcribe:
         try:

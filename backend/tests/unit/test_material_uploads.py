@@ -5,15 +5,25 @@ from io import BytesIO
 
 import pypdfium2 as pdfium  # pyright: ignore[reportMissingTypeStubs]
 import pytest
+from PIL import Image
 
 from studypilot.core.errors import AppError, PayloadTooLarge, UnsupportedMediaType
 from studypilot.materials import uploads
-from studypilot.materials.uploads import DOCX, MACROS, MISMATCH, PPTX, TYPES, check_material
+from studypilot.materials.uploads import (
+    DOCX,
+    MACROS,
+    MISMATCH,
+    PPTX,
+    TYPES,
+    XLSX,
+    check_material,
+)
 
 MAIN = {
     "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml",
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
     "pptm": "application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
 }
 
 
@@ -36,6 +46,12 @@ def pdf(pages: int) -> bytes:
     return out.getvalue()
 
 
+def png() -> bytes:
+    out = BytesIO()
+    Image.new("RGB", (4, 3), "white").save(out, "PNG")
+    return out.getvalue()
+
+
 def refused(error: type[AppError], data: bytes, name: str) -> str:
     with pytest.raises(error) as caught:
         check_material(data, name)
@@ -51,6 +67,10 @@ def test_each_type_is_accepted_with_its_page_or_slide_count() -> None:
     assert check_material(package(MAIN["docx"], {}), "notes.docx") == (DOCX, "docx", None)
     assert check_material("# Week 1\nÉtat".encode(), "notes.md") == ("text/markdown", "md", None)
     assert check_material(b"int main() {}", "a.cpp") == ("text/x-c++", "cpp", None)
+    assert check_material(package(MAIN["xlsx"], {}), "grades.xlsx") == (XLSX, "xlsx", None)
+    assert check_material(b"week,topic\n1,Intro\n", "plan.csv") == ("text/csv", "csv", None)
+    assert check_material(b"<h1>Week 1</h1>", "page.htm") == ("text/html", "htm", None)
+    assert check_material(png(), "board.PNG") == ("image/png", "png", None)
 
 
 def test_macro_formats_are_refused_however_they_are_named() -> None:
@@ -67,6 +87,10 @@ def test_contents_must_match_the_extension() -> None:
     assert "UTF-8" in refused(UnsupportedMediaType, pdf(1), "x.txt")
     assert "UTF-8" in refused(UnsupportedMediaType, "café".encode("latin-1"), "x.py")
     assert refused(UnsupportedMediaType, b"MZ", "setup.exe") == TYPES
+    assert refused(UnsupportedMediaType, pdf(1), "photo.jpg") == MISMATCH
+    assert refused(UnsupportedMediaType, png(), "photo.jpg") == MISMATCH
+    assert "UTF-8" in refused(UnsupportedMediaType, "café".encode("latin-1"), "page.html")
+    assert refused(UnsupportedMediaType, package(MAIN["xlsx"], {}), "grades.xlsm") == MACROS
     assert refused(UnsupportedMediaType, b"x", "no-extension") == TYPES
 
 

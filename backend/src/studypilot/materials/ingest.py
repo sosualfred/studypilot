@@ -47,6 +47,7 @@ CHUNK_KIND = {
 # ponytail: a cap per file keeps one scanned book from spending the month's ingest budget; the
 # rest of such a file keeps Docling's text.
 MAX_TRANSCRIBED_PAGES = 30
+IMAGE_EXTS = {"jpg": "image/jpeg", "png": "image/png"}  # an upload's types once re-encoded
 
 
 def isolated[T](fn: Callable[..., T], *args: object) -> T:
@@ -92,9 +93,12 @@ class Parsed:
 
 
 def parse(data: bytes, ext: str) -> Parsed:
-    """CPU-bound: run it in a thread. Code files skip Docling."""
+    """CPU-bound: run it in a thread. Code files and images skip Docling: an image is one page
+    for page_transcriber."""
     if ext in {"java", "py", "ts", "js", "c", "cpp"}:
         return Parsed(chunk(code_pieces(data.decode("utf-8")), count_tokens), [], slides=False)
+    if ext in IMAGE_EXTS:
+        return Parsed([], [1], slides=False)
     doc = convert(data, ext)
     slides = ext == "pdf" and is_slides(doc)
     pages = pages_to_transcribe(doc)[:MAX_TRANSCRIBED_PAGES] if ext == "pdf" else []

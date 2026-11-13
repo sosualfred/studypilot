@@ -116,14 +116,14 @@ Cross-Origin-Opener-Policy: same-origin
 ```
 
 - `'unsafe-inline'` applies to styles only, because KaTeX and Radix set inline style attributes. Scripts stay strict. Bundle the PDF.js worker so it loads from `'self'`.
-- User files (captures, materials, page images) stream through the API on the same origin, so no storage hostname appears in the CSP and no presigned URL reaches the page. File responses add `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox` and `Cache-Control: private, max-age=300`.
+- User files (captures, materials, page images) stream through the API on the same origin, so no storage hostname appears in the CSP and no presigned URL reaches the page. File responses add `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox` and `Cache-Control: private, max-age=300`. A saved web page (`text/html`) gets `sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:`, so it runs no script and loads nothing from its site.
 - JSON responses with personal data send `Cache-Control: no-store`.
 - Video embeds use `youtube-nocookie.com`.
 
 ## 12. Uploads
 
 - Enforce the size limits in `API.md` section 9 while streaming, and stop reading once over the limit.
-- Sniff MIME with `filetype` (magic numbers). The extension and the sniffed type must agree. Validate PPTX and DOCX as zip packages with the expected content types, and reject macro formats (`.docm`, `.pptm`).
+- Sniff MIME with `filetype` (magic numbers). The extension and the sniffed type must agree. Validate PPTX, DOCX and XLSX as zip packages with the expected content types, and reject macro formats (`.docm`, `.pptm`, `.xlsm` and the like). Text, code, CSV and web pages must be UTF-8. Docling never fetches what a web page links to (`enable_remote_fetch` and `enable_local_fetch` off).
 - Images: decode with Pillow (`Image.MAX_IMAGE_PIXELS = 50_000_000`) and re-encode, which strips EXIF and GPS data and neutralizes polyglots. Convert HEIC with pillow-heif.
 - PDFs are never rendered in the API. The worker renders them with pypdfium2, with per-page timeouts (10 seconds), page caps and a container memory limit.
 - Storage keys: `u/{user_id}/{kind}/{id}/{uuid}.{ext}`. Original filenames are kept only as sanitized display metadata.

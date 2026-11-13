@@ -105,7 +105,7 @@
 
 ## 6. Material ingestion (MVP)
 
-- Docling `DocumentConverter`: the PDF pipeline has table structure on and OCR off by default. Turn OCR on when most pages have under 200 characters of text. PPTX, DOCX and Markdown are handled natively. A code file becomes code blocks split on blank lines at about 800 tokens.
+- Docling `DocumentConverter`: the PDF pipeline has table structure on and OCR off by default. Turn OCR on when most pages have under 200 characters of text. PPTX, DOCX, XLSX (each sheet is a page), CSV, HTML and Markdown are handled natively (M-23). A web page keeps its text, headings and tables; scripts are dropped and nothing it links to is fetched. A code file becomes code blocks split on blank lines at about 800 tokens. An image (JPEG, PNG, WebP or HEIC, re-encoded to JPEG or PNG on upload) skips Docling: it is one page for `page_transcriber`, sent as stored.
 - Keep provenance: page number, bbox and heading path from Docling items. For PPTX the slide number is `slide_no`. For PDFs exported from slides, page equals slide.
 - Chunking: Docling's hybrid chunker, with the tokenizer matched to the embedding model, and a 300 to 800 token target. Merge chunks under 300 tokens with neighbors under the same heading. Code blocks stay whole. Slides default to one chunk per slide.
 - Pages with low text density or formula items go to `page_transcriber`. Their chunks are replaced by the Markdown plus LaTeX output, with `parse_method = 'vision'`.

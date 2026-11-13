@@ -11,6 +11,7 @@ from sqlalchemy import ColumnElement, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studypilot.ai.run import failure_detail, run_structured
+from studypilot.capture.uploads import reencode_image
 from studypilot.core.errors import (
     BudgetExhausted,
     Conflict,
@@ -75,6 +76,8 @@ async def upload_material(
     """Check, store, insert and emit MaterialUploaded."""
     status = _status(kind, assignment_status)
     mime, ext, pages = await asyncio.to_thread(check_material, data, filename)
+    if mime.startswith("image/"):  # no EXIF or GPS data is kept (AUTH_SECURITY.md 12)
+        data, mime, ext = await asyncio.to_thread(reencode_image, data, mime)
     async with db.begin():
         await courses.get_course(db, user_id, course_id)  # 404 before anything is stored
     material_id = new_id()

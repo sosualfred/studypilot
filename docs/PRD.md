@@ -198,7 +198,7 @@ Phase labels: `Ph0` = Phase 0 slice, `MVP`, `V1`, `V2`. Acceptance criteria are 
 
 | ID | Requirement | Phase | Acceptance criteria |
 |---|---|---|---|
-| MAT-1 | Upload PDF, PPTX, DOCX, MD, code files and images | MVP | 50 MB per file; progress shown; failures retryable |
+| MAT-1 | Upload PDF, PPTX, DOCX, XLSX, CSV, web pages, MD, code files and images | MVP | 50 MB per file; progress shown; failures retryable |
 | MAT-2 | Parse with Docling into structured Markdown with page and slide anchors | MVP | Every chunk stores material, page or slide, heading path |
 | MAT-3 | Re-parse math-heavy or low-text pages with a multimodal model into Markdown plus LaTeX | MVP | KaTeX renders without errors on the eval pages |
 | MAT-4 | Chunk by heading or slide (300 to 800 tokens, code blocks kept whole) and tag topics | MVP | At least 90% of chunks tagged; untagged chunks listed |

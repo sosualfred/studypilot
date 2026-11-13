@@ -5,7 +5,10 @@ import {
   CircleCheckIcon,
   ClockIcon,
   FileCodeIcon,
+  FileImageIcon,
+  FileSpreadsheetIcon,
   FileTextIcon,
+  GlobeIcon,
   LoaderCircleIcon,
   PresentationIcon,
   RotateCcwIcon,
@@ -76,6 +79,16 @@ const ALLOWED = [
   "pdf",
   "pptx",
   "docx",
+  "xlsx",
+  "csv",
+  "html",
+  "htm",
+  "jpg",
+  "jpeg",
+  "png",
+  "webp",
+  "heic",
+  "heif",
   "md",
   "txt",
   "java",
@@ -85,17 +98,17 @@ const ALLOWED = [
   "c",
   "cpp",
 ];
-const MACROS = ["docm", "pptm", "dotm", "potm", "ppsm"];
+const MACROS = ["docm", "pptm", "dotm", "potm", "ppsm", "xlsm", "xltm", "xlam"];
 const MAX_BYTES = 50 * 1024 * 1024;
 
 /** An error message, or null when the file can be uploaded. */
 function materialFileError(file: File): string | null {
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
   if (MACROS.includes(ext)) {
-    return "Files with macros are not accepted. Save it as .docx or .pptx.";
+    return "Files with macros are not accepted. Save it as .docx, .pptx or .xlsx.";
   }
   if (!file.name.includes(".") || !ALLOWED.includes(ext)) {
-    return "Upload a PDF, PPTX, DOCX, Markdown, text or code file (.java, .py, .ts, .js, .c, .cpp).";
+    return "Upload a PDF, PPTX, DOCX, XLSX, CSV, web page, image, Markdown, text or code file (.java, .py, .ts, .js, .c, .cpp).";
   }
   if (file.size > MAX_BYTES) return "Materials can be up to 50 MB.";
   return null;
@@ -106,7 +119,7 @@ const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 const size = (m: MaterialOut) =>
   [
     m.page_count !== null &&
-      `${m.page_count} ${m.mime.includes("presentation") ? "slides" : "pages"}`,
+      `${m.page_count} ${m.mime.includes("presentation") ? "slide" : "page"}${m.page_count === 1 ? "" : "s"}`,
     mb(m.size_bytes),
   ]
     .filter(Boolean)
@@ -117,6 +130,11 @@ function FileIcon({ mime }: { mime: string }) {
   if (mime.includes("presentation")) {
     return <PresentationIcon className={className} />;
   }
+  if (mime.startsWith("image/")) return <FileImageIcon className={className} />;
+  if (mime.includes("spreadsheet") || mime === "text/csv") {
+    return <FileSpreadsheetIcon className={className} />;
+  }
+  if (mime === "text/html") return <GlobeIcon className={className} />;
   if (mime.startsWith("text/x-") || mime === "text/javascript") {
     return <FileCodeIcon className={className} />;
   }
@@ -228,7 +246,7 @@ export function MaterialsSection({ courseId }: { courseId: string }) {
           id="material-file"
           label="Material file"
           accept={ALLOWED.map((x) => `.${x}`).join(",")}
-          hint="PDF, PPTX, DOCX, Markdown, text or code, up to 50 MB"
+          hint="PDF, PPTX, DOCX, XLSX, CSV, web pages, images, Markdown, text or code, up to 50 MB"
           disabled={upload.isPending}
           onFile={choose}
         >

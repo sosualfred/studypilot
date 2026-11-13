@@ -3,8 +3,10 @@ fetches it and hands it back; the upload box then sends it like a dropped file, 
 usual checks. ponytail: the file crosses the network twice; import on the server if large files
 over mobile data matter."""
 
+import html
 import mimetypes
 import re
+from pathlib import PurePosixPath
 from urllib.parse import quote, unquote
 
 import filetype  # pyright: ignore[reportMissingTypeStubs]
@@ -19,7 +21,8 @@ from studypilot.materials.uploads import MATERIAL_MAX_BYTES
 
 router = APIRouter(tags=["links"])
 HAS_EXTENSION = re.compile(r"\.[A-Za-z0-9]{1,5}$")
-CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
+UNSAFE = re.compile(r"[\x00-\x1f\x7f/\\]+")  # control characters and path separators
+TITLE = re.compile(rb"<title[^>]*>(.*?)</title", re.IGNORECASE | re.DOTALL)
 # ponytail: a sign-in page is spotted by its address (Moodle's /login/, Microsoft's and Google's
 # sign-in hosts); a site that shows one at the link itself gets through as a web page.
 SIGN_IN = re.compile(r"log-?in|sign-?in", re.IGNORECASE)
@@ -36,17 +39,33 @@ class LinkIn(BaseModel):
     url: str = Field(min_length=1, max_length=4096)  # signed links run long
 
 
+def _clean(name: str) -> str:
+    return " ".join(UNSAFE.sub(" ", name).split())
+
+
+def page_title(data: bytes) -> str:
+    """A web page's <title>, read from its first 64 KB."""
+    found = TITLE.search(data[:65536])
+    return _clean(html.unescape(found.group(1).decode("utf-8", "replace")))[:150] if found else ""
+
+
 def link_filename(fetched: Fetched) -> str:
-    """Content-Disposition's name, else the link's last path segment, else its host. A name
-    without an extension gets one from the bytes, else from the content type."""
+    """Content-Disposition's name, else a web page's title, else the link's last path segment,
+    else its host. A name without an extension gets one from the bytes, else from the content
+    type."""
     url = httpx.URL(fetched.url)
-    named = fetched.filename or unquote(url.path.rsplit("/", 1)[-1])
-    named = CONTROL.sub(" ", re.split(r"[/\\]", named)[-1]).strip()
+    named = _clean(re.split(r"[/\\]", fetched.filename or "")[-1])
+    segment = _clean(unquote(url.path.rsplit("/", 1)[-1]))
+    host = url.host.removeprefix("www.")
+    if not named and fetched.content_type in HTML:
+        title = page_title(fetched.data) or PurePosixPath(segment).stem or host
+        return f"{title}.html"
+    named = named or segment
     if HAS_EXTENSION.search(named):
         return named
     sniffed: str | None = filetype.guess_extension(fetched.data)  # pyright: ignore[reportUnknownMemberType]
     ext = sniffed or (mimetypes.guess_extension(fetched.content_type or "") or "").lstrip(".")
-    stem = named or url.host.removeprefix("www.")
+    stem = named or host
     return f"{stem}.{ext}" if ext else stem
 
 

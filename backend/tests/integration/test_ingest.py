@@ -8,6 +8,7 @@ from uuid import UUID
 import httpx
 import pypdfium2 as pdfium  # pyright: ignore[reportMissingTypeStubs]
 import pytest
+from PIL import Image
 from pptx import Presentation  # pyright: ignore[reportMissingTypeStubs]
 from pptx.util import Inches  # pyright: ignore[reportMissingTypeStubs]
 from pydantic_ai import BinaryContent
@@ -243,3 +244,47 @@ async def test_a_page_the_model_cannot_read_keeps_doclings_text(
     assert (await client.get(f"/api/materials/{material['id']}")).json()["status"] == "indexed"
     rows = await chunks_of(material["id"])
     assert [(c.page_no, c.parse_method) for c in rows] == [(1, "docling"), (2, "docling")]
+
+
+def photo_with_gps() -> bytes:
+    exif = Image.Exif()
+    exif[0x8825] = {2: (45.0, 30.0, 0.0)}  # GPSInfo: a latitude
+    out = BytesIO()
+    Image.new("RGB", (40, 30), "white").save(out, "JPEG", exif=exif)
+    return out.getvalue()
+
+
+async def test_a_photo_is_one_page_read_by_the_transcriber(
+    client: httpx.AsyncClient, csrf: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FakeTranscriber(PageTranscription(markdown="Midterm: chapters 1 to 4."))
+    monkeypatch.setattr(consumers, "run_structured", fake)
+    material = await upload(client, csrf, "board.heic.jpeg", photo_with_gps(), "notes")
+    assert (material["mime"], material["page_count"]) == ("image/jpeg", None)
+    await drain()
+
+    rows = await chunks_of(material["id"])
+    assert [(c.page_no, c.parse_method, c.text) for c in rows] == [
+        (1, "vision", "Midterm: chapters 1 to 4."),
+    ]
+    [prompt] = fake.prompts
+    assert isinstance(prompt[1], BinaryContent)
+    assert prompt[1].media_type == "image/jpeg"
+    stored = await client.get(f"/api/materials/{material['id']}/file")
+    assert stored.headers["content-type"] == "image/jpeg"
+    with Image.open(BytesIO(stored.content)) as image:
+        assert not image.getexif()  # no GPS or other EXIF data kept
+
+
+async def test_a_web_page_is_indexed_and_served_without_its_scripts_or_images(
+    client: httpx.AsyncClient, csrf: dict[str, str]
+) -> None:
+    page = b"<title>Schedule</title><h1>Week 3</h1><p>Design patterns.</p><script>x()</script>"
+    material = await upload(client, csrf, "Schedule.html", page, "reading")
+    await drain()
+    rows = await chunks_of(material["id"])
+    assert [(c.heading_path, c.parse_method) for c in rows] == [(["Week 3"], "docling")]
+    assert "Design patterns." in rows[0].text
+    served = await client.get(f"/api/materials/{material['id']}/file")
+    assert served.headers["content-type"] == "text/html; charset=utf-8"
+    assert served.headers["content-security-policy"].startswith("sandbox; default-src 'none'")

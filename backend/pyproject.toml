@@ -10,7 +10,8 @@ dependencies = [
     "boto3>=1.44.1",
     "cryptography>=50.0.2",
     "dbos==3.5.0",
-    "docling-slim[convert-core,feat-chunking,format-docx,format-markdown,format-pdf,format-pptx,models-local]==2.150.0",
+    "docling-slim[convert-core,feat-chunking,format-docx,format-html,format-markdown,format-pdf,format-pptx,format-xlsx,models-local]==2.150.0",
+    "beautifulsoup4>=4.12.3",  # Docling's HTML extra brings it; parsing strips menus with it
     "fastapi>=0.162.5",
     "fastembed>=0.9.1",
     "filetype>=1.2.0",
