@@ -544,7 +544,7 @@ function ReviewForm({
       </Section>
 
       {/* Sticky, so the save and the reason it is blocked stay in reach on a long form. */}
-      <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 flex flex-col gap-3 rounded-xl bg-background/95 p-3 text-sm shadow-lg ring-1 ring-foreground/10 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:px-4">
+      <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 max-md:bottom-[calc(4.25rem_+_env(safe-area-inset-bottom))] flex flex-col gap-3 rounded-xl bg-background/95 p-3 text-sm shadow-lg ring-1 ring-foreground/10 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:px-4">
         <div className="min-w-0">
           <p
             id="outline-save-status"
