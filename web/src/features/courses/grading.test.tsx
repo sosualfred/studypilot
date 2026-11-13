@@ -154,7 +154,10 @@ test("the save is blocked until the weights add up to 100, then the scheme is PU
     { components: [] },
     { "PUT /api/courses/c1/grading-scheme": () => json(SCHEME) },
   );
-  type(await screen.findByLabelText("Name"), "Exams");
+  const name = await screen.findByLabelText("Name");
+  // A blank row is not an error before anything is typed.
+  expect(screen.queryByText("Name is required.")).toBeNull();
+  type(name, "Exams");
   type(screen.getByLabelText("Weight %"), "60");
   const save = screen.getByRole("button", { name: "Save scheme" });
   expect(schemeStatus().textContent).toBe(
@@ -166,6 +169,9 @@ test("the save is blocked until the weights add up to 100, then the scheme is PU
   type(screen.getAllByLabelText("Name")[1], "Final");
   type(screen.getAllByLabelText("Weight %")[1], "40");
   type(screen.getAllByLabelText("Kind")[1], "final");
+  expect((save as HTMLButtonElement).disabled).toBe(false);
+  // A blank row is ignored: Save stays on, and the row is not sent.
+  fireEvent.click(screen.getByRole("button", { name: "Add component" }));
   expect((save as HTMLButtonElement).disabled).toBe(false);
   fireEvent.click(save);
 

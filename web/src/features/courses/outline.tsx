@@ -43,6 +43,7 @@ import { CHECK_CARD, CHECKBOX, TAP, TAP_SELECT } from "./touch";
 import {
   draftRows,
   emptyRow,
+  isBlank,
   rowError,
   toBody,
   weightGap,
@@ -276,15 +277,18 @@ function ReviewForm({
   const keptEvents = events.filter(Boolean).length;
   const keptTopics = topics.filter(Boolean).length;
   const saves = andList([
-    plural(rows.length, "component"),
+    plural(rows.filter((r) => !isBlank(r)).length, "component"),
     ...(review.events.length > 0 ? [plural(keptEvents, "deadline")] : []),
     ...(review.topics.length > 0 ? [plural(keptTopics, "topic")] : []),
   ]);
 
   const onConfirm = async () => {
+    // Blank rows go, so a server error's row index matches the rows sent.
+    const kept = rows.filter((r) => !isBlank(r));
+    setRows(kept);
     // Empty text and no cutoffs are sent as null, which keeps the course's own values.
     const body: OutlineConfirmIn = {
-      components: toBody(rows),
+      components: toBody(kept),
       events: review.events
         .filter((_, i) => events[i])
         .map((e) => ({

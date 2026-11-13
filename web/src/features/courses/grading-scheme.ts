@@ -91,7 +91,11 @@ export function hundredths(weight: string): number | null {
   return WEIGHT.test(weight.trim()) ? Math.round(Number(weight) * 100) : null;
 }
 
+/** No name and no weight: a row that says nothing yet. Never an error, and never saved. */
+export const isBlank = (row: Row) => !row.name.trim() && !row.weight.trim();
+
 export function rowError(row: Row): string | null {
+  if (isBlank(row)) return null;
   if (!row.name.trim()) return "Name is required.";
   const w = hundredths(row.weight);
   if (w === null || w > 10000) return "Weight is a percent from 0 to 100.";

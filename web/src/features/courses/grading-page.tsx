@@ -49,6 +49,7 @@ import { TopicsSection } from "./topics-section";
 import { TAP, TAP_ICON, TAP_SELECT } from "./touch";
 import {
   emptyRow,
+  isBlank,
   rowError,
   toBody,
   toRows,
@@ -183,12 +184,15 @@ function SchemeEditor({
   const invalid = rows.some((r) => rowError(r) !== null);
 
   const onSave = async () => {
+    // Blank rows go, so a server error's row index matches the rows sent.
+    const kept = rows.filter((r) => !isBlank(r));
+    setRows(kept);
     setServerErrors({});
     setMessage("");
     try {
       await save.mutateAsync({
         path: { course_id: courseId },
-        body: { components: toBody(rows) },
+        body: { components: toBody(kept) },
       });
       setMessage("Saved.");
       await refresh();

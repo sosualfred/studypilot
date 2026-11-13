@@ -725,7 +725,7 @@ Notes
 - Checked in Chrome on 2026-11-12 with the real SOEN 6431 scheme (Assignments x4 4%, Case studies x3 6%, Report/Presentation 10%, Midterm 35%, Final exam 45%):
   - The gap message cleared at 100, and the scheme saved.
   - The panel showed "Nothing graded yet", the assumed-cutoffs badge, one row per letter with its formula, and the prompt to record a result first.
-- Open (2026-11-13): a course without a scheme opens with one blank row that already shows "Name is required." and a red border, before anything is typed (`rowError` in `scheme-rows.tsx`). Show row errors once a row is touched or a save is tried. The weights message can stay.
+- Fixed (2026-11-13): a course without a scheme opened with one blank row that already showed "Name is required." and a red border. A row with no name and no weight is now never an error and is dropped on save, on the course page and in the outline review (`isBlank` in `grading-scheme.ts`). Save drops blank rows from the form too, so a server error's row index still matches.
 
 ### M-02 Outline extraction and review (6 h)
 - [x] Done
