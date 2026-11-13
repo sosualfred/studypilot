@@ -236,7 +236,7 @@ Projection consumers are idempotent and ordered per user (`projections` queue, p
 
 ## 10. Frontend architecture
 
-- Routes: `/login`, `/` (dashboard), `/capture`, `/capture/$id`, `/plan` (semester overview and week), `/courses`, `/courses/$id` (overview, grading, topics, materials, notes, results), `/practice/$testId`, `/review` (flashcards), `/mistakes`, `/resources` (V1), `/tutor` (V1), `/settings`, `/usage`.
+- Routes: `/login`, `/` (dashboard), `/capture/$id` (capture review), `/plan` (semester overview and week), `/courses`, `/courses/$id` (overview, deadlines and capture, grading, topics, materials, notes, results), `/practice/$testId`, `/review` (flashcards), `/mistakes`, `/resources` (V1), `/tutor` (V1), `/settings`, `/usage`.
 - Server state lives in TanStack Query using the generated client. The SPA keeps no global store beyond UI state.
 - SSE: one `useDomainEvents()` hook opens `/api/events/stream` and maps event types to query invalidations (table in `API.md`).
 - Chat and explain streams use AI SDK v6 `useChat` with a transport pointing at `/api/tutor/chat`, sending credentials and the CSRF header.

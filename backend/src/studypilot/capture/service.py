@@ -25,6 +25,7 @@ from studypilot.capture.normalize import (
     event_times,
     fingerprint,
     local_day,
+    names_other_course,
     resolve_timezone,
 )
 from studypilot.capture.uploads import CheckedFile
@@ -152,6 +153,7 @@ def _pick_course(
 
 
 EARLIEST, LATEST = timedelta(days=183), timedelta(days=365)
+OTHER_COURSES = "The deadlines here are for other courses. Capture them from those course pages."
 # Change detection after a fingerprint match, which already means the same course, type,
 # normalized title and day. A field the capture does not state is not a change.
 COMPARED = ("start_at", "end_at", "due_at", "location", "weight_pct")
@@ -226,9 +228,18 @@ async def save_extraction(
         user_tz = await auth_service.user_timezone(db, user_id)
         known = await courses.course_briefs(db, user_id)
         ids: list[UUID] = []
-        undated = 0
+        undated = elsewhere = 0
+        codes = [c.code for c in known]
         for found in extraction.candidates:
             course = _pick_course(capture.course_id, found.course_hint, known)
+            # Captured from a course page: another course's deadline is left out, not reassigned.
+            if (
+                capture.course_id
+                and course
+                and names_other_course(course.code, found.course_hint, codes)
+            ):
+                elsewhere += 1
+                continue
             tz = resolve_timezone(
                 found.timezone_text, course_tz=course.timezone if course else None, user_tz=user_tz
             )
@@ -278,7 +289,9 @@ async def save_extraction(
             db.add(event)
             ids.append(event.id)
         reason = None
-        if not ids:
+        if not ids and elsewhere:
+            reason = OTHER_COURSES
+        elif not ids:
             reason = extraction.nothing_found_reason or (
                 "No dates could be read." if undated else "No deadlines found."
             )

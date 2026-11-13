@@ -208,6 +208,61 @@ async def test_duplicates_of_confirmed_events_are_flagged(
     assert {c["course_id"] for c in detail["candidates"]} == {course["id"]}
 
 
+async def test_a_course_capture_keeps_only_that_courses_deadlines(
+    client: httpx.AsyncClient, csrf: dict[str, str], model: FakeModel
+) -> None:
+    soen = (
+        await client.post(
+            "/api/courses", json={"code": "SOEN 6431", "term": "2026-fall"}, headers=csrf
+        )
+    ).json()
+    await client.post("/api/courses", json={"code": "SOEN 6441", "term": "2026-fall"}, headers=csrf)
+    model.outputs.append(
+        DeadlineExtraction(
+            candidates=[
+                found(type="assignment", title="Deliverable 2", due_local="2026-11-15T23:59"),
+                found(
+                    type="quiz",
+                    title="Quiz 3",
+                    due_local="2026-11-18T10:00",
+                    course_hint="SOEN 6431",
+                ),
+                found(
+                    type="project",
+                    title="Iteration 2",
+                    due_local="2026-11-20T23:59",
+                    course_hint="SOEN 6441",
+                ),
+                found(
+                    type="exam",
+                    title="Final",
+                    start_local="2026-12-10T09:00",
+                    course_hint="COMP 6481",
+                ),
+            ]
+        )
+    )
+    detail = await capture(client, csrf, text="Fall dates", course_id=soen["id"])
+    assert sorted(c["title"] for c in detail["candidates"]) == ["Deliverable 2", "Quiz 3"]
+    assert {c["course_id"] for c in detail["candidates"]} == {soen["id"]}
+
+    model.outputs.append(
+        DeadlineExtraction(
+            candidates=[
+                found(
+                    type="project",
+                    title="Iteration 3",
+                    due_local="2026-11-27T23:59",
+                    course_hint="SOEN 6441",
+                )
+            ]
+        )
+    )
+    detail = await capture(client, csrf, text="SOEN 6441 dates", course_id=soen["id"])
+    assert detail["candidates"] == []
+    assert "other courses" in detail["nothing_found_reason"]
+
+
 async def test_nothing_found_sets_the_reason(
     client: httpx.AsyncClient, csrf: dict[str, str], model: FakeModel
 ) -> None:

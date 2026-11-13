@@ -162,6 +162,9 @@ Phase labels: `Ph0` = Phase 0 slice, `MVP`, `V1`, `V2`. Acceptance criteria are 
 | CAP-7 | Outline capture (through CRS-3) | MVP | Outline events confirmed through the outline review |
 | CAP-8 | ICS subscription polled on a schedule | V1 | Additions, changes and deletions produce the right events |
 | CAP-9 | Change detection with a diff, replan, calendar update and notification | V1 | A moved deadline updates within one sync cycle |
+| CAP-10 | Capture from the course page; a capture keeps only that course's deadlines | MVP | A schedule listing several courses, captured from one course, yields candidates for that course only |
+| CAP-11 | Delete a confirmed deadline from its course page | MVP | It is cancelled (`DeadlineCancelled`) and its Study calendar copy is deleted |
+| CAP-12 | Deadlines from uploaded course materials | MVP | An indexed material with dated items yields candidates to review on its course page; one without spends no model call |
 
 ### 10.4 Google Calendar (CAL)
 

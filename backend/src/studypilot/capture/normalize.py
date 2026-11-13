@@ -3,6 +3,7 @@
 
 import hashlib
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -80,6 +81,28 @@ def event_times(candidate: AcademicEventCandidate, tz: str) -> EventTimes:
 
 def course_key(code: str | None) -> str:
     return re.sub(r"\s+", "", code).upper() if code else "_"
+
+
+# A course code as Concordia writes it ("SOEN 6431", "COMP 248"). Uppercase, so "Fall 2026" is not.
+COURSE_CODE = re.compile(r"\b[A-Z]{3,4} ?-?\d{3,4}\b")
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"[\W_]+", "", text).upper()
+
+
+def names_other_course(code: str, hint: str | None, known_codes: Iterable[str]) -> bool:
+    """Whether a candidate's course hint points away from the course `code`: it names another
+    known course, or any other course code. No hint, or one without a code, does not."""
+    # ponytail: titles are not compared, so a hint naming another course only by title stays.
+    if not hint:
+        return False
+    text = _squash(hint)
+    if _squash(code) in text:
+        return False
+    return COURSE_CODE.search(hint) is not None or any(
+        c and c in text for c in map(_squash, known_codes)
+    )
 
 
 def title_key(title: str, course_code: str | None) -> str:

@@ -230,10 +230,23 @@ function Review({ capture }: { capture: CaptureDetail }) {
     <div className="grid gap-6">
       <PageHeader
         back={
-          <Link to="/capture" className={BACK_LINK}>
-            <ChevronLeftIcon className="size-4" />
-            Capture
-          </Link>
+          // Captured from a course page; older captures may have no course.
+          capture.course_id ? (
+            <Link
+              to="/courses/$id"
+              params={{ id: capture.course_id }}
+              className={BACK_LINK}
+            >
+              <ChevronLeftIcon className="size-4" />
+              {courses.data?.find((c) => c.id === capture.course_id)?.code ??
+                "Course"}
+            </Link>
+          ) : (
+            <Link to="/courses" className={BACK_LINK}>
+              <ChevronLeftIcon className="size-4" />
+              Courses
+            </Link>
+          )
         }
         title="Review capture"
         description={

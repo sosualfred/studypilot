@@ -3,8 +3,7 @@ import { navItemFor, pageTitle } from "./nav";
 
 test.each([
   ["/", "Home"],
-  ["/capture", "Capture"],
-  ["/capture/cap1", "Capture"],
+  ["/capture/cap1", "Courses"],
   ["/courses/c1", "Courses"],
   ["/outlines/o1", "Courses"],
   ["/usage", "Usage"],

@@ -130,6 +130,7 @@ function renderAt(path: string, extra: Parameters<typeof mockFetch>[0]) {
     "GET /api/courses": () => json([COURSE]),
     "GET /api/courses/c1/grading-scheme": () => json({ components: [] }),
     "GET /api/courses/c1/materials": () => json([]),
+    "GET /api/academic-events": () => json([]),
     ...extra,
   });
   const queryClient = new QueryClient({

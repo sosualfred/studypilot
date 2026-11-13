@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/native-select";
 import { problemMessage, type Problem } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { DeadlinesSection } from "@/features/capture/deadlines-section";
 import { MaterialsSection } from "@/features/materials/materials-section";
 import { plural, termLabel } from "./format";
 import { OutlineUpload } from "./outline";
@@ -103,9 +104,11 @@ export function GradingPage({ id }: { id: string }) {
   );
   const materials = <MaterialsSection key="materials" courseId={id} />;
   const topics = <TopicsSection key="topics" courseId={id} />;
-  // A new course starts from its outline. Once the scheme is set, grades come first.
+  const deadlines = <DeadlinesSection key="deadlines" courseId={id} />;
+  // A new course starts from its outline. Once the scheme is set, deadlines and grades come first.
   const sections = set
     ? [
+        deadlines,
         <Results key="results" courseId={id} components={components} />,
         <Projection key="need" course={course} components={components} />,
         materials,
@@ -113,7 +116,7 @@ export function GradingPage({ id }: { id: string }) {
         editor,
         outline,
       ]
-    : [outline, editor, materials, topics];
+    : [outline, deadlines, editor, materials, topics];
   return (
     <div className="grid gap-6">
       <PageHeader

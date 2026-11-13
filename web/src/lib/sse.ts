@@ -16,7 +16,7 @@ type DomainEvent = {
  * A key like `[{ _id }]` partially matches every query of that operation.
  */
 const INVALIDATES: Record<string, string[]> = {
-  DeadlineCaptured: ["getCapture", "listCaptures"],
+  DeadlineCaptured: ["getCapture", "listCaptures", "listAcademicEvents"],
   CaptureFailed: ["getCapture", "listCaptures"],
   DeadlineConfirmed: ["listAcademicEvents", "getSemesterOverview"],
   DeadlineChanged: ["listAcademicEvents", "getSemesterOverview"],

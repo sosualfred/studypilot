@@ -1,7 +1,6 @@
 import {
   BookOpenIcon,
   CalendarRangeIcon,
-  CameraIcon,
   GaugeIcon,
   HouseIcon,
   SettingsIcon,
@@ -11,7 +10,7 @@ import {
 export const APP_NAME = "StudyPilot";
 
 export type NavItem = {
-  to: "/" | "/capture" | "/plan" | "/courses" | "/usage" | "/settings";
+  to: "/" | "/plan" | "/courses" | "/usage" | "/settings";
   label: string;
   icon: LucideIcon;
   /** A tab on phones. The others sit under More. */
@@ -22,13 +21,6 @@ export type NavItem = {
 
 export const NAV: readonly NavItem[] = [
   { to: "/", label: "Home", icon: HouseIcon, tab: true, paths: [] },
-  {
-    to: "/capture",
-    label: "Capture",
-    icon: CameraIcon,
-    tab: true,
-    paths: ["/capture"],
-  },
   {
     to: "/plan",
     label: "Plan",
@@ -41,8 +33,8 @@ export const NAV: readonly NavItem[] = [
     label: "Courses",
     icon: BookOpenIcon,
     tab: true,
-    // An outline is reviewed from its course.
-    paths: ["/courses", "/outlines"],
+    // Outlines and captures are reviewed from their course.
+    paths: ["/courses", "/outlines", "/capture"],
   },
   {
     to: "/usage",

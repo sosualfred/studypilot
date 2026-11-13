@@ -108,7 +108,7 @@ test("a new user sees what to do first", async () => {
       .getByRole("link", { name: "Connect Google Calendar" })
       .getAttribute("href"),
   ).toBe("/api/calendar/connect");
-  expect(screen.getByRole("link", { name: "Capture deadlines" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Capture deadlines" })).toBeNull();
   expect(screen.queryByRole("heading", { name: "To review" })).toBeNull();
 });
 

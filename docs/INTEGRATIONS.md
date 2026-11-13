@@ -76,6 +76,7 @@
 | Text (50,000 characters max) | Normalize whitespace | The text in an untrusted block |
 
 - Context sent with every capture: today's date in the user's timezone, the timezone, the user's courses (code and title) and known term dates. It goes in the user prompt, not the instructions, so the instructions stay identical and cacheable.
+- Capture lives on the course page, so a capture carries `course_id` (M-20). Every candidate gets that course, and one whose `course_hint` names another course is left out rather than reassigned: another of the user's course codes, or any code shaped like `[A-Z]{3,4} ?-?\d{3,4}` (`normalize.names_other_course`). A hint without a code, such as the course title, stays. When everything was left out, `nothing_found_reason` says the deadlines are for other courses.
 - PDF bbox: locate the returned `quote` in that page's text layer (normalized whitespace, case-insensitive) and union the character boxes into a normalized bbox. If the quote is not found, use the model's bbox and lower the confidence of the source field.
 - The pipeline is in `AI.md` section 7.1, and time conversion and dedupe are in `ALGORITHMS.md` sections 1 and 8.
 - The confirm UI shows the image or page with the bbox highlighted, per-field confidence (amber under 0.8), duplicate hints, and editable fields.
@@ -115,7 +116,7 @@
 
 ## 7. Chrome extension (dropped)
 
-Dropped on 2026-11-12 (`ARCHITECTURE.md` ADR-015). Capture a web page on the capture page, as pasted text or a screenshot. The number stays so references to later sections hold.
+Dropped on 2026-11-12 (`ARCHITECTURE.md` ADR-015). Capture a web page from its course page, as pasted text or a screenshot. The number stays so references to later sections hold.
 
 ## 8. Resource discovery (V1)
 

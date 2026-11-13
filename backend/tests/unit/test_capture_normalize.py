@@ -9,6 +9,7 @@ from studypilot.capture.normalize import (
     event_times,
     fingerprint,
     fingerprint_input,
+    names_other_course,
     resolve_timezone,
     title_key,
 )
@@ -92,3 +93,19 @@ def test_fingerprint_golden_case() -> None:
         "SOEN 6441", "assignment", "SOEN6441 Assignment 2", date(2027, 2, 14)
     ) == fingerprint("soen 6441", "assignment", "The assignment 2 submission", date(2027, 2, 14))
     assert title_key("Quiz 1", None) == "quiz 1"
+
+
+@pytest.mark.parametrize(
+    ("hint", "other"),
+    [
+        (None, False),  # no hint: the course page's course
+        ("SOEN 6431", False),
+        ("soen-6431 tutorial", False),
+        ("Software maintenance (Fall 2026)", False),  # a title, and a term is not a code
+        ("SOEN 6441", True),  # another of the student's courses
+        ("COMP 6481", True),  # a course the student does not have
+        ("Deliverable for SOEN6441", True),
+    ],
+)
+def test_a_course_hint_names_another_course(hint: str | None, other: bool) -> None:
+    assert names_other_course("SOEN 6431", hint, ["SOEN 6431", "SOEN 6441"]) is other

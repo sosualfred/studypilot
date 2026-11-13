@@ -128,6 +128,7 @@ function setup(
     "GET /api/courses/c1/topics": () => json([]),
     "GET /api/courses/c1/topic-coverage": () =>
       json({ chunk_count: 0, tagged_count: 0, topics: [], untagged: [] }),
+    "GET /api/academic-events": () => json([]),
     ...extra,
   });
   const queryClient = new QueryClient({

@@ -125,10 +125,8 @@ test("an empty term says how to fill it, and another term can be picked", async 
     await screen.findByText("Nothing confirmed for Winter 2027 yet."),
   ).toBeTruthy();
   expect(
-    screen
-      .getByRole("link", { name: "Capture deadlines" })
-      .getAttribute("href"),
-  ).toBe("/capture");
+    screen.getByRole("link", { name: "Go to courses" }).getAttribute("href"),
+  ).toBe("/courses");
   const select = screen.getByLabelText("Term");
   await waitFor(() =>
     expect(

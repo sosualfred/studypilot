@@ -74,15 +74,10 @@ const openMore = async () => {
   return screen.findByRole("menu");
 };
 
-test("phones get Home, Capture, Plan and Courses tabs, and More", async () => {
+test("phones get Home, Plan and Courses tabs, and More", async () => {
   renderAt("/plan");
   const tabs = within(await tabBar()).getAllByRole("link");
-  expect(tabs.map((t) => t.textContent)).toEqual([
-    "Home",
-    "Capture",
-    "Plan",
-    "Courses",
-  ]);
+  expect(tabs.map((t) => t.textContent)).toEqual(["Home", "Plan", "Courses"]);
 });
 
 test("the sidebar and the tab bar both mark the current page", async () => {

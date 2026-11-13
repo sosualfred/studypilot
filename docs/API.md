@@ -115,7 +115,7 @@ Course fields: `code` is normalized to single spaces and upper case ("SOEN 6441"
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/captures` | `multipart/form-data`: `file` or `text`, optional `course_id`. Returns 202 and emits `CaptureReceived`. 413 past a size, page or pixel limit (section 9; the body stops being read at the limit), 415 when the sniffed type is not allowed or disagrees with the file extension, or the PDF is damaged or password-protected, 422 for neither or both of `file` and `text`, empty text or text over 50,000 characters, 404 for a `course_id` that is not the user's |
+| POST | `/api/captures` | `multipart/form-data`: `file` or `text`, optional `course_id`. Returns 202 and emits `CaptureReceived`. 413 past a size, page or pixel limit (section 9; the body stops being read at the limit), 415 when the sniffed type is not allowed or disagrees with the file extension, or the PDF is damaged or password-protected, 422 for neither or both of `file` and `text`, empty text or text over 50,000 characters, 404 for a `course_id` that is not the user's. With `course_id`, only that course's deadlines become candidates (`INTEGRATIONS.md` section 3) |
 | GET | `/api/captures` | Recent captures, newest first: `?limit=20&cursor=` (limit 1 to 100), `{items, next_cursor}` |
 | GET | `/api/captures/{id}` | Capture with its candidates |
 | GET | `/api/captures/{id}/file` | Streams the stored file from storage (same origin, see `AUTH_SECURITY.md` section 11) with `Content-Disposition: inline`, `Content-Security-Policy: sandbox` and `Cache-Control: private, max-age=300`. Images are the re-encoded copy without EXIF; text captures have no file (404) |

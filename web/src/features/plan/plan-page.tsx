@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CalendarRangeIcon, CameraIcon } from "lucide-react";
+import { BookOpenIcon, CalendarRangeIcon } from "lucide-react";
 import {
   getMeOptions,
   getSemesterOverviewOptions,
@@ -116,12 +116,12 @@ function Overview({
       <EmptyState
         icon={CalendarRangeIcon}
         title={`Nothing confirmed for ${termLabel(term)} yet.`}
-        description="Capture an outline or a schedule to fill in the term."
+        description="Open a course to capture its outline or deadlines."
         action={
           <Button asChild>
-            <Link to="/capture">
-              <CameraIcon aria-hidden="true" />
-              Capture deadlines
+            <Link to="/courses">
+              <BookOpenIcon aria-hidden="true" />
+              Go to courses
             </Link>
           </Button>
         }

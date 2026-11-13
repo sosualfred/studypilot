@@ -1073,6 +1073,36 @@ Progress (part 2: web topic map)
   - Deleting both test topics brought the course back to 10 topics and 73 of 94.
   - An untagged outline link opened the PDF at its page.
 
+### M-20 Capture on the course page (2 h)
+- [x] Done
+
+Added 2026-11-13 at Alfred's request: capture moves into the course page, the standalone Capture page and tab go, and a confirmed deadline can be deleted in the app. Read: `PRD.md` CAP-10 and CAP-11, `INTEGRATIONS.md` section 3.
+
+Notes
+- Supersedes P0-15's `/capture` page and Capture tab. `/capture/$id` stays as the review page, in the Courses nav area, and its back link goes to the capture's course (Courses for an older capture without one).
+- The course page has a Deadlines section (`features/capture/deadlines-section.tsx`):
+  - a capture form for that course (`capture-form.tsx`, no course picker), opened from the section header
+  - the course's candidates, one link per capture
+  - its confirmed deadlines, with past ones folded away
+  - Delete, which asks first, then calls `DELETE /api/academic-events/{id}` (cancelled, and the Google copy is deleted)
+  - The section comes first once the scheme is set, and after the outline before then.
+- Backend: a capture with `course_id` leaves out candidates whose `course_hint` names another course (`normalize.names_other_course`). Titles are not compared, so a hint naming another course only by its title stays. When nothing is left, `nothing_found_reason` says the deadlines are for other courses. The number left out is not stored or shown.
+- Home loses its Capture button, and Plan's empty state links to Courses. The phone tab bar is Home, Plan, Courses and More.
+- The recent-captures list went with the page. A capture still reading, or failed, is reached from its toast and its review page.
+- Deleting a deadline in Google Calendar still only stops the mirror (CAL-6). Alfred chose the in-app Delete over two-way sync.
+- SSE `DeadlineCaptured` also refreshes `listAcademicEvents` now, so new candidates appear on the course page and Home without a reload.
+- Tests: `capture.test.tsx` (the form on the course page sends `course_id`, the section, Delete), `test_capture_normalize.py` and `test_extraction.py` (a course capture keeps only its course).
+- Checked in Chrome on SOEN 6431: the section, the open form, 390 px with no overflow, and the review page's back link. Nothing was captured or deleted, so the dev data is unchanged.
+
+### M-21 Deadlines from materials (3 h)
+- [ ] Done
+
+Added 2026-11-13 at Alfred's request: a material uploaded to a course also yields deadlines to review, so one upload does both. Read: `PRD.md` CAP-12, `INTEGRATIONS.md` sections 3 and 6.
+
+Scope: on `MaterialIndexed`, capture takes the material's chunks that state a date next to an assessment word (a deterministic filter, capped in size), creates one text capture for the material's course and runs the usual extraction. The candidates show in the course page's Deadlines section. Past exams and worked examples are skipped, since their dates are old.
+
+Acceptance: a material with dated items yields candidates for its course; a material without them spends no model call; indexing the same material again does not capture it twice.
+
 ### M-07 Hybrid retrieval and eval set (4 h)
 - [ ] Done
 

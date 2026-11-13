@@ -1,26 +1,23 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   BookOpenIcon,
   CalendarCheckIcon,
   CalendarIcon,
-  CameraIcon,
   ChevronRightIcon,
-  InboxIcon,
 } from "lucide-react";
 import {
   getMeOptions,
   listAcademicEventsOptions,
   listCoursesOptions,
 } from "@studypilot/api-client/react-query";
-import type { AcademicEventOut, CalendarStatus } from "@studypilot/api-client";
+import type { CalendarStatus } from "@studypilot/api-client";
 import { EmptyState } from "@/components/empty-state";
 import { InlineError } from "@/components/inline-error";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -31,12 +28,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { termLabel, termOrder } from "@/lib/term";
-import { DAY, daysFromToday, formatInZone } from "@/lib/time";
-import { cn } from "@/lib/utils";
-
-const RELATIVE = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-const ROW_LINK =
-  "-mx-2 flex items-center gap-3 rounded-md px-2 py-3 transition-colors hover:bg-muted/60";
+import { DAY } from "@/lib/time";
+import {
+  EventRow,
+  ROW_LINK,
+  ReviewList,
+} from "@/features/capture/deadlines-section";
 
 export function HomePage() {
   const { data: me } = useSuspenseQuery(getMeOptions());
@@ -46,14 +43,6 @@ export function HomePage() {
       <PageHeader
         title="Home"
         description="What is due soon, and what still needs your review."
-        actions={
-          <Button asChild>
-            <Link to="/capture">
-              <CameraIcon aria-hidden="true" />
-              Capture deadlines
-            </Link>
-          </Button>
-        }
       />
       <CalendarNote status={me.calendar.status} />
       <ToReview />
@@ -108,10 +97,6 @@ function ToReview() {
     );
   }
   if (!q.data?.length) return null;
-  const byCapture = new Map<string | null, AcademicEventOut[]>();
-  for (const e of q.data) {
-    byCapture.set(e.capture_id, [...(byCapture.get(e.capture_id) ?? []), e]);
-  }
   return (
     <Card>
       <CardHeader>
@@ -124,60 +109,10 @@ function ToReview() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <ul className="divide-y">
-          {[...byCapture].map(([captureId, items]) => (
-            <li key={captureId ?? "none"}>
-              <ReviewLink captureId={captureId}>
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400">
-                  <InboxIcon aria-hidden="true" className="size-4" />
-                </span>
-                <span className="grid min-w-0 flex-1 gap-0.5">
-                  <span className="font-medium">
-                    {items.length}{" "}
-                    {items.length === 1 ? "deadline" : "deadlines"} to review
-                  </span>
-                  <span className="truncate text-sm text-muted-foreground">
-                    {preview(items)}
-                  </span>
-                </span>
-                <ChevronRightIcon
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-muted-foreground"
-                />
-              </ReviewLink>
-            </li>
-          ))}
-        </ul>
+        <ReviewList items={q.data} />
       </CardContent>
     </Card>
   );
-}
-
-function ReviewLink({
-  captureId,
-  children,
-}: {
-  captureId: string | null;
-  children: ReactNode;
-}) {
-  return captureId ? (
-    <Link to="/capture/$id" params={{ id: captureId }} className={ROW_LINK}>
-      {children}
-    </Link>
-  ) : (
-    <Link to="/capture" className={ROW_LINK}>
-      {children}
-    </Link>
-  );
-}
-
-/** "Midterm, Quiz 1 and 2 more". */
-function preview(items: AcademicEventOut[]) {
-  const titles = items
-    .slice(0, 2)
-    .map((e) => e.title)
-    .join(", ");
-  return items.length > 2 ? `${titles} and ${items.length - 2} more` : titles;
 }
 
 function Upcoming({ now, timezone }: { now: number; timezone: string }) {
@@ -224,7 +159,7 @@ function Upcoming({ now, timezone }: { now: number; timezone: string }) {
           <EmptyState
             icon={CalendarCheckIcon}
             title="Nothing due in the next 14 days."
-            description="Capture a course outline or a photo of a schedule to add deadlines."
+            description="Open a course to capture its deadlines from an outline, a photo or a PDF."
           />
         )}
         {!!events.data?.length && (
@@ -242,80 +177,6 @@ function Upcoming({ now, timezone }: { now: number; timezone: string }) {
         )}
       </CardContent>
     </Card>
-  );
-}
-
-function EventRow({
-  event: e,
-  code,
-  timezone,
-  now,
-}: {
-  event: AcademicEventOut;
-  code: string | undefined;
-  timezone: string;
-  now: number;
-}) {
-  const when = e.due_at ?? e.start_at;
-  const days = when === null ? null : daysFromToday(when, timezone, now);
-  const time =
-    when &&
-    (e.all_day
-      ? "All day"
-      : new Intl.DateTimeFormat("en-CA", {
-          timeStyle: "short",
-          timeZone: e.timezone,
-        }).format(new Date(when)));
-  const meta = [code, `${e.type[0].toUpperCase()}${e.type.slice(1)}`, time]
-    .filter(Boolean)
-    .join(" · ");
-  return (
-    <li className="flex items-center gap-3 py-3">
-      {when && <DateChip iso={when} timezone={e.timezone} />}
-      <div className="grid min-w-0 flex-1 gap-0.5">
-        <p className="truncate font-medium">{e.title}</p>
-        <p className="text-sm text-muted-foreground">{meta}</p>
-      </div>
-      <div className="grid shrink-0 justify-items-end gap-1">
-        {days !== null && (
-          <span
-            className={cn(
-              "text-sm first-letter:uppercase",
-              days <= 1 ? "font-medium" : "text-muted-foreground",
-            )}
-          >
-            {RELATIVE.format(days, "day")}
-          </span>
-        )}
-        {e.weight_pct && (
-          <Badge variant="secondary">{Number(e.weight_pct)}%</Badge>
-        )}
-      </div>
-    </li>
-  );
-}
-
-/** A calendar-style month and day. Screen readers get the full date instead. */
-function DateChip({ iso, timezone }: { iso: string; timezone: string }) {
-  const date = new Date(iso);
-  const part = (o: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat("en-CA", { ...o, timeZone: timezone }).format(date);
-  return (
-    <div className="flex w-12 shrink-0 flex-col items-center rounded-lg border bg-background py-1">
-      <span
-        aria-hidden="true"
-        className="text-[0.625rem] font-medium tracking-wide text-muted-foreground uppercase"
-      >
-        {part({ month: "short" })}
-      </span>
-      <span
-        aria-hidden="true"
-        className="text-lg leading-tight font-semibold tabular-nums"
-      >
-        {part({ day: "numeric" })}
-      </span>
-      <span className="sr-only">{formatInZone(iso, timezone, true)}</span>
-    </div>
   );
 }
 

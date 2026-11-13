@@ -144,8 +144,8 @@ function TabBar({
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
     >
-      {/* Four tabs and More. */}
-      <ul className="mx-auto grid max-w-lg grid-cols-5">
+      {/* Three tabs and More. */}
+      <ul className="mx-auto grid max-w-lg grid-cols-4">
         {tabs.map((item) => (
           <li key={item.to}>
             <Link
