@@ -61,6 +61,7 @@ test("guard redirects to /login with next on 401", async () => {
 test.each([
   ["failed", "Sign-in failed. Try again."],
   ["not_allowed", "This Google account is not allowed."],
+  ["something_new", "Sign-in failed. Try again."],
 ])("login shows a message for error=%s", async (error, message) => {
   mockFetch({});
   renderAt(`/login?error=${error}`);
