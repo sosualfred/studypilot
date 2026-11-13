@@ -349,6 +349,7 @@ Notes
   - `target_letter` must be on the institution's scale; unknown fields are 422
 - `CourseUpdated` is not emitted yet; it is an MVP event.
 - Tests: the fake Google now allowlists a second account per test (`sign_in_other`). `test_courses.py` covers CRUD, the event, user scoping, case-insensitive duplicates on create and update, and validation.
+- Open (2026-11-13): `list_courses` orders by `Course.term` as text, so within a year it returns winter, summer, fall, oldest first. The courses page now sorts on the client (`newestTermFirst` in `web/src/features/courses/format.ts`), but anything else that relies on the API's order is wrong. Fix: order by year, then season.
 
 Build: course CRUD (code, term, title, credits, target letter, institution profile defaulting to Concordia) and `CourseCreated`.
 
@@ -578,6 +579,9 @@ Progress (part 1 done, built by a parallel agent: app shell, sign-in, auth guard
     - Follow-up: a fresh worker stops in 0.5 to 1 s on SIGTERM, even with its stdout pipe closed, so the hang did not reproduce. It was an orphan of a stopped `just dev`.
     - Shutdown is now bounded anyway: the first SIGINT or SIGTERM stops gracefully but force-exits after 8 s, and a second signal exits at once (`worker/__main__.py`).
     - `just dev` now also traps SIGHUP, so closing its terminal stops its children.
+- Open (2026-11-13, from the frontend merge):
+  - A signed-in user who opens `/login` sees the sign-in card instead of Home. The fix needs `/api/me` in the login route.
+  - After a course is archived its card disappears, and keyboard focus drops to the page body. The toast still announces it.
 
 Read: `ARCHITECTURE.md` section 10, `API.md` sections 3 and 6, `PRD.md` flows F1 and F2.
 
@@ -721,6 +725,7 @@ Notes
 - Checked in Chrome on 2026-11-12 with the real SOEN 6431 scheme (Assignments x4 4%, Case studies x3 6%, Report/Presentation 10%, Midterm 35%, Final exam 45%):
   - The gap message cleared at 100, and the scheme saved.
   - The panel showed "Nothing graded yet", the assumed-cutoffs badge, one row per letter with its formula, and the prompt to record a result first.
+- Open (2026-11-13): a course without a scheme opens with one blank row that already shows "Name is required." and a red border, before anything is typed (`rowError` in `scheme-rows.tsx`). Show row errors once a row is touched or a save is tried. The weights message can stay.
 
 ### M-02 Outline extraction and review (6 h)
 - [x] Done
@@ -1180,6 +1185,8 @@ Acceptance: a trace for a generation run shows the agent, prompt version and cos
 Scope: vite-plugin-pwa, an installable manifest, and offline caching of the flashcard due queue and today's plan.
 
 Acceptance: installs on Android Chrome. Reviews work offline and sync when back online.
+
+Carry-over (2026-11-13, from the frontend merge): the phone tab bar and main area pad for `env(safe-area-inset-bottom)`, which does nothing on iOS until `web/index.html` adds `viewport-fit=cover` to its viewport meta. That change also needs left and right safe-area padding for the sidebar in landscape.
 
 ## V1
 
