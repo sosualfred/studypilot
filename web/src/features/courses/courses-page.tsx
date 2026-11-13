@@ -25,7 +25,7 @@ import { problemMessage, type Problem } from "@/lib/api";
 import { termOf, toLocal } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { ConfirmArchive } from "./confirm-archive";
-import { newestTermFirst, plural, termLabel } from "./format";
+import { plural, termLabel } from "./format";
 import { Section } from "./section";
 import { TAP, TAP_SELECT } from "./touch";
 import {
@@ -89,9 +89,9 @@ export function CoursesPage() {
   );
 }
 
-/** Courses by term, newest first. Within a term they keep the API's order, by code. */
+/** Courses by term, in the API's order: newest term first, then by code. */
 function CourseList({ courses }: { courses: CourseOut[] }) {
-  const terms = [...new Set(courses.map((c) => c.term))].sort(newestTermFirst);
+  const terms = [...new Set(courses.map((c) => c.term))];
   return (
     <div className="grid gap-6">
       {terms.map((term) => (

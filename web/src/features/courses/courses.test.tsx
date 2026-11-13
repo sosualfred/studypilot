@@ -165,19 +165,6 @@ test("archive asks first, then calls the endpoint", async () => {
   expect(await screen.findByText("Archived SOEN 6441.")).toBeTruthy();
 });
 
-test("terms run newest first, though the API sorts them as text", async () => {
-  // The API's order: "2026-winter" sorts above "2026-fall" as text.
-  setup([
-    { ...COURSE, id: "c2", code: "COMP 6481", term: "2026-winter" },
-    COURSE,
-    { ...COURSE, id: "c3", code: "SOEN 6011", term: "2025-fall" },
-  ]);
-  await screen.findByText("COMP 6481");
-  expect(
-    screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
-  ).toEqual(["Fall 2026", "Winter 2026", "Fall 2025"]);
-});
-
 test("adding from New course closes the form and New course gets the focus", async () => {
   const OTHER = {
     ...COURSE,

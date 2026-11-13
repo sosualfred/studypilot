@@ -40,6 +40,30 @@ async def test_course_crud(client: httpx.AsyncClient, fake_google: FakeGoogle) -
     assert r.status_code == 404
 
 
+async def test_courses_list_newest_term_first(
+    client: httpx.AsyncClient, fake_google: FakeGoogle
+) -> None:
+    """Within a year, fall is newest and winter oldest; the term text alone sorts them backwards."""
+    csrf = {"x-csrf-token": await sign_in(client, fake_google)}
+    for code, term in [
+        ("SOEN 6441", "2026-winter"),
+        ("SOEN 6011", "2026-fall"),
+        ("COMP 6231", "2026-fall"),
+        ("SOEN 6461", "2026-summer"),
+        ("SOEN 7481", "2027-winter"),
+    ]:
+        r = await client.post("/api/courses", json={"code": code, "term": term}, headers=csrf)
+        assert r.status_code == 201, r.text
+    listed = [(c["term"], c["code"]) for c in (await client.get("/api/courses")).json()]
+    assert listed == [
+        ("2027-winter", "SOEN 7481"),
+        ("2026-fall", "COMP 6231"),
+        ("2026-fall", "SOEN 6011"),
+        ("2026-summer", "SOEN 6461"),
+        ("2026-winter", "SOEN 6441"),
+    ]
+
+
 async def test_duplicate_code_and_term_is_409(
     client: httpx.AsyncClient, fake_google: FakeGoogle
 ) -> None:

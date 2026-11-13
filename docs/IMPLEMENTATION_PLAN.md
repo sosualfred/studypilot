@@ -349,7 +349,7 @@ Notes
   - `target_letter` must be on the institution's scale; unknown fields are 422
 - `CourseUpdated` is not emitted yet; it is an MVP event.
 - Tests: the fake Google now allowlists a second account per test (`sign_in_other`). `test_courses.py` covers CRUD, the event, user scoping, case-insensitive duplicates on create and update, and validation.
-- Open (2026-11-13): `list_courses` orders by `Course.term` as text, so within a year it returns winter, summer, fall, oldest first. The courses page now sorts on the client (`newestTermFirst` in `web/src/features/courses/format.ts`), but anything else that relies on the API's order is wrong. Fix: order by year, then season.
+- Fixed (2026-11-13): `list_courses` ordered by `Course.term` as text, so within a year it returned winter, summer, fall, oldest first, and Home listed courses in that order. It now orders by year, then season (`test_courses_list_newest_term_first`). The courses page's own sort, added as a workaround in the frontend merge, is gone.
 
 Build: course CRUD (code, term, title, credits, target letter, institution profile defaulting to Concordia) and `CourseCreated`.
 

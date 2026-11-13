@@ -9,7 +9,7 @@ from fractions import Fraction
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -84,10 +84,13 @@ def _duplicate(error: IntegrityError) -> bool:
 
 async def list_courses(db: AsyncSession, user_id: UUID) -> list[Course]:
     """Active courses, newest term first."""
+    # "2026-winter" > "2026-fall" as text, so the year and the season sort apart.
+    year, season = func.split_part(Course.term, "-", 1), func.split_part(Course.term, "-", 2)
+    newest_season = case({"fall": 0, "summer": 1, "winter": 2}, value=season)
     query = (
         select(Course)
         .where(Course.user_id == user_id, Course.archived_at.is_(None))
-        .order_by(Course.term.desc(), Course.code)
+        .order_by(year.desc(), newest_season, Course.code)
     )
     return list(await db.scalars(query))
 
