@@ -1,6 +1,6 @@
-"""Notes (M-08, M-25): retrieval when asked, the workflow, the citation check against passages
-and the pages a run read, the notes API, the course notes doc and cited PDF pages rendered on
-demand. Offline: a fake stands in for run_agent (one test runs the real agent on a
+"""Notes (M-08, M-25, M-26): retrieval when asked, the workflow, the citation check against
+passages and the pages a run read, the notes API, each topic's notes doc and cited PDF pages
+rendered on demand. Offline: a fake stands in for run_agent (one test runs the real agent on a
 FunctionModel), and the query embedding is faked."""
 
 from pathlib import Path
@@ -183,9 +183,9 @@ async def test_notes_are_written_from_the_topics_passages_and_checked(
     assert "Assignment 2" not in prompt
     assert "Unit tests" not in prompt
 
-    r = await client.get(f"/api/topics/{debt}/notes")
+    r = await client.get(f"/api/notes/{note['id']}")
     assert r.status_code == 200, r.text
-    [shown] = r.json()["notes"]
+    shown = r.json()["note"]
     assert (shown["id"], shown["status"]) == (note["id"], "ready")
     assert shown["paragraphs"] == [
         para("Debt, the cost of rework later.", [cost, interest]),
@@ -202,7 +202,7 @@ async def test_notes_are_written_from_the_topics_passages_and_checked(
     assert citations[0]["text"] == "Technical debt is the cost of rework later."
 
 
-async def test_more_detail_and_a_failed_rewrite_keep_the_ready_notes_shown(
+async def test_more_detail_and_failed_drafts_say_why(
     client: httpx.AsyncClient, csrf: dict[str, str], model: FakeWriter
 ) -> None:
     course, debt, _ = await course_with_topics(client, csrf)
@@ -226,15 +226,13 @@ async def test_more_detail_and_a_failed_rewrite_keep_the_ready_notes_shown(
     failed = await generate(client, csrf, debt)
     await drain()
     await assert_emitted("NotesFailed", note_id=failed["id"], reason_code="budget_exhausted")
-    r = await client.get(f"/api/topics/{debt}/notes")
-    notes = r.json()["notes"]
-    assert [(n["id"], n["detail"], n["status"]) for n in notes] == [
-        (failed["id"], "short", "failed"),
-        (long["id"], "long", "ready"),
-        (short["id"], "short", "ready"),
+    shown = [(await client.get(f"/api/notes/{n['id']}")).json()["note"] for n in (failed, long)]
+    assert [(n["detail"], n["status"], n["error_code"]) for n in shown] == [
+        ("short", "failed", "budget_exhausted"),
+        ("long", "ready", None),
     ]
-    assert notes[0]["error_code"] == "budget_exhausted"
-    assert notes[1]["paragraphs"][0]["text_md"] == "Long."
+    assert shown[1]["paragraphs"][0]["text_md"] == "Long."
+    assert (await client.get(f"/api/notes/{short['id']}")).json()["note"]["status"] == "ready"
 
     # A draft with no cited paragraph left is invalid output.
     uncited = await generate(client, csrf, debt)
@@ -423,7 +421,7 @@ def doc_with(*chunk_ids: UUID) -> dict[str, Any]:
     }
 
 
-async def test_the_doc_starts_from_topic_notes_and_saves_by_version(
+async def test_each_topic_has_its_own_doc_that_starts_from_its_note_and_saves_by_version(
     client: httpx.AsyncClient, csrf: dict[str, str], model: FakeWriter, fake_google: FakeGoogle
 ) -> None:
     course, debt, testing = await course_with_topics(client, csrf)
@@ -445,15 +443,12 @@ async def test_the_doc_starts_from_topic_notes_and_saves_by_version(
     await generate(client, csrf, debt, instruction="Something else")  # a draft, not a topic note
     await drain()
 
-    path = f"/api/courses/{course}/notes"
+    path = f"/api/topics/{debt}/notes"
     r = await client.get(path)
     assert r.status_code == 200, r.text
     body = r.json()
     assert (body["doc"], body["version"], body["updated_at"]) == (None, 0, None)
-    assert [(s["topic_id"], s["name"], s["paragraphs"]) for s in body["seed"]] == [
-        (str(debt), "Technical debt", [para("Long note.", [interest])]),
-        (str(testing), "Testing", []),
-    ]
+    assert body["seed"] == [para("Long note.", [interest])]
     assert [c["chunk_id"] for c in body["citations"]] == [str(interest)]
 
     r = await client.put(path, json={"doc": doc_with(cost), "version": 0})
@@ -468,6 +463,9 @@ async def test_the_doc_starts_from_topic_notes_and_saves_by_version(
     body = r.json()
     assert (body["doc"], body["version"], body["seed"]) == (doc_with(cost), 1, [])
     assert [c["chunk_id"] for c in body["citations"]] == [str(cost)]
+    # Testing's notes are a doc of their own, still new.
+    other_topic = (await client.get(f"/api/topics/{testing}/notes")).json()
+    assert (other_topic["doc"], other_topic["version"], other_topic["seed"]) == (None, 0, [])
 
     # Another tab, still on version 0, cannot overwrite it.
     r = await client.put(path, json={"doc": doc_with(), "version": 0}, headers=csrf)

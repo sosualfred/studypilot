@@ -185,16 +185,17 @@ class Note(Base):
     updated_at: Mapped[UpdatedAt]
 
 
-class CourseNotes(Base):
-    """A course's notes doc (M-25): Tiptap's JSON, which the student edits and drafts insert
-    into. `version` goes up with each save, so a stale save is refused, not applied."""
+class TopicNotes(Base):
+    """A topic's notes doc (M-25, one per topic since M-26): Tiptap's JSON, which the student
+    edits and drafts insert into. `version` goes up with each save, so a stale save is refused,
+    not applied."""
 
-    __tablename__ = "course_notes"
-    __table_args__ = (UniqueConstraint("user_id", "course_id"),)
+    __tablename__ = "topic_notes"
+    __table_args__ = (UniqueConstraint("user_id", "topic_id"),)
 
     id: Mapped[PK]
     user_id: Mapped[UserId]
-    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
+    topic_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("topics.id", ondelete="CASCADE"))
     doc: Mapped[dict[str, Any]] = mapped_column(JSONB)
     version: Mapped[int]
     created_at: Mapped[CreatedAt]

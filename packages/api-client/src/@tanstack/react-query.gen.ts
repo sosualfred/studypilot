@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addCard, archiveCourse, archiveMaterial, calendarCallback, calendarConnect, calendarDisconnect, cancelAcademicEvent, confirmCapture, confirmOutline, createAcademicEvent, createCapture, createCourse, createCredit, createTopics, deleteCard, deleteResult, deleteTopic, fetchLink, generateCards, generateNotes, generateQuestion, getCalendarStatus, getCapture, getCaptureFile, getCapturePage, getCourseNotes, getCredits, getCsrfToken, getDueCards, getGradingScheme, getMaterial, getMaterialFile, getMe, getNote, getOutline, getProjection, getSemesterOverview, getTopicCards, getTopicCoverage, getTopicNotes, getTopicQuestions, getUsage, googleCallback, googleLogin, health, listAcademicEvents, listCaptures, listCourses, listMaterials, listResults, listTopics, logout, logoutAll, type Options, putCourseNotes, readSettings, ready, recordResult, retryCapture, retryMaterial, reviewCard, searchCourse, setGradingScheme, streamEvents, suggestTopics, updateAcademicEvent, updateCard, updateCourse, updateMaterial, updateResult, updateSettings, updateTopic, uploadMaterial, uploadOutline } from '../sdk.gen';
-import type { AddCardData, AddCardError, AddCardResponse, ArchiveCourseData, ArchiveCourseError, ArchiveCourseResponse, ArchiveMaterialData, ArchiveMaterialError, ArchiveMaterialResponse, CalendarCallbackData, CalendarCallbackError, CalendarCallbackResponse, CalendarConnectData, CalendarConnectError, CalendarConnectResponse, CalendarDisconnectData, CalendarDisconnectError, CalendarDisconnectResponse, CancelAcademicEventData, CancelAcademicEventError, CancelAcademicEventResponse, ConfirmCaptureData, ConfirmCaptureError, ConfirmCaptureResponse, ConfirmOutlineData, ConfirmOutlineError, ConfirmOutlineResponse, CreateAcademicEventData, CreateAcademicEventError, CreateAcademicEventResponse, CreateCaptureData, CreateCaptureError, CreateCaptureResponse, CreateCourseData, CreateCourseError, CreateCourseResponse, CreateCreditData, CreateCreditError, CreateCreditResponse, CreateTopicsData, CreateTopicsError, CreateTopicsResponse, DeleteCardData, DeleteCardError, DeleteCardResponse, DeleteResultData, DeleteResultError, DeleteResultResponse, DeleteTopicData, DeleteTopicError, DeleteTopicResponse, FetchLinkData, FetchLinkError, FetchLinkResponse, GenerateCardsData, GenerateCardsError, GenerateCardsResponse, GenerateNotesData, GenerateNotesError, GenerateNotesResponse, GenerateQuestionData, GenerateQuestionError, GenerateQuestionResponse, GetCalendarStatusData, GetCalendarStatusError, GetCalendarStatusResponse, GetCaptureData, GetCaptureError, GetCaptureFileData, GetCaptureFileError, GetCapturePageData, GetCapturePageError, GetCaptureResponse, GetCourseNotesData, GetCourseNotesError, GetCourseNotesResponse, GetCreditsData, GetCreditsError, GetCreditsResponse, GetCsrfTokenData, GetCsrfTokenError, GetCsrfTokenResponse, GetDueCardsData, GetDueCardsError, GetDueCardsResponse, GetGradingSchemeData, GetGradingSchemeError, GetGradingSchemeResponse, GetMaterialData, GetMaterialError, GetMaterialFileData, GetMaterialFileError, GetMaterialResponse, GetMeData, GetMeError, GetMeResponse, GetNoteData, GetNoteError, GetNoteResponse, GetOutlineData, GetOutlineError, GetOutlineResponse, GetProjectionData, GetProjectionError, GetProjectionResponse, GetSemesterOverviewData, GetSemesterOverviewError, GetSemesterOverviewResponse, GetTopicCardsData, GetTopicCardsError, GetTopicCardsResponse, GetTopicCoverageData, GetTopicCoverageError, GetTopicCoverageResponse, GetTopicNotesData, GetTopicNotesError, GetTopicNotesResponse, GetTopicQuestionsData, GetTopicQuestionsError, GetTopicQuestionsResponse, GetUsageData, GetUsageError, GetUsageResponse, GoogleCallbackData, GoogleCallbackError, GoogleCallbackResponse, GoogleLoginData, GoogleLoginError, GoogleLoginResponse, HealthData, HealthError, HealthResponse, ListAcademicEventsData, ListAcademicEventsError, ListAcademicEventsResponse, ListCapturesData, ListCapturesError, ListCapturesResponse, ListCoursesData, ListCoursesError, ListCoursesResponse, ListMaterialsData, ListMaterialsError, ListMaterialsResponse, ListResultsData, ListResultsError, ListResultsResponse, ListTopicsData, ListTopicsError, ListTopicsResponse, LogoutAllData, LogoutAllError, LogoutAllResponse, LogoutData, LogoutError, LogoutResponse, PutCourseNotesData, PutCourseNotesError, PutCourseNotesResponse, ReadSettingsData, ReadSettingsError, ReadSettingsResponse, ReadyData, ReadyError, RecordResultData, RecordResultError, RecordResultResponse, RetryCaptureData, RetryCaptureError, RetryCaptureResponse, RetryMaterialData, RetryMaterialError, RetryMaterialResponse, ReviewCardData, ReviewCardError, ReviewCardResponse, SearchCourseData, SearchCourseError, SearchCourseResponse, SetGradingSchemeData, SetGradingSchemeError, SetGradingSchemeResponse, StreamEventsData, StreamEventsError, SuggestTopicsData, SuggestTopicsError, SuggestTopicsResponse, UpdateAcademicEventData, UpdateAcademicEventError, UpdateAcademicEventResponse, UpdateCardData, UpdateCardError, UpdateCardResponse, UpdateCourseData, UpdateCourseError, UpdateCourseResponse, UpdateMaterialData, UpdateMaterialError, UpdateMaterialResponse, UpdateResultData, UpdateResultError, UpdateResultResponse, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse, UpdateTopicData, UpdateTopicError, UpdateTopicResponse, UploadMaterialData, UploadMaterialError, UploadMaterialResponse, UploadOutlineData, UploadOutlineError, UploadOutlineResponse } from '../types.gen';
+import { addCard, archiveCourse, archiveMaterial, calendarCallback, calendarConnect, calendarDisconnect, cancelAcademicEvent, confirmCapture, confirmOutline, createAcademicEvent, createCapture, createCourse, createCredit, createTopics, deleteCard, deleteResult, deleteTopic, fetchLink, generateCards, generateNotes, generateQuestion, getCalendarStatus, getCapture, getCaptureFile, getCapturePage, getCredits, getCsrfToken, getDueCards, getGradingScheme, getMaterial, getMaterialFile, getMe, getNote, getOutline, getProjection, getSemesterOverview, getTopicCards, getTopicCoverage, getTopicNotes, getTopicQuestions, getUsage, googleCallback, googleLogin, health, listAcademicEvents, listCaptures, listCourses, listMaterials, listResults, listTopics, logout, logoutAll, type Options, putTopicNotes, readSettings, ready, recordResult, retryCapture, retryMaterial, reviewCard, searchCourse, setGradingScheme, streamEvents, suggestTopics, updateAcademicEvent, updateCard, updateCourse, updateMaterial, updateResult, updateSettings, updateTopic, uploadMaterial, uploadOutline } from '../sdk.gen';
+import type { AddCardData, AddCardError, AddCardResponse, ArchiveCourseData, ArchiveCourseError, ArchiveCourseResponse, ArchiveMaterialData, ArchiveMaterialError, ArchiveMaterialResponse, CalendarCallbackData, CalendarCallbackError, CalendarCallbackResponse, CalendarConnectData, CalendarConnectError, CalendarConnectResponse, CalendarDisconnectData, CalendarDisconnectError, CalendarDisconnectResponse, CancelAcademicEventData, CancelAcademicEventError, CancelAcademicEventResponse, ConfirmCaptureData, ConfirmCaptureError, ConfirmCaptureResponse, ConfirmOutlineData, ConfirmOutlineError, ConfirmOutlineResponse, CreateAcademicEventData, CreateAcademicEventError, CreateAcademicEventResponse, CreateCaptureData, CreateCaptureError, CreateCaptureResponse, CreateCourseData, CreateCourseError, CreateCourseResponse, CreateCreditData, CreateCreditError, CreateCreditResponse, CreateTopicsData, CreateTopicsError, CreateTopicsResponse, DeleteCardData, DeleteCardError, DeleteCardResponse, DeleteResultData, DeleteResultError, DeleteResultResponse, DeleteTopicData, DeleteTopicError, DeleteTopicResponse, FetchLinkData, FetchLinkError, FetchLinkResponse, GenerateCardsData, GenerateCardsError, GenerateCardsResponse, GenerateNotesData, GenerateNotesError, GenerateNotesResponse, GenerateQuestionData, GenerateQuestionError, GenerateQuestionResponse, GetCalendarStatusData, GetCalendarStatusError, GetCalendarStatusResponse, GetCaptureData, GetCaptureError, GetCaptureFileData, GetCaptureFileError, GetCapturePageData, GetCapturePageError, GetCaptureResponse, GetCreditsData, GetCreditsError, GetCreditsResponse, GetCsrfTokenData, GetCsrfTokenError, GetCsrfTokenResponse, GetDueCardsData, GetDueCardsError, GetDueCardsResponse, GetGradingSchemeData, GetGradingSchemeError, GetGradingSchemeResponse, GetMaterialData, GetMaterialError, GetMaterialFileData, GetMaterialFileError, GetMaterialResponse, GetMeData, GetMeError, GetMeResponse, GetNoteData, GetNoteError, GetNoteResponse, GetOutlineData, GetOutlineError, GetOutlineResponse, GetProjectionData, GetProjectionError, GetProjectionResponse, GetSemesterOverviewData, GetSemesterOverviewError, GetSemesterOverviewResponse, GetTopicCardsData, GetTopicCardsError, GetTopicCardsResponse, GetTopicCoverageData, GetTopicCoverageError, GetTopicCoverageResponse, GetTopicNotesData, GetTopicNotesError, GetTopicNotesResponse, GetTopicQuestionsData, GetTopicQuestionsError, GetTopicQuestionsResponse, GetUsageData, GetUsageError, GetUsageResponse, GoogleCallbackData, GoogleCallbackError, GoogleCallbackResponse, GoogleLoginData, GoogleLoginError, GoogleLoginResponse, HealthData, HealthError, HealthResponse, ListAcademicEventsData, ListAcademicEventsError, ListAcademicEventsResponse, ListCapturesData, ListCapturesError, ListCapturesResponse, ListCoursesData, ListCoursesError, ListCoursesResponse, ListMaterialsData, ListMaterialsError, ListMaterialsResponse, ListResultsData, ListResultsError, ListResultsResponse, ListTopicsData, ListTopicsError, ListTopicsResponse, LogoutAllData, LogoutAllError, LogoutAllResponse, LogoutData, LogoutError, LogoutResponse, PutTopicNotesData, PutTopicNotesError, PutTopicNotesResponse, ReadSettingsData, ReadSettingsError, ReadSettingsResponse, ReadyData, ReadyError, RecordResultData, RecordResultError, RecordResultResponse, RetryCaptureData, RetryCaptureError, RetryCaptureResponse, RetryMaterialData, RetryMaterialError, RetryMaterialResponse, ReviewCardData, ReviewCardError, ReviewCardResponse, SearchCourseData, SearchCourseError, SearchCourseResponse, SetGradingSchemeData, SetGradingSchemeError, SetGradingSchemeResponse, StreamEventsData, StreamEventsError, SuggestTopicsData, SuggestTopicsError, SuggestTopicsResponse, UpdateAcademicEventData, UpdateAcademicEventError, UpdateAcademicEventResponse, UpdateCardData, UpdateCardError, UpdateCardResponse, UpdateCourseData, UpdateCourseError, UpdateCourseResponse, UpdateMaterialData, UpdateMaterialError, UpdateMaterialResponse, UpdateResultData, UpdateResultError, UpdateResultResponse, UpdateSettingsData, UpdateSettingsError, UpdateSettingsResponse, UpdateTopicData, UpdateTopicError, UpdateTopicResponse, UploadMaterialData, UploadMaterialError, UploadMaterialResponse, UploadOutlineData, UploadOutlineError, UploadOutlineResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -1199,27 +1199,6 @@ export const generateNotesMutation = (options?: Partial<Options<GenerateNotesDat
     return mutationOptions;
 };
 
-export const getTopicNotesQueryKey = (options: Options<GetTopicNotesData>) => createQueryKey('getTopicNotes', options);
-
-/**
- * Get Topic Notes
- *
- * Per detail, the newest request (writing, ready or failed) and the newest ready note, with
- * the passages they cite.
- */
-export const getTopicNotesOptions = (options: Options<GetTopicNotesData>) => queryOptions<GetTopicNotesResponse, GetTopicNotesError, GetTopicNotesResponse, ReturnType<typeof getTopicNotesQueryKey>>({
-    queryFn: async ({ queryKey, signal }) => {
-        const { data } = await getTopicNotes({
-            ...options,
-            ...queryKey[0],
-            signal,
-            throwOnError: true
-        });
-        return data;
-    },
-    queryKey: getTopicNotesQueryKey(options)
-});
-
 export const getNoteQueryKey = (options: Options<GetNoteData>) => createQueryKey('getNote', options);
 
 /**
@@ -1240,17 +1219,17 @@ export const getNoteOptions = (options: Options<GetNoteData>) => queryOptions<Ge
     queryKey: getNoteQueryKey(options)
 });
 
-export const getCourseNotesQueryKey = (options: Options<GetCourseNotesData>) => createQueryKey('getCourseNotes', options);
+export const getTopicNotesQueryKey = (options: Options<GetTopicNotesData>) => createQueryKey('getTopicNotes', options);
 
 /**
- * Get Course Notes
+ * Get Topic Notes
  *
- * The course's notes doc with the passages its chips cite. Before the first save, `doc` is
- * null, `version` 0, and `seed` has each topic with its newest ready topic note.
+ * The topic's notes doc with the passages its chips cite. Before the first save, `doc` is
+ * null, `version` 0, and `seed` has the topic's newest ready topic note.
  */
-export const getCourseNotesOptions = (options: Options<GetCourseNotesData>) => queryOptions<GetCourseNotesResponse, GetCourseNotesError, GetCourseNotesResponse, ReturnType<typeof getCourseNotesQueryKey>>({
+export const getTopicNotesOptions = (options: Options<GetTopicNotesData>) => queryOptions<GetTopicNotesResponse, GetTopicNotesError, GetTopicNotesResponse, ReturnType<typeof getTopicNotesQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
-        const { data } = await getCourseNotes({
+        const { data } = await getTopicNotes({
             ...options,
             ...queryKey[0],
             signal,
@@ -1258,19 +1237,19 @@ export const getCourseNotesOptions = (options: Options<GetCourseNotesData>) => q
         });
         return data;
     },
-    queryKey: getCourseNotesQueryKey(options)
+    queryKey: getTopicNotesQueryKey(options)
 });
 
 /**
- * Put Course Notes
+ * Put Topic Notes
  *
  * Save the whole doc. `version` is the one the edits started from (0 for a new doc); 409
  * `version_conflict` when the doc has changed since. 422 for a doc over 2 MB.
  */
-export const putCourseNotesMutation = (options?: Partial<Options<PutCourseNotesData>>): UseMutationOptions<PutCourseNotesResponse, PutCourseNotesError, Options<PutCourseNotesData>> => {
-    const mutationOptions: UseMutationOptions<PutCourseNotesResponse, PutCourseNotesError, Options<PutCourseNotesData>> = {
+export const putTopicNotesMutation = (options?: Partial<Options<PutTopicNotesData>>): UseMutationOptions<PutTopicNotesResponse, PutTopicNotesError, Options<PutTopicNotesData>> => {
+    const mutationOptions: UseMutationOptions<PutTopicNotesResponse, PutTopicNotesError, Options<PutTopicNotesData>> = {
         mutationFn: async (fnOptions) => {
-            const { data } = await putCourseNotes({
+            const { data } = await putTopicNotes({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

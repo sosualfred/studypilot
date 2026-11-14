@@ -1,5 +1,5 @@
 """Materials API models (API.md 4): materials, topic suggestions, topic coverage, search,
-topic notes and the course notes doc."""
+notes drafts and each topic's notes doc."""
 
 import json
 from datetime import datetime
@@ -123,37 +123,23 @@ class Citation(BaseModel):
     text: str
 
 
-class TopicNotesOut(BaseModel):
-    notes: list[NoteOut]  # newest first: per detail, the newest request and the newest ready note
-    citations: list[Citation]  # every passage those notes cite
-
-
 class NoteWithCitationsOut(BaseModel):
     note: NoteOut
     citations: list[Citation]  # every passage it cites
 
 
-class NoteSeed(BaseModel):
-    """A topic's section for a new doc: its heading and its newest ready note's paragraphs."""
-
-    topic_id: UUID
-    name: str
-    week: int | None
-    paragraphs: list[CheckedParagraph]
-
-
-class CourseNotesOut(BaseModel):
+class TopicNotesOut(BaseModel):
     doc: dict[str, Any] | None  # Tiptap's JSON; null until the first save
     version: int  # 0 until the first save
     updated_at: datetime | None
-    seed: list[NoteSeed]  # while there is no doc: each topic in order, to start one from
+    seed: list[CheckedParagraph]  # while there is no doc: the topic's newest ready note
     citations: list[Citation]  # every passage the doc or the seed cites
 
 
 DOC_MAX_CHARS = 2_000_000  # about 300,000 words of notes as Tiptap's JSON
 
 
-class CourseNotesIn(BaseModel):
+class TopicNotesIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     doc: dict[str, Any]
@@ -169,6 +155,6 @@ class CourseNotesIn(BaseModel):
         return doc
 
 
-class CourseNotesSaved(BaseModel):
+class TopicNotesSaved(BaseModel):
     version: int
     updated_at: datetime

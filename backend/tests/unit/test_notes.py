@@ -1,7 +1,12 @@
-"""Notes (M-08, M-25): the prompt, the citation check and the doc's chips, offline."""
+"""Notes (M-08, M-25, M-26): the prompt, the citation check, the doc's chips and the split of
+a course doc into topic notes, offline."""
 
+import importlib.util
+from pathlib import Path
+from typing import Any
 from uuid import UUID
 
+import pytest
 from pydantic_ai.messages import (
     ModelRequest,
     ModelResponse,
@@ -277,3 +282,43 @@ def test_citation_marks_leave_the_text() -> None:
     d = NoteDraft(paragraphs=[NoteParagraph(text_md=f"{web} (C1)", sources=[1])])
     [kept] = checked(d, IDS, {}, own=False, limit=250, avoid_em_dashes=True).paragraphs
     assert kept.text_md == "Lehman studied E-type systems in depth."
+
+
+def test_a_course_doc_splits_into_one_note_per_topic() -> None:
+    path = Path(__file__).parents[2] / "migrations/versions/20261114_0016_topic_notes.py"
+    spec = importlib.util.spec_from_file_location("topic_notes_migration", path)
+    assert spec
+    assert spec.loader
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+
+    def heading(topic: str) -> dict[str, Any]:
+        return {"type": "heading", "attrs": {"level": 2, "topicId": topic}}
+
+    def para(text: str) -> dict[str, Any]:
+        return {"type": "paragraph", "content": [{"type": "text", "text": text}]}
+
+    doc = [
+        para("Before any topic."),
+        heading("a"),
+        para("A, first part."),
+        heading("deleted"),
+        para("Under a deleted topic."),
+        heading("b"),
+        heading("a"),  # a heading copied further down
+        para("A, second part."),
+    ]
+    assert migration.split(doc, ["b", "a"]) == {
+        "a": [
+            para("Before any topic."),
+            para("A, first part."),
+            heading("deleted"),
+            para("Under a deleted topic."),
+            para("A, second part."),
+        ],
+        "b": [],
+    }
+    assert migration.split([para("No headings.")], ["b", "a"]) == {"b": [para("No headings.")]}
+    assert migration.split([], []) == {}
+    with pytest.raises(IndexError):  # nowhere to keep it, so the migration stops
+        migration.split([para("Mine.")], [])

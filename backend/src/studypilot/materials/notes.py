@@ -1,10 +1,11 @@
-"""Notes (M-08, M-25; AI.md 7.4, PRD MAT-7). Each course has one notes doc that the student edits
-(`course_notes`, Tiptap's JSON), and drafts to add to it. A draft's retrieval runs when the user
-asks, in the API process, which already loads the query embedder for search. note_writer then
-runs in a workflow (consumers.py) on the topic's passages, what the student gave it and web
-search. It cites passages by number ([C3]) and pages by URL. Code maps the numbers back to chunk
-IDs and keeps a URL only when the run searched or fetched it, so a draft only ever cites what it
-was given or read. A draft never changes the doc: the student inserts it or not."""
+"""Notes (M-08, M-25, M-26; AI.md 7.4, PRD MAT-7). Each topic has one notes doc that the
+student edits (`topic_notes`, Tiptap's JSON), and drafts to add to it. A draft's retrieval runs
+when the user asks, in the API process, which already loads the query embedder for search.
+note_writer then runs in a workflow (consumers.py) on the topic's passages, what the student
+gave it and web search. It cites passages by number ([C3]) and pages by URL. Code maps the
+numbers back to chunk IDs and keeps a URL only when the run searched or fetched it, so a draft
+only ever cites what it was given or read. A draft never changes the doc: the student inserts
+it or not."""
 
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
@@ -36,15 +37,13 @@ from studypilot.materials.ai_schemas import (
     WebLink,
 )
 from studypilot.materials.events import NotesFailed, NotesGenerated, NotesRequested
-from studypilot.materials.models import CourseNotes, Note, NoteDetail, NoteStatus
+from studypilot.materials.models import Note, NoteDetail, NoteStatus, TopicNotes
 from studypilot.materials.schemas import (
-    CourseNotesIn,
-    CourseNotesOut,
-    CourseNotesSaved,
     NoteOut,
-    NoteSeed,
     NoteWithCitationsOut,
+    TopicNotesIn,
     TopicNotesOut,
+    TopicNotesSaved,
 )
 from studypilot.materials.tagging import ChunkText
 
@@ -58,7 +57,6 @@ LENGTH = {
     ),
 }
 NO_PASSAGES = "No passage of the course's materials covers this topic yet."
-SHORT_THEN_LONG = (NoteDetail.short, NoteDetail.long)
 
 
 # Prompt and output (pure)
@@ -239,89 +237,48 @@ async def get_note(db: AsyncSession, user_id: UUID, note_id: UUID) -> NoteWithCi
     return NoteWithCitationsOut(note=note_out(row), citations=citations)
 
 
-async def topic_notes(db: AsyncSession, user_id: UUID, topic_id: UUID) -> TopicNotesOut:
-    """Per detail, the newest request and the newest ready note, newest first, with every passage
-    they cite. 404 for a topic that is not the user's."""
-    await courses.topic_brief(db, user_id, topic_id)
-    rows = list(
-        await db.scalars(
-            select(Note)
-            .where(Note.user_id == user_id, Note.topic_id == topic_id)
-            .order_by(Note.created_at.desc(), Note.id.desc())
-        )
-    )
-    shown: list[Note] = []
-    for detail in NoteDetail:
-        mine = [r for r in rows if r.detail == detail]
-        ready = next((r for r in mine if r.status == NoteStatus.ready), None)
-        shown += mine[:1] + ([ready] if ready and ready is not mine[0] else [])
-    shown.sort(key=lambda r: (r.created_at, r.id), reverse=True)
-    return TopicNotesOut(
-        notes=[note_out(r) for r in shown],
-        citations=await service.citations(db, user_id, _cited(shown)),
-    )
-
-
 # The API: the doc
 
 
 async def _doc(
-    db: AsyncSession, user_id: UUID, course_id: UUID, *, lock: bool = False
-) -> CourseNotes | None:
-    query = select(CourseNotes).where(
-        CourseNotes.user_id == user_id, CourseNotes.course_id == course_id
-    )
+    db: AsyncSession, user_id: UUID, topic_id: UUID, *, lock: bool = False
+) -> TopicNotes | None:
+    query = select(TopicNotes).where(TopicNotes.user_id == user_id, TopicNotes.topic_id == topic_id)
     return await db.scalar(query.with_for_update() if lock else query)
 
 
-async def _seed(db: AsyncSession, user_id: UUID, course_id: UUID) -> list[NoteSeed]:
-    """Each topic in display order with its newest ready topic note, the long one if any: what a
-    new doc starts from. Drafts made from a doc are left out; the student may not have kept
-    them."""
+async def _seed(db: AsyncSession, user_id: UUID, topic_id: UUID) -> list[CheckedParagraph]:
+    """The topic's newest ready topic note, the long one if any: what a new doc starts from.
+    Drafts made from a doc are left out; the student may not have kept them."""
     rows = await db.scalars(
         select(Note)
-        .where(
-            Note.user_id == user_id,
-            Note.course_id == course_id,
-            Note.status == NoteStatus.ready,
-        )
+        .where(Note.user_id == user_id, Note.topic_id == topic_id, Note.status == NoteStatus.ready)
         .order_by(Note.created_at.desc(), Note.id.desc())
     )
-    best: dict[UUID, Note] = {}
-    for r in rows:  # newest first, so an older long note replaces a newer short one
-        held = best.get(r.topic_id)
-        if r.ask is None and (held is None or (held.detail, r.detail) == SHORT_THEN_LONG):
-            best[r.topic_id] = r
-
-    def paragraphs(note: Note | None) -> list[CheckedParagraph]:
-        # Notes from before M-25 can repeat passage numbers in the text.
-        found = note.body.paragraphs if note and note.body else []
-        return [p.model_copy(update={"text_md": no_cite_marks(p.text_md)}) for p in found]
-
-    return [
-        NoteSeed(topic_id=t.id, name=t.name, week=t.week, paragraphs=paragraphs(best.get(t.id)))
-        for t in await courses.topic_briefs(db, user_id, course_id)
-    ]
+    mine = [r for r in rows if r.ask is None]
+    best = next((r for r in mine if r.detail == NoteDetail.long), next(iter(mine), None))
+    found = best.body.paragraphs if best and best.body else []
+    # Notes from before M-25 can repeat passage numbers in the text.
+    return [p.model_copy(update={"text_md": no_cite_marks(p.text_md)}) for p in found]
 
 
-async def course_notes(db: AsyncSession, user_id: UUID, course_id: UUID) -> CourseNotesOut:
-    """The course's doc with the passages it cites; before its first save, the seed to start it
-    from. 404 for a course that is not the user's."""
+async def topic_doc(db: AsyncSession, user_id: UUID, topic_id: UUID) -> TopicNotesOut:
+    """The topic's notes doc with the passages it cites; before its first save, the seed to start
+    it from. 404 for a topic that is not the user's, or whose course is archived."""
     async with db.begin():
-        await courses.get_course(db, user_id, course_id)
-        row = await _doc(db, user_id, course_id)
+        await courses.topic_brief(db, user_id, topic_id)
+        row = await _doc(db, user_id, topic_id)
         if row is not None:
-            cited = doc_chunk_ids(row.doc)
-            return CourseNotesOut(
+            return TopicNotesOut(
                 doc=row.doc,
                 version=row.version,
                 updated_at=row.updated_at,
                 seed=[],
-                citations=await service.citations(db, user_id, cited),
+                citations=await service.citations(db, user_id, doc_chunk_ids(row.doc)),
             )
-        seed = await _seed(db, user_id, course_id)
-        cited = {c for s in seed for p in s.paragraphs for c in p.chunk_ids}
-        return CourseNotesOut(
+        seed = await _seed(db, user_id, topic_id)
+        cited = {c for p in seed for c in p.chunk_ids}
+        return TopicNotesOut(
             doc=None,
             version=0,
             updated_at=None,
@@ -333,22 +290,22 @@ async def course_notes(db: AsyncSession, user_id: UUID, course_id: UUID) -> Cour
 STALE = "These notes changed in another tab or on another device. Reload to get the latest."
 
 
-async def save_course_notes(
-    db: AsyncSession, user_id: UUID, course_id: UUID, data: CourseNotesIn
-) -> CourseNotesSaved:
+async def save_topic_notes(
+    db: AsyncSession, user_id: UUID, topic_id: UUID, data: TopicNotesIn
+) -> TopicNotesSaved:
     """Replace the doc, if the edits started from its current version (0 for a new doc). A
     stale version gets 409 `version_conflict`, so one tab never overwrites another's edits.
     No event: no other module reacts to the doc."""
     now = utc_now()
     try:
         async with db.begin():
-            await courses.get_course(db, user_id, course_id)
-            row = await _doc(db, user_id, course_id, lock=True)
+            await courses.topic_brief(db, user_id, topic_id)
+            row = await _doc(db, user_id, topic_id, lock=True)
             if (row.version if row else 0) != data.version:
                 raise VersionConflict(STALE)
             if row is None:
-                row = CourseNotes(
-                    user_id=user_id, course_id=course_id, doc=data.doc, version=1, updated_at=now
+                row = TopicNotes(
+                    user_id=user_id, topic_id=topic_id, doc=data.doc, version=1, updated_at=now
                 )
                 db.add(row)
             else:
@@ -356,7 +313,7 @@ async def save_course_notes(
             await db.flush()
     except IntegrityError as e:  # another tab created the doc first
         raise VersionConflict(STALE) from e
-    return CourseNotesSaved(version=row.version, updated_at=now)
+    return TopicNotesSaved(version=row.version, updated_at=now)
 
 
 # The workflow's database work (consumers.py)

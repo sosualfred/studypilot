@@ -1,5 +1,5 @@
-"""Materials routes (API.md 4): materials, topic suggestions, topic coverage, search, topic
-notes and drafts, and the course notes doc."""
+"""Materials routes (API.md 4): materials, topic suggestions, topic coverage, search, notes
+drafts and each topic's notes doc."""
 
 from enum import StrEnum
 from typing import Annotated
@@ -17,9 +17,6 @@ from studypilot.materials import notes, service
 from studypilot.materials.ai_schemas import NoteAsk
 from studypilot.materials.models import AssignmentStatus, MaterialKind
 from studypilot.materials.schemas import (
-    CourseNotesIn,
-    CourseNotesOut,
-    CourseNotesSaved,
     MaterialOut,
     MaterialPatch,
     NoteOut,
@@ -27,7 +24,9 @@ from studypilot.materials.schemas import (
     NoteWithCitationsOut,
     SearchHit,
     TopicCoverageOut,
+    TopicNotesIn,
     TopicNotesOut,
+    TopicNotesSaved,
     TopicSuggestionsOut,
 )
 from studypilot.materials.uploads import MATERIAL_MAX_BYTES
@@ -195,14 +194,6 @@ async def generate_notes(
     return notes.note_out(await notes.request_notes(db, auth.user.id, topic_id, body.detail, ask))
 
 
-@router.get("/topics/{topic_id}/notes")
-async def get_topic_notes(auth: CurrentUser, topic_id: UUID, db: DB) -> TopicNotesOut:
-    """Per detail, the newest request (writing, ready or failed) and the newest ready note, with
-    the passages they cite."""
-    async with db.begin():
-        return await notes.topic_notes(db, auth.user.id, topic_id)
-
-
 @router.get("/notes/{note_id}")
 async def get_note(auth: CurrentUser, note_id: UUID, db: DB) -> NoteWithCitationsOut:
     """A draft (`writing`, `ready` or `failed` with `error_code`) with the passages it cites."""
@@ -210,17 +201,17 @@ async def get_note(auth: CurrentUser, note_id: UUID, db: DB) -> NoteWithCitation
         return await notes.get_note(db, auth.user.id, note_id)
 
 
-@router.get("/courses/{course_id}/notes")
-async def get_course_notes(auth: CurrentUser, course_id: UUID, db: DB) -> CourseNotesOut:
-    """The course's notes doc with the passages its chips cite. Before the first save, `doc` is
-    null, `version` 0, and `seed` has each topic with its newest ready topic note."""
-    return await notes.course_notes(db, auth.user.id, course_id)
+@router.get("/topics/{topic_id}/notes")
+async def get_topic_notes(auth: CurrentUser, topic_id: UUID, db: DB) -> TopicNotesOut:
+    """The topic's notes doc with the passages its chips cite. Before the first save, `doc` is
+    null, `version` 0, and `seed` has the topic's newest ready topic note."""
+    return await notes.topic_doc(db, auth.user.id, topic_id)
 
 
-@router.put("/courses/{course_id}/notes")
-async def put_course_notes(
-    auth: CurrentUser, course_id: UUID, db: DB, body: CourseNotesIn
-) -> CourseNotesSaved:
+@router.put("/topics/{topic_id}/notes")
+async def put_topic_notes(
+    auth: CurrentUser, topic_id: UUID, db: DB, body: TopicNotesIn
+) -> TopicNotesSaved:
     """Save the whole doc. `version` is the one the edits started from (0 for a new doc); 409
     `version_conflict` when the doc has changed since. 422 for a doc over 2 MB."""
-    return await notes.save_course_notes(db, auth.user.id, course_id, body)
+    return await notes.save_topic_notes(db, auth.user.id, topic_id, body)

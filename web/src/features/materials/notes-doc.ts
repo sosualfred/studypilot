@@ -1,9 +1,4 @@
-import {
-  Extension,
-  Node,
-  mergeAttributes,
-  type JSONContent,
-} from "@tiptap/react";
+import { Node, mergeAttributes, type JSONContent } from "@tiptap/react";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Mathematics } from "@tiptap/extension-mathematics";
 import { TableKit } from "@tiptap/extension-table";
@@ -12,17 +7,16 @@ import StarterKit from "@tiptap/starter-kit";
 import type {
   CheckedParagraph,
   Citation,
-  NoteSeed,
   TopicOut,
 } from "@studypilot/api-client";
-import { putCourseNotes } from "@studypilot/api-client";
+import { putTopicNotes } from "@studypilot/api-client";
 import type { Problem } from "@/lib/api";
 import { where } from "./where";
 
 /**
- * The course notes doc (M-25): Tiptap's schema, citation chips, and how drafts and topic notes
- * become doc content. The doc is stored as Tiptap's JSON; the server reads only the chips
- * (`citation` nodes of kind `chunk`) to send their passages.
+ * A topic's notes doc (M-25, one per topic since M-26): Tiptap's schema, citation chips, and how
+ * drafts and topic notes become doc content. The doc is stored as Tiptap's JSON; the server reads
+ * only the chips (`citation` nodes of kind `chunk`) to send their passages.
  */
 
 export type ChipKind = "chunk" | "web";
@@ -65,26 +59,6 @@ export const CitationChip = Node.create({
   },
 });
 
-/** Topic headings carry their topic, so a section knows its topic even when renamed. */
-const TopicHeadings = Extension.create({
-  name: "topicHeadings",
-  addGlobalAttributes: () => [
-    {
-      types: ["heading"],
-      attributes: {
-        topicId: {
-          default: null,
-          parseHTML: (el) => el.getAttribute("data-topic-id"),
-          renderHTML: (attrs) =>
-            attrs.topicId
-              ? { "data-topic-id": attrs.topicId, id: `topic-${attrs.topicId}` }
-              : {},
-        },
-      },
-    },
-  ],
-});
-
 /** A formula to edit: the one clicked (at `pos`), or a new one at the cursor (`pos` null). */
 export type MathEdit = { latex: string; pos: number | null; block: boolean };
 
@@ -101,7 +75,6 @@ export function notesExtensions(onMath: (edit: MathEdit) => void) {
       heading: { levels: [2, 3] },
       link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
     }),
-    TopicHeadings,
     CitationChip,
     Mathematics.configure({
       katexOptions: { throwOnError: false },
@@ -173,56 +146,18 @@ export function draftNodes(
 export const topicTitle = (t: Pick<TopicOut, "name" | "week">) =>
   t.week ? `Week ${t.week}: ${t.name}` : t.name;
 
-export function topicHeading(t: Pick<TopicOut, "id" | "name" | "week">) {
-  return {
-    type: "heading",
-    attrs: { level: 2, topicId: t.id },
-    content: [{ type: "text", text: topicTitle(t) }],
-  };
-}
-
-/** A new doc: each topic's heading and its newest topic note. */
+/** A new note: the topic's newest topic note, or an empty paragraph. */
 export function seedDoc(
   markdown: MarkdownManager,
-  seed: NoteSeed[],
+  seed: CheckedParagraph[],
   citations: Map<string, Citation>,
 ): JSONContent {
-  const content = seed.flatMap((t) => [
-    topicHeading({ id: t.topic_id, name: t.name, week: t.week }),
-    ...(t.paragraphs.length
-      ? draftNodes(markdown, t.paragraphs, citations)
-      : [{ type: "paragraph" }]),
-  ]);
+  const content = draftNodes(markdown, seed, citations);
   return {
     type: "doc",
     content: content.length ? content : [{ type: "paragraph" }],
   };
 }
-
-type Section = { topicId: string | null; from: number; to: number };
-
-/** The doc's topic sections: each level-2 heading up to the next one, in order. */
-export function sections(doc: PMNode): Section[] {
-  const found: Section[] = [{ topicId: null, from: 0, to: doc.content.size }];
-  doc.forEach((node, offset) => {
-    if (node.type.name !== "heading" || node.attrs.level !== 2) return;
-    found[found.length - 1].to = offset;
-    found.push({
-      topicId: (node.attrs.topicId as string | null) ?? null,
-      from: offset,
-      to: doc.content.size,
-    });
-  });
-  return found;
-}
-
-/** The section a position falls in. */
-export const sectionAt = (doc: PMNode, pos: number) =>
-  sections(doc).findLast((s) => s.from <= pos) ?? sections(doc)[0];
-
-/** A topic's section, if the doc has one. */
-export const sectionOf = (doc: PMNode, topicId: string) =>
-  sections(doc).find((s) => s.topicId === topicId) ?? null;
 
 /**
  * Where a draft goes for a cursor at `pos`: after the top-level block the cursor is in, so it
@@ -254,7 +189,7 @@ export type SaveState = "saved" | "unsaved" | "saving" | "failed" | "stale";
  * edits (409 `version_conflict`). Plain closures, not refs: the editor's callbacks call it.
  */
 export function autosaver(
-  courseId: string,
+  topicId: string,
   version: number,
   report: (state: SaveState) => void,
 ) {
@@ -275,8 +210,8 @@ export function autosaver(
     report("saving");
     let wait = SAVE_AFTER_MS;
     try {
-      const { data } = await putCourseNotes({
-        path: { course_id: courseId },
+      const { data } = await putTopicNotes({
+        path: { topic_id: topicId },
         body: { doc: latest.toJSON() as Record<string, unknown>, version },
         throwOnError: true,
       });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Dialog } from "radix-ui";
 import { toast } from "sonner";
@@ -30,16 +30,16 @@ import {
 } from "lucide-react";
 import {
   generateNotesMutation,
-  getCourseNotesOptions,
   getNoteOptions,
+  getTopicNotesOptions,
   listCoursesOptions,
   listTopicsOptions,
 } from "@studypilot/api-client/react-query";
 import type {
   Citation,
-  CourseNotesOut,
   NoteDetail,
   NoteWithCitationsOut,
+  TopicNotesOut,
   TopicOut,
 } from "@studypilot/api-client";
 import { InlineError } from "@/components/inline-error";
@@ -65,10 +65,8 @@ import {
   isWebUrl,
   notesExtensions,
   plainText,
-  sectionAt,
-  sectionOf,
   seedDoc,
-  topicHeading,
+  topicTitle,
   type MathEdit,
   type SaveState,
 } from "./notes-doc";
@@ -86,24 +84,24 @@ const SAVE_LABEL: Record<Exclude<SaveState, "stale">, string> = {
   failed: "Not saved. Trying again.",
 };
 
-/** The course's notes: one doc, edited like any document, that AI drafts are inserted into. */
+/**
+ * The course's notes: one doc per topic, edited like any document, that AI drafts are inserted
+ * into. Separate notes per topic (or week) let practice and tests target one of them, or all.
+ */
 export function CourseNotesPage({
   courseId,
   topicId,
 }: {
   courseId: string;
-  /** Scroll to this topic's section once the doc is open. */
+  /** The topic whose notes are open; the first topic when not given. */
   topicId?: string;
 }) {
+  const navigate = useNavigate();
   const courses = useQuery(listCoursesOptions());
   const topics = useQuery(listTopicsOptions({ path: { course_id: courseId } }));
-  // Loaded once: a refetch would replace the doc under the cursor. Reload asks for it again.
-  const notes = useQuery({
-    ...getCourseNotesOptions({ path: { course_id: courseId } }),
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-  });
   const course = courses.data?.find((c) => c.id === courseId);
+  const list = topics.data ?? [];
+  const topic = list.find((t) => t.id === topicId) ?? list.at(0);
   return (
     <div className="grid gap-6">
       <PageHeader
@@ -118,41 +116,99 @@ export function CourseNotesPage({
           </Link>
         }
         title={course ? `${course.code} notes` : "Notes"}
-        description="One doc for the course. Edit it as you like, and ask the AI to draft a section from your materials, your own notes and the web."
+        description="A note for each topic. Edit it as you like, and ask the AI to draft from your materials, your own notes and the web."
       />
-      {notes.isPending || topics.isPending ? (
+      {topics.isPending ? (
         <LoadingSkeleton rows={6} label="Loading the notes" />
-      ) : notes.isError ? (
+      ) : topics.isError ? (
         <InlineError
-          title="Could not load the notes"
-          error={notes.error}
-          onRetry={() => notes.refetch()}
+          title="Could not load the topics"
+          error={topics.error}
+          onRetry={() => topics.refetch()}
         />
+      ) : !topic ? (
+        <p className="text-sm text-muted-foreground">
+          Each topic has its own note. Add the course&apos;s topics on the{" "}
+          <Link
+            to="/courses/$id"
+            params={{ id: courseId }}
+            className="font-medium text-foreground underline"
+          >
+            course page
+          </Link>{" "}
+          first.
+        </p>
       ) : (
-        <NotesEditor
-          key={notes.dataUpdatedAt}
-          courseId={courseId}
-          data={notes.data}
-          topics={topics.data ?? []}
-          scrollTo={topicId}
-          onReload={() => void notes.refetch()}
-        />
+        <div className="grid gap-4">
+          <div
+            className={cn(
+              "grid grid-cols-[minmax(0,1fr)] gap-1.5 sm:max-w-xl",
+              TAP_SELECT,
+            )}
+          >
+            <Label htmlFor="notes-topic">Topic</Label>
+            <NativeSelect
+              id="notes-topic"
+              className="w-full"
+              value={topic.id}
+              onChange={(e) =>
+                void navigate({
+                  to: "/courses/$id/notes",
+                  params: { id: courseId },
+                  search: { topic: e.target.value },
+                })
+              }
+            >
+              {list.map((t) => (
+                <NativeSelectOption key={t.id} value={t.id}>
+                  {topicTitle(t)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+          <TopicNotes key={topic.id} topic={topic} />
+        </div>
       )}
     </div>
   );
 }
 
+/** One topic's notes, fetched each time they open, so they start from the last saved version. */
+function TopicNotes({ topic }: { topic: TopicOut }) {
+  // Loaded once: a refetch would replace the doc under the cursor. Reload asks for it again.
+  const notes = useQuery({
+    ...getTopicNotesOptions({ path: { topic_id: topic.id } }),
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  if (notes.isPending)
+    return <LoadingSkeleton rows={6} label="Loading the notes" />;
+  if (notes.isError)
+    return (
+      <InlineError
+        title="Could not load the notes"
+        error={notes.error}
+        onRetry={() => notes.refetch()}
+      />
+    );
+  return (
+    <NotesEditor
+      key={notes.dataUpdatedAt}
+      topic={topic}
+      data={notes.data}
+      onReload={() => void notes.refetch()}
+    />
+  );
+}
+
 function NotesEditor({
-  courseId,
+  topic,
   data,
-  topics,
-  scrollTo,
   onReload,
 }: {
-  courseId: string;
-  data: CourseNotesOut;
-  topics: TopicOut[];
-  scrollTo?: string;
+  topic: TopicOut;
+  data: TopicNotesOut;
   onReload: () => void;
 }) {
   // Every passage the doc's chips cite; drafts add theirs as they go in. Read in handlers only.
@@ -165,7 +221,7 @@ function NotesEditor({
   );
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [save] = useState(() =>
-    autosaver(courseId, data.version, setSaveState),
+    autosaver(topic.id, data.version, setSaveState),
   );
   const [math, setMath] = useState<MathEdit | null>(null);
   const editor = useEditor({
@@ -174,20 +230,19 @@ function NotesEditor({
     editorProps: {
       attributes: {
         class: "notes-doc",
-        "aria-label": "Course notes",
+        "aria-label": "Topic notes",
         role: "textbox",
         "aria-multiline": "true",
       },
     },
     onCreate: ({ editor }) => {
       if (!data.doc && editor.markdown)
-        editor
-          .chain()
-          .setContent(seedDoc(editor.markdown, data.seed, citations), {
-            emitUpdate: false,
-          })
-          .setTextSelection(1) // the start, as for a saved doc
-          .run();
+        editor.commands.setContent(
+          seedDoc(editor.markdown, data.seed, citations),
+          { emitUpdate: false },
+        );
+      // At the end, so a draft inserted before the first click goes at the end.
+      editor.commands.setTextSelection(editor.state.doc.content.size);
       save.track(editor.state.doc);
     },
     onUpdate: ({ editor }) => save.changed(editor.state.doc),
@@ -206,19 +261,9 @@ function NotesEditor({
     return () => {
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("beforeunload", onLeave);
-      void save.flush(); // leaving the page within the app
+      void save.flush(); // another topic, or leaving the page within the app
     };
   }, [save]);
-
-  useEffect(() => {
-    if (!editor || !scrollTo) return;
-    const at = sectionOf(editor.state.doc, scrollTo);
-    if (!at) return;
-    editor.commands.setTextSelection(at.from + 1);
-    document
-      .getElementById(`topic-${scrollTo}`)
-      ?.scrollIntoView?.({ block: "start" });
-  }, [editor, scrollTo]);
 
   /** A chip opens its passage in the viewer, or its web page in a new tab. */
   const onClick = (e: React.MouseEvent) => {
@@ -271,7 +316,7 @@ function NotesEditor({
       {panel && (
         <DraftPanel
           editor={editor}
-          topics={topics}
+          topicId={topic.id}
           citations={citations}
           onCite={setCited}
           onClose={() => setPanel(false)}
@@ -527,23 +572,20 @@ function Toolbar({
   );
 }
 
-/** Where a draft goes, and the student's text it was asked about. */
-type Asked = { topicId: string; replace: boolean };
-
 /**
- * Ask for a draft on a topic, then read it before inserting it. It goes at the cursor when the
- * cursor is in that topic's section, at the end of the section otherwise, or under a new
- * heading at the end of the doc. A selection is sent with the request and can be replaced.
+ * Ask for a draft on the open topic, then read it before inserting it. It goes after the block
+ * the cursor is in (the end of the note until the student clicks in it). A selection is sent
+ * with the request and can be replaced.
  */
 function DraftPanel({
   editor,
-  topics,
+  topicId,
   citations,
   onCite,
   onClose,
 }: {
   editor: Editor;
-  topics: TopicOut[];
+  topicId: string;
   citations: Map<string, Citation>;
   onCite: (c: Citation) => void;
   onClose: () => void;
@@ -551,7 +593,6 @@ function DraftPanel({
   const here = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
-      topicId: sectionAt(e.state.doc, e.state.selection.from).topicId,
       // A selected chip or formula has no text to send.
       selected:
         plainText(e.state.doc, e.state.selection.from, e.state.selection.to) !==
@@ -563,14 +604,12 @@ function DraftPanel({
     // On a phone it opens above the doc, out of sight when the toolbar was used further down.
     box.current?.scrollIntoView?.({ block: "nearest" });
   }, []);
-  const [chosen, setChosen] = useState<string | null>(null);
   const [instruction, setInstruction] = useState("");
   const [own, setOwn] = useState("");
   const [detail, setDetail] = useState<NoteDetail>("short");
-  const [asked, setAsked] = useState<Asked | null>(null);
+  // Whether the draft was asked about selected text, which it can then replace.
+  const [replaces, setReplaces] = useState(false);
   const [requestId, setRequestId] = useState<string | null>(null);
-  const topicId =
-    chosen ?? topics.find((t) => t.id === here.topicId)?.id ?? topics[0]?.id;
   const write = useMutation(generateNotesMutation());
   const draft = useQuery({
     ...getNoteOptions({ path: { note_id: requestId ?? "" } }),
@@ -580,21 +619,8 @@ function DraftPanel({
       q.state.data?.note.status === "writing" ? 3000 : false,
   });
 
-  if (topics.length === 0)
-    return (
-      <aside className="grid grid-cols-[minmax(0,1fr)] gap-2 rounded-xl bg-card p-4 text-sm ring-1 ring-foreground/10">
-        <h2 className="font-heading text-base font-semibold">Draft with AI</h2>
-        <p className="text-muted-foreground">
-          Drafts are written per topic. Add the course&apos;s topics on the
-          course page first.
-        </p>
-      </aside>
-    );
-
   const ask = () => {
-    if (!topicId) return;
     const { doc, selection } = editor.state;
-    const section = sectionOf(doc, topicId);
     const selected = plainText(doc, selection.from, selection.to) || undefined;
     write.mutate(
       {
@@ -603,15 +629,13 @@ function DraftPanel({
           detail,
           instruction: instruction || undefined,
           selection: selected,
-          section: section
-            ? plainText(doc, section.from, section.to)
-            : undefined,
+          section: plainText(doc, 0, doc.content.size) || undefined,
           own_content: own || undefined,
         },
       },
       {
         onSuccess: (note) => {
-          setAsked({ topicId, replace: selected !== undefined });
+          setReplaces(selected !== undefined);
           setRequestId(note.id);
         },
       },
@@ -619,29 +643,16 @@ function DraftPanel({
   };
 
   const insert = (data: NoteWithCitationsOut, replace: boolean) => {
-    if (!editor.markdown || !asked) return;
+    if (!editor.markdown) return;
     for (const c of data.citations) citations.set(c.chunk_id, c);
     const nodes = draftNodes(editor.markdown, data.note.paragraphs, citations);
     const { doc, selection } = editor.state;
-    const section = sectionOf(doc, asked.topicId);
     const chain = editor.chain().focus();
     if (replace && !selection.empty) chain.insertContent(nodes);
-    else if (
-      section &&
-      sectionAt(doc, selection.from).topicId === asked.topicId
-    )
-      chain.insertContentAt(afterBlock(doc, selection.to), nodes);
-    else if (section) chain.insertContentAt(section.to, nodes);
-    else {
-      const topic = topics.find((t) => t.id === asked.topicId);
-      chain.insertContentAt(doc.content.size, [
-        ...(topic ? [topicHeading(topic)] : []),
-        ...nodes,
-      ]);
-    }
+    else chain.insertContentAt(afterBlock(doc, selection.to), nodes);
     chain.run();
     setRequestId(null);
-    setAsked(null);
+    setReplaces(false);
   };
 
   const note = draft.data?.note;
@@ -671,21 +682,6 @@ function DraftPanel({
         >
           <XIcon />
         </Button>
-      </div>
-      <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-1.5", TAP_SELECT)}>
-        <Label htmlFor="draft-topic">Topic</Label>
-        <NativeSelect
-          id="draft-topic"
-          className="w-full"
-          value={topicId}
-          onChange={(e) => setChosen(e.target.value)}
-        >
-          {topics.map((t) => (
-            <NativeSelectOption key={t.id} value={t.id}>
-              {t.week ? `Week ${t.week}: ${t.name}` : t.name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
         <Label htmlFor="draft-ask">What should it write?</Label>
@@ -785,13 +781,13 @@ function DraftPanel({
         >
           <DraftText data={draft.data} onCite={onCite} />
           <div className="flex flex-wrap gap-2">
-            {asked?.replace && (
+            {replaces && (
               <Button className={TAP} onClick={() => insert(draft.data, true)}>
                 Replace selection
               </Button>
             )}
             <Button
-              variant={asked?.replace ? "outline" : "default"}
+              variant={replaces ? "outline" : "default"}
               className={TAP}
               onClick={() => insert(draft.data, false)}
             >
@@ -802,7 +798,7 @@ function DraftPanel({
               className={TAP}
               onClick={() => {
                 setRequestId(null);
-                setAsked(null);
+                setReplaces(false);
               }}
             >
               Discard

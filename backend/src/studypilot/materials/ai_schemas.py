@@ -93,7 +93,7 @@ class NoteAsk(BaseModel):
 
     instruction: str | None = Field(default=None, max_length=1000)  # "explain currying"
     selection: str | None = Field(default=None, max_length=20_000)  # text they selected
-    section: str | None = Field(default=None, max_length=20_000)  # the topic's section so far
+    section: str | None = Field(default=None, max_length=20_000)  # the topic's notes so far
     own_content: str | None = Field(default=None, max_length=20_000)  # pasted text or links
 
     @field_validator("*", mode="before")

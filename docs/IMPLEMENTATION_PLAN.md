@@ -1451,6 +1451,41 @@ Notes
   - At 390 px: no horizontal overflow. The toolbar is two rows, with the buttons scrolling sideways.
   - Cost: $0.058 to $0.072 per researched draft. Notes without the web cost $0.011 to $0.032. The notes budget of $2 a month covers about 30 researched drafts.
 
+### M-26 One note per topic (3 h)
+- [x] Done
+
+Added 2026-11-14 at Alfred's request, after M-25: each topic (so each week of the outline) gets its own note instead of a section of one course doc, so a test can cover one topic, one week or the whole course. Read: M-25's notes, `PRD.md` MAT-7, `API.md` 4 (Notes doc rows), `DATA_MODEL.md` 5 (`topic_notes`).
+
+Scope:
+- `topic_notes` (one Tiptap doc per topic) replaces `course_notes`, and migration `0016` splits each course doc at its topic headings.
+- `GET` and `PUT /api/topics/{id}/notes` replace the course's, with the same versions, 409 and 422.
+- `/courses/$id/notes?topic=` opens one topic's note, with a topic picker. Drafts are for the open note's topic.
+
+Acceptance:
+- Each topic has its own doc and version: saving one leaves the others as they were.
+- The dev SOEN 6431 doc moves to its topics with nothing lost.
+- Switching topics saves the open note at once, and a note opened again starts from its last saved version.
+
+Notes
+- Backend:
+  - Migration `0016` creates `topic_notes` (unique per user and topic, cascading from the topic), copies each course doc's sections into it at version 1 and drops `course_notes`. Each heading that carries one of the course's topics starts, or continues, that topic's note and goes, since the note's title is its topic. Text before the first topic heading joins the first note. A heading for a deleted topic stays as a plain heading. A course doc with text and no topic to put it under stops the migration rather than lose it. Downgrade is lossy, as 0015's is. `split` is tested in `tests/unit/test_notes.py`.
+  - `GET /api/topics/{id}/notes` is now the doc, `{doc, version, updated_at, seed, citations}`, where `seed` is the topic's newest ready topic note (the long one if any). It replaces the old list of a topic's drafts, which the web had stopped calling. `GET /api/notes/{id}` reads a draft, as before.
+  - The draft request is unchanged: `section` now carries the whole note's text.
+- Web:
+  - The notes page has a topic picker ("Week 3: Program slicing"); the course header opens the first topic, and each topic's Notes link opens its own note. A course with no topics says to add them first.
+  - A note is fetched each time it opens (`gcTime: 0`). Before, a doc opened again within 5 minutes came from the cache with its old version, so its first save got 409.
+  - Leaving a note (another topic, or another page) saves it at once.
+  - The draft panel lost its topic select and the sections logic. A draft goes after the block the cursor is in, and the cursor starts at the end of the note, so a draft asked for before any click goes at the end.
+  - The topic heading extension went: notes have no topic headings now.
+- Tests: the integration notes tests read drafts through `GET /api/notes/{id}` and check that two topics keep separate docs. The web tests run through the app's router: the seed, chips, the first save, a draft after the cursor's block, a switch that saves at once and fetches the other note, then refetches the first, and a 409.
+- Checked in Chrome on the dev app (SOEN 6431), after migrating the dev database to `0016`:
+  - The course doc became 10 notes: Week 1 (14 blocks, opening with the Lehman's laws draft), Week 2 (5), Week 4 Technical Debt (6) and seven empty ones (an empty paragraph each). The Technical Debt note matched its old section block for block.
+  - The picker lists "Week N: name" in outline order. Picking a topic sets `?topic=` and opens that note.
+  - A line typed in Week 4 saved. Week 3 opened empty. Back in Week 4 the line was there, and removing it saved version 5 with no conflict.
+  - A short draft asked from the empty Week 3 note replaced its empty paragraph and saved version 2. No course passage is tagged with Program slicing, so it came from the web alone (7 web chips, $0.067).
+  - At 390 px: no horizontal overflow. The picker fills the width and truncates long topic names.
+- For M-11: `POST /api/tests` already takes `topic_ids`, so a topic's test is its ID, a week's is its topics' IDs, and the whole course is all of them. Put "Practice this topic" on each note and the week and course choices on the course page.
+
 ### M-11 Tests, attempts and the hint ladder (8 h)
 - [ ] Done
 

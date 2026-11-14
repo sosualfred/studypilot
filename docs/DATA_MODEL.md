@@ -357,19 +357,21 @@ notes -- MVP (M-08): one row per request; the newest ready one of each detail is
   created_at, updated_at
   index (topic_id, created_at)
 
-course_notes -- MVP (M-25): one notes doc per course, edited by the student
+topic_notes -- MVP (M-25, M-26): one notes doc per topic, edited by the student
   id uuid pk
   user_id uuid fk users
-  course_id uuid fk courses on delete cascade
+  topic_id uuid fk topics on delete cascade
   doc jsonb not null                                          -- Tiptap's JSON; `citation` nodes point at chunks or web pages
   version int not null                                        -- 1 on the first save, then one more per save
   created_at, updated_at
-  unique (user_id, course_id)
+  unique (user_id, topic_id)
 ```
 
 M-08 deviation: no `version` or `ai_run_id`. Rows order by `created_at`, and the run is in `ai_runs` under the notes workflow's ID.
 
-M-25: `body` paragraphs also carry `links` (`{url, title}` of pages the run searched or fetched) and `from_student`, so `chunk_ids` may be empty. `course_notes.doc` is the one free-form JSON column: it is the student's document, and the API checks only that it is a Tiptap `doc` under 2 MB. A `citation` node is `{type: "citation", attrs: {kind: "chunk" or "web", ref: chunk ID or URL, title}}`.
+M-25: `body` paragraphs also carry `links` (`{url, title}` of pages the run searched or fetched) and `from_student`, so `chunk_ids` may be empty. `topic_notes.doc` is the one free-form JSON column: it is the student's document, and the API checks only that it is a Tiptap `doc` under 2 MB. A `citation` node is `{type: "citation", attrs: {kind: "chunk" or "web", ref: chunk ID or URL, title}}`.
+
+M-26: `topic_notes` replaced M-25's `course_notes` (one doc per course, a section per topic), so a topic or a week can be practiced on its own. Migration `0016` split each course doc at its topic headings into one row per topic at version 1. The headings went, since a note's title is its topic. Text before the first topic heading joined the first section, and a heading for a deleted topic stayed as a plain heading.
 
 ## 6. Practice (module `practice`)
 

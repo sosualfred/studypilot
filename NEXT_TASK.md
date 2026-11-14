@@ -1,14 +1,17 @@
 # Next task: M-11 Tests, attempts and the hint ladder (8 h)
 
-Hand-off written 2026-11-14, after M-25 (Alfred asked for it between M-10 and M-11). Every finished task overwrites this file. Read it first, then the M-11 section of `docs/IMPLEMENTATION_PLAN.md` and the M-10 and M-25 progress notes.
+Hand-off written 2026-11-14, after M-26 (one note per topic; Alfred asked for M-25 and M-26 between M-10 and M-11). Every finished task overwrites this file. Read it first, then the M-11 section of `docs/IMPLEMENTATION_PLAN.md` and the M-10, M-25 and M-26 progress notes.
 
 ## Where things stand
 
+- M-26 is done: each topic has its own notes doc (`topic_notes`), so a test can cover a topic, a week or the whole course.
+  - `/courses/$id/notes?topic=` opens one topic's note, with a topic picker. The course header opens the first topic; each topic's Notes link opens its own.
+  - `GET` and `PUT /api/topics/{id}/notes` are the doc (they replaced the course's routes and the old list of a topic's drafts).
 - M-25 is done, in two commits: part 1, the backend (`c418e16`), and part 2, the web and the v3 prompt.
-  - Each course's notes are one Tiptap doc at `/courses/$id/notes`, linked from the course header and from each topic. The topic Notes folds are gone.
+  - Tiptap notes docs, autosaved by version; the topic Notes folds are gone.
   - Drafts come from the course's materials first, then the student's own content, then Anthropic web search. A draft is a suggestion the student inserts.
   - A researched draft costs $0.06 to $0.07, so the $2 notes budget covers about 30 a month. Raise `budgets.feature_usd.notes` in `config/models.yaml` if Alfred finds that tight (his call).
-  - Dev data: migration `0015` (`course_notes`, `notes.ask`) is applied. SOEN 6431 has a notes doc at version 2, with an inserted Lehman's laws draft.
+  - Dev data: migrations `0015` and `0016` are applied. SOEN 6431's course doc became its 10 topics' notes (Week 1 opens with the Lehman's laws draft). The M-26 check left Week 3 (Program slicing) with a web-only draft at version 2, and Week 4 Technical Debt at version 5 with its original text.
 - Nothing runs from the last session. It stopped the `just dev` it had started. Alfred starts his own.
 - Branch `phase-0`. M-10 is four commits: the OpenAI provider (`c73c548`), part 1 tables and the novelty gate (`0949ec1`), part 2 the pipeline, API and eval (`0a2df24`), and a closing commit with Anthropic-only mode, the v2 verifier prompts, the `trivial` rule, the eval runs and these notes.
 - M-10's box stays unticked, as P0-16's does: the `question_pipeline` eval has not run on real gold items (Alfred's past midterms). Everything else is done and checked live.
@@ -20,6 +23,7 @@ Hand-off written 2026-11-14, after M-25 (Alfred asked for it between M-10 and M-
 ## M-11 in short
 
 - Scope: test assembly (weak areas, topics, focus, interleaving), attempts with a first answer, "I'm stuck", confidence, hints L1 to L4 with gating, submit and solution access rules, and the practice UI (KaTeX, Shiki, hint ladder, timer off by default).
+- What Alfred asked for with M-26: tests on one topic, one week or the whole course. `POST /api/tests` already takes `topic_ids`: a topic's ID, a week's topics (`topics.week`), or all of the course's. Put "Practice this topic" on each note page (`features/materials/course-notes.tsx`) and the week and course choices on the course page.
 - Acceptance:
   - A hint before an attempt gets 409 `attempt_required`; skipping a level gets 409 `hint_sequence`.
   - A weak-areas quiz has at least 60% of items on the 3 lowest-mastery topics.

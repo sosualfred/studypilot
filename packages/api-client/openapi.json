@@ -2571,50 +2571,6 @@
         }
       }
     },
-    "/api/topics/{topic_id}/notes": {
-      "get": {
-        "tags": [
-          "materials"
-        ],
-        "summary": "Get Topic Notes",
-        "description": "Per detail, the newest request (writing, ready or failed) and the newest ready note, with\nthe passages they cite.",
-        "operationId": "get_topic_notes",
-        "parameters": [
-          {
-            "name": "topic_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Topic Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TopicNotesOut"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "RFC 9457 problem details",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/notes/{note_id}": {
       "get": {
         "tags": [
@@ -2659,23 +2615,23 @@
         }
       }
     },
-    "/api/courses/{course_id}/notes": {
+    "/api/topics/{topic_id}/notes": {
       "get": {
         "tags": [
           "materials"
         ],
-        "summary": "Get Course Notes",
-        "description": "The course's notes doc with the passages its chips cite. Before the first save, `doc` is\nnull, `version` 0, and `seed` has each topic with its newest ready topic note.",
-        "operationId": "get_course_notes",
+        "summary": "Get Topic Notes",
+        "description": "The topic's notes doc with the passages its chips cite. Before the first save, `doc` is\nnull, `version` 0, and `seed` has the topic's newest ready topic note.",
+        "operationId": "get_topic_notes",
         "parameters": [
           {
-            "name": "course_id",
+            "name": "topic_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Course Id"
+              "title": "Topic Id"
             }
           }
         ],
@@ -2685,7 +2641,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CourseNotesOut"
+                  "$ref": "#/components/schemas/TopicNotesOut"
                 }
               }
             }
@@ -2706,18 +2662,18 @@
         "tags": [
           "materials"
         ],
-        "summary": "Put Course Notes",
+        "summary": "Put Topic Notes",
         "description": "Save the whole doc. `version` is the one the edits started from (0 for a new doc); 409\n`version_conflict` when the doc has changed since. 422 for a doc over 2 MB.",
-        "operationId": "put_course_notes",
+        "operationId": "put_topic_notes",
         "parameters": [
           {
-            "name": "course_id",
+            "name": "topic_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Course Id"
+              "title": "Topic Id"
             }
           }
         ],
@@ -2726,7 +2682,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CourseNotesIn"
+                "$ref": "#/components/schemas/TopicNotesIn"
               }
             }
           }
@@ -2737,7 +2693,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CourseNotesSaved"
+                  "$ref": "#/components/schemas/TopicNotesSaved"
                 }
               }
             }
@@ -4928,101 +4884,6 @@
         ],
         "title": "CourseIn"
       },
-      "CourseNotesIn": {
-        "properties": {
-          "doc": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Doc"
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Version"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "doc",
-          "version"
-        ],
-        "title": "CourseNotesIn"
-      },
-      "CourseNotesOut": {
-        "properties": {
-          "doc": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Doc"
-          },
-          "version": {
-            "type": "integer",
-            "title": "Version"
-          },
-          "updated_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated At"
-          },
-          "seed": {
-            "items": {
-              "$ref": "#/components/schemas/NoteSeed"
-            },
-            "type": "array",
-            "title": "Seed"
-          },
-          "citations": {
-            "items": {
-              "$ref": "#/components/schemas/Citation"
-            },
-            "type": "array",
-            "title": "Citations"
-          }
-        },
-        "type": "object",
-        "required": [
-          "doc",
-          "version",
-          "updated_at",
-          "seed",
-          "citations"
-        ],
-        "title": "CourseNotesOut"
-      },
-      "CourseNotesSaved": {
-        "properties": {
-          "version": {
-            "type": "integer",
-            "title": "Version"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Updated At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "version",
-          "updated_at"
-        ],
-        "title": "CourseNotesSaved"
-      },
       "CourseOut": {
         "properties": {
           "id": {
@@ -6148,46 +6009,6 @@
           "created_at"
         ],
         "title": "NoteOut"
-      },
-      "NoteSeed": {
-        "properties": {
-          "topic_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Topic Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "week": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Week"
-          },
-          "paragraphs": {
-            "items": {
-              "$ref": "#/components/schemas/CheckedParagraph"
-            },
-            "type": "array",
-            "title": "Paragraphs"
-          }
-        },
-        "type": "object",
-        "required": [
-          "topic_id",
-          "name",
-          "week",
-          "paragraphs"
-        ],
-        "title": "NoteSeed",
-        "description": "A topic's section for a new doc: its heading and its newest ready note's paragraphs."
       },
       "NoteStatus": {
         "type": "string",
@@ -8243,14 +8064,63 @@
         ],
         "title": "TopicIn"
       },
+      "TopicNotesIn": {
+        "properties": {
+          "doc": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Doc"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "doc",
+          "version"
+        ],
+        "title": "TopicNotesIn"
+      },
       "TopicNotesOut": {
         "properties": {
-          "notes": {
+          "doc": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "seed": {
             "items": {
-              "$ref": "#/components/schemas/NoteOut"
+              "$ref": "#/components/schemas/CheckedParagraph"
             },
             "type": "array",
-            "title": "Notes"
+            "title": "Seed"
           },
           "citations": {
             "items": {
@@ -8262,10 +8132,32 @@
         },
         "type": "object",
         "required": [
-          "notes",
+          "doc",
+          "version",
+          "updated_at",
+          "seed",
           "citations"
         ],
         "title": "TopicNotesOut"
+      },
+      "TopicNotesSaved": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "updated_at"
+        ],
+        "title": "TopicNotesSaved"
       },
       "TopicOut": {
         "properties": {
