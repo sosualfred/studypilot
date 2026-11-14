@@ -41,7 +41,9 @@ async def check_novelty(job: QuestionJob, cand: Candidate, vector: list[float]) 
 
 @DBOS.step()
 async def cited_passages(job: QuestionJob, cand: Candidate) -> str:
-    return await materials.numbered_passages(job.user_id, cand.chunk_ids)
+    """The passages the candidate cites, and the student's notes when it relies on them."""
+    passages = await materials.numbered_passages(job.user_id, cand.chunk_ids)
+    return questions.sources_text(passages, job.notes if cand.notes else "")
 
 
 @DBOS.step()  # DBOS records step outputs, not inputs, so passing the question costs nothing

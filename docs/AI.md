@@ -185,8 +185,8 @@ DBOS steps called outside a workflow run as plain functions, so the API process 
 | topic_tagger | materials | fast | Up to 20 chunks plus the topic list | ChunkTagBatch | none | MVP |
 | note_writer | materials | strong | Topic, retrieved chunks, the student's request and content (M-25), ConventionNotes, style | NoteDraft | Anthropic web search (3) and fetch (2), M-25 | MVP |
 | flashcard_maker | learning | fast | Topic and chunks | FlashcardBatch | none | MVP |
-| question_generator | practice | strong | Topic(s), format, difficulty, chunks, ConventionNotes, avoid list, do-not-reuse examples | QuestionDraft | none | MVP |
-| blind_solver | practice | verifier | Item without key, cited chunks | BlindSolution | none | MVP |
+| question_generator | practice | strong | Topic(s), format, difficulty, chunks, the student's notes on the topic (M-27), ConventionNotes, avoid list, do-not-reuse examples | QuestionDraft | none | MVP |
+| blind_solver | practice | verifier | Item without key, cited chunks, and the student's notes when it cites them | BlindSolution | none | MVP |
 | key_checker | practice | verifier | Item, key and the blind solution (non-objective formats) | KeyCheck | none | MVP |
 | short_answer_grader | practice | strong | Item, rubric points, answer, ConventionNotes | ShortAnswerJudgment | none | MVP |
 | dispute_resolver | practice | strong (expert for math) | Item, key, attempt, claim, cited official text | DisputeResolution | none | MVP |
@@ -506,6 +506,7 @@ Implementation (M-10, `practice/questions.py` and `practice/consumers.py`):
 5. `blind_solver` (verifier role, effort medium) sees the question with lettered options and only the passages it cites.
 6. Code compares mcq, multi, tf, and math with a single number on both sides (1% relative tolerance). Otherwise `key_checker` judges. A different answer (`disagreed`) blocks the question, and so does every issue code either verifier raises except `trivial`, which is recorded only: the eval saw verifiers call correct recall questions trivial for restating a slide.
 7. A blocked draft is regenerated once, told why, with its stem listed as a setup not to reuse. A second blocked draft is stored `quarantined` with `QuestionQuarantined`; a passing draft is stored `active`, `verified_by = verifier`, with `QuestionReady`. Dropped drafts are not stored, but `verification.earlier` keeps their reasons. A request runs at most three drafts and two verifications.
+8. The student's notes are a source too (M-27). The topic's notes doc, as text (`materials.service.topic_note_text`: blocks, list items and table rows a line each, formulas as LaTeX, chips dropped, 20,000 characters at most; before the doc's first save, its seed), follows the passages as an untrusted `student_notes` block. A topic with notes and no tagged passage can get questions. The draft sets `from_notes` when it relies on them, and a draft citing only the notes is valid. The verifiers see the notes only when the question cites them. The prompts (generator v2, verifiers v3) say the passages win where the notes differ, and that a question resting on a wrong claim in the notes is `unsupported_by_source`. The question keeps the text it saw in `source_note_text`.
 
 ### 7.6 Grading (MVP and V1)
 - Objective formats: deterministic (`ALGORITHMS.md` section 11).

@@ -1,8 +1,9 @@
 """Generated questions (M-10, AI.md 7.5, PRA-1 to PRA-6). question_generator writes a question and
-its key from a topic's passages; code checks the draft and the novelty gate; blind_solver answers
-it without the key, on another provider; code compares the answers, or key_checker does for
-short answers. A disagreement regenerates once, then quarantines. Retrieval runs in the API process
-when the user asks, as for notes; the workflow is in consumers.py."""
+its key from a topic's passages and the student's notes on it (M-27); code checks the draft and
+the novelty gate; blind_solver answers it without the key, on another provider; code compares the
+answers, or key_checker does for short answers. A disagreement regenerates once, then
+quarantines. Retrieval runs in the API process when the user asks, as for notes; the workflow is
+in consumers.py."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -85,6 +86,7 @@ class QuestionJob:
     chunk_ids: list[UUID]
     examples: list[int]  # the passages from worked examples and past exams, by number
     passages: str  # numbered, as the prompt shows them
+    notes: str = ""  # the student's notes on the topic, as text (M-27)
 
 
 @dataclass(frozen=True)
@@ -97,6 +99,7 @@ class Candidate:
     signature: str  # normalized
     text: str  # the stem and options: what the gate embeds and hashes
     text_hash: str
+    notes: bool = False  # it cites the student's notes too, or only them
 
 
 # Prompts and checks (pure)
@@ -108,8 +111,15 @@ def question_text(item: QuestionItem) -> str:
     return "\n".join([item.stem_md, *options])
 
 
+def sources_text(passages: str, notes: str) -> str:
+    """The numbered passages, then the student's notes, each as data; either may be missing."""
+    block = "The student's notes on this topic\n" + untrusted("student_notes", notes)
+    return "\n\n".join(filter(None, [passages, block if notes else ""]))
+
+
 def question_prompt(job: QuestionJob, avoid: Sequence[str], rejected: Sequence[str]) -> str:
-    """The topic and the request, setups not to reuse, then the numbered passages."""
+    """The topic and the request, setups not to reuse, then the numbered passages and the
+    student's notes."""
     topic = job.topic
     lines = [f"Topic: {topic.name}" + (f" (week {topic.week})" if topic.week else "")]
     if topic.description:
@@ -138,7 +148,7 @@ def question_prompt(job: QuestionJob, avoid: Sequence[str], rejected: Sequence[s
     if avoid:
         setups = "\n\n".join(f"- {a}" for a in avoid)
         parts.append("Setups not to reuse\n" + untrusted("setups", setups))
-    return "\n\n".join([*parts, job.passages])
+    return "\n\n".join([*parts, sources_text(job.passages, job.notes)])
 
 
 def rubric_points(rubric: Sequence[str], points: Decimal) -> list[RubricPoint]:
@@ -153,10 +163,11 @@ def rubric_points(rubric: Sequence[str], points: Decimal) -> list[RubricPoint]:
 
 def candidate(draft: QuestionDraft, job: QuestionJob) -> Candidate | None:
     """The draft in the forms stored, or None when it is not the format asked for, cites no
-    passage it was given, or has a short answer with no rubric. Citations to passages it was not
-    given are dropped; em dashes go when the style says so."""
+    source it was given (a passage, or the student's notes), or has a short answer with no rubric.
+    Citations to sources it was not given are dropped; em dashes go when the style says so."""
     sources = list(dict.fromkeys(n for n in draft.sources if 1 <= n <= len(job.chunk_ids)))
-    if draft.format != job.format or not sources:
+    notes = draft.from_notes and bool(job.notes)
+    if draft.format != job.format or not (sources or notes):
         return None
 
     def clean(text: str) -> str:
@@ -190,11 +201,12 @@ def candidate(draft: QuestionDraft, job: QuestionJob) -> Candidate | None:
         novelty.signature_key(draft.structural_signature),
         text,
         novelty.mask_hash(text),
+        notes,
     )
 
 
 def solver_prompt(fmt: QuestionFormat, cand: Candidate, passages: str) -> str:
-    """The question without its key, then the passages it cites."""
+    """The question without its key, then the sources it cites."""
     question = untrusted("question", question_text(cand.item))
     return "\n\n".join([f"Format: {FORMAT_NAMES[fmt]}", f"Question\n{question}", passages])
 
@@ -202,7 +214,7 @@ def solver_prompt(fmt: QuestionFormat, cand: Candidate, passages: str) -> str:
 def checker_prompt(
     fmt: QuestionFormat, cand: Candidate, solution: BlindSolution, passages: str
 ) -> str:
-    """The question, its key, the blind answer, then the passages it cites."""
+    """The question, its key, the blind answer, then the sources it cites."""
     key = cand.key
     lines = [f"Answer: {a}" for a in (key.numeric_answer, key.reference_answer_md) if a]
     lines += [f"Rubric point {p.id}: {p.description}" for p in key.rubric_points]
@@ -256,12 +268,14 @@ async def request_question(
     db: AsyncSession, user_id: UUID, topic_id: UUID, fmt: QuestionFormat, difficulty: Difficulty
 ) -> QuestionRequest:
     """Retrieve the topic's passages, then save the request and emit QuestionRequested. 404 for
-    a topic that is not the user's; 409 when none of the course's indexed materials covers it."""
+    a topic that is not the user's; 409 when neither the course's indexed materials nor the
+    student's notes cover it."""
     async with db.begin():
         course_id, _, hits = await materials.topic_passages(db, user_id, topic_id, PASSAGES)
-        if not hits:
+        if not hits and not await materials.topic_note_text(db, user_id, topic_id):
             raise Conflict(
-                "Questions are written from your materials, and none covers this topic yet."
+                "Questions are written from your materials and your notes, and neither covers "
+                "this topic yet."
             )
         row = QuestionRequest(
             user_id=user_id,
@@ -305,6 +319,7 @@ async def claim(request_id: UUID, user_id: UUID) -> QuestionJob | None:
             return None
         style = await auth.style_settings(db, user_id)
         examples = await materials.example_chunks(db, user_id, row.chunk_ids)
+        notes = await materials.topic_note_text(db, user_id, row.topic_id)
     passages = await materials.numbered_passages(user_id, row.chunk_ids)
     return QuestionJob(
         row.id,
@@ -318,6 +333,7 @@ async def claim(request_id: UUID, user_id: UUID) -> QuestionJob | None:
         list(row.chunk_ids),
         [n for n, c in enumerate(row.chunk_ids, start=1) if c in examples],
         passages,
+        notes,
     )
 
 
@@ -390,6 +406,7 @@ async def save(job: QuestionJob, done: Verified) -> UUID | None:
             verified_by=VerifiedBy.verifier if passed else None,
             difficulty_rating=RATING[job.difficulty],
             source_chunk_ids=done.cand.chunk_ids,
+            source_note_text=job.notes if done.cand.notes else None,
         )
         db.add(question)
         await db.flush()

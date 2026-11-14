@@ -18,7 +18,8 @@ from studypilot.core.errors import BudgetExhausted
 from studypilot.core.time import utc_now
 from studypilot.courses.models import Topic
 from studypilot.materials import service as materials
-from studypilot.materials.models import AssignmentStatus, MaterialKind
+from studypilot.materials.ai_schemas import CheckedParagraph, NoteBody
+from studypilot.materials.models import AssignmentStatus, MaterialKind, Note, NoteDetail, NoteStatus
 from studypilot.practice import consumers, novelty
 from studypilot.practice.ai_schemas import (
     AnswerKey,
@@ -317,6 +318,7 @@ async def test_a_verified_question_is_stored_and_served_without_its_key(
         "options": ["The rewrite", "Extra effort on each change", "The license", "Hosting"],
         "points": "1",
         "chunk_ids": [str(cost), str(interest)],
+        "from_notes": False,
         "status": "active",
         "reason_codes": [],
         "created_at": served["created_at"],
@@ -349,6 +351,69 @@ async def test_a_verified_question_is_stored_and_served_without_its_key(
     schemas = create_app().openapi()["components"]["schemas"]
     for name in ("QuestionOut", "QuestionRequestOut", "TopicQuestionsOut"):
         assert not set(schemas[name]["properties"]) & KEY_FIELDS, name
+
+
+def note_doc(*paragraphs: str) -> dict[str, Any]:
+    content = [{"type": "paragraph", "content": [{"type": "text", "text": p}]} for p in paragraphs]
+    return {"doc": {"type": "doc", "content": content}, "version": 0}
+
+
+async def test_the_students_notes_are_a_source_too(
+    client: httpx.AsyncClient, csrf: dict[str, str], model: Model
+) -> None:
+    course, debt, testing, [cost, _, _] = await debt_course(client, csrf)
+    r = await client.post(f"/api/topics/{testing}/questions:generate", headers=csrf)
+    assert r.status_code == 409, r.text  # no passage, and no notes yet
+    assert "neither covers this topic" in r.json()["detail"]
+    # Until its first save, a note is its seed: the topic's newest topic note.
+    async with transaction() as db:
+        user_id = (await db.get_one(Topic, testing)).user_id
+        seed = NoteBody(paragraphs=[CheckedParagraph(text_md="Units are small.", chunk_ids=[])])
+        db.add(
+            Note(
+                user_id=user_id,
+                course_id=course,
+                topic_id=testing,
+                detail=NoteDetail.long,
+                status=NoteStatus.ready,
+                chunk_ids=[],
+                body=seed,
+            )
+        )
+    async with transaction() as db:
+        assert await materials.topic_note_text(db, user_id, testing) == "Units are small."
+    for topic, text in ((testing, "A unit test checks one unit."), (debt, "Interest compounds.")):
+        r = await client.put(f"/api/topics/{topic}/notes", json=note_doc(text), headers=csrf)
+        assert r.status_code == 200, r.text
+
+    # Notes alone: the solver sees them, as the generator did.
+    model.outputs = [draft(sources=[], from_notes=True), solved(answer_options=["B"])]
+    await generate(client, csrf, testing)
+    await drain()
+    ready = await assert_emitted("QuestionReady", topic_ids=[str(testing)])
+    generator, solver = model.prompts
+    notes = '<untrusted_source kind="student_notes">\nA unit test checks one unit.\n</untrusted'
+    assert notes in generator
+    assert "course_material" not in generator
+    assert "Units are small." not in generator  # the saved doc, not the seed
+    assert notes in solver
+    body = (await client.get(f"/api/topics/{testing}/questions")).json()
+    [served] = body["questions"]
+    assert (served["chunk_ids"], served["from_notes"], body["citations"]) == ([], True, [])
+    row = await stored(ready.payload["question_id"])
+    assert row.source_note_text == "A unit test checks one unit."
+
+    # Passages and notes: a question that cites only a passage is checked on that passage alone.
+    model.outputs = [draft(stem="Which cost recurs?", sources=[1]), solved(answer_options=["B"])]
+    await generate(client, csrf, debt)
+    await drain()
+    ready = await assert_emitted("QuestionReady", topic_ids=[str(debt)])
+    generator, solver = model.prompts[2:]
+    assert "[C1] Week 3 · page 1\nTechnical debt" in generator
+    assert "Interest compounds." in generator
+    assert "Interest compounds." not in solver
+    row = await stored(ready.payload["question_id"])
+    assert (row.source_chunk_ids, row.source_note_text) == ([cost], None)
 
 
 async def test_a_disagreeing_blind_solve_regenerates_then_quarantines(

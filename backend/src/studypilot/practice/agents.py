@@ -8,20 +8,20 @@ question_generator = define_agent(
     "question_generator",
     output_type=QuestionDraft,
     deps_type=type(None),
-    prompt="practice/prompts/question_generator.v1.md",
+    prompt="practice/prompts/question_generator.v2.md",
     durable=True,
 )
 blind_solver = define_agent(
     "blind_solver",
     output_type=BlindSolution,
     deps_type=type(None),
-    prompt="practice/prompts/blind_solver.v2.md",
+    prompt="practice/prompts/blind_solver.v3.md",
     durable=True,
 )
 key_checker = define_agent(
     "key_checker",
     output_type=KeyCheck,
     deps_type=type(None),
-    prompt="practice/prompts/key_checker.v2.md",
+    prompt="practice/prompts/key_checker.v3.md",
     durable=True,
 )

@@ -69,6 +69,9 @@ class QuestionDraft(BaseModel):
     sources: list[int] = Field(
         description="The passages the question and answer rely on, by number: 3 for [C3]."
     )
+    from_notes: bool = Field(
+        default=False, description="True when the question or answer relies on the student's notes."
+    )
     structural_signature: str = Field(
         description="givens:<kinds of data given>|unknown:<what is asked>|method:<technique>"
     )

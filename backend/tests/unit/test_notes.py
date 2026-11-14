@@ -24,6 +24,7 @@ from studypilot.courses.service import TopicBrief
 from studypilot.materials.ai_schemas import NoteAsk, NoteDraft, NoteParagraph, WebLink
 from studypilot.materials.models import NoteDetail
 from studypilot.materials.notes import checked, doc_chunk_ids, note_prompt, words
+from studypilot.materials.service import doc_text
 from studypilot.materials.service import topic_query as query
 from studypilot.materials.tagging import ChunkText
 
@@ -322,3 +323,45 @@ def test_a_course_doc_splits_into_one_note_per_topic() -> None:
     assert migration.split([], []) == {}
     with pytest.raises(IndexError):  # nowhere to keep it, so the migration stops
         migration.split([para("Mine.")], [])
+
+
+def text(value: str) -> dict[str, Any]:
+    return {"type": "text", "text": value}
+
+
+def block(kind: str, *content: dict[str, Any]) -> dict[str, Any]:
+    return {"type": kind, "content": list(content)}
+
+
+def test_a_notes_doc_reads_as_text_for_questions() -> None:
+    chip = {"type": "citation", "attrs": {"kind": "web", "ref": "https://a.b", "label": "a.b"}}
+    doc = block(
+        "doc",
+        block("heading", text("Interest")),
+        block(
+            "paragraph",
+            {**text("Rework costs "), "marks": [{"type": "bold"}]},
+            {"type": "inlineMath", "attrs": {"latex": "r n"}},
+            text(" a sprint."),
+            chip,
+        ),
+        {"type": "paragraph"},
+        block(
+            "bulletList",
+            block("listItem", block("paragraph", text("Deliberate"))),
+            block("listItem", block("paragraph", text("One"), {"type": "hardBreak"}, text("two"))),
+            block("listItem", {"type": "paragraph"}),
+        ),
+        {"type": "blockMath", "attrs": {"latex": "D = P + I"}},
+        block(
+            "table",
+            block("tableRow", *(block("tableHeader", block("paragraph", text(h))) for h in "AB")),
+            block("tableRow", block("tableCell", {"type": "paragraph"}), block("tableCell")),
+        ),
+        block("codeBlock", text("def f():\n    return 1")),
+    )
+    assert doc_text(doc) == (
+        "Interest\n\nRework costs $r n$ a sprint.\n\n- Deliberate\n- One\ntwo\n\n"
+        "$$D = P + I$$\n\nA | B\n | \n\ndef f():\n    return 1"
+    )
+    assert doc_text(block("doc", {"type": "paragraph"})) == ""

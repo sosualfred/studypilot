@@ -247,21 +247,6 @@ async def _doc(
     return await db.scalar(query.with_for_update() if lock else query)
 
 
-async def _seed(db: AsyncSession, user_id: UUID, topic_id: UUID) -> list[CheckedParagraph]:
-    """The topic's newest ready topic note, the long one if any: what a new doc starts from.
-    Drafts made from a doc are left out; the student may not have kept them."""
-    rows = await db.scalars(
-        select(Note)
-        .where(Note.user_id == user_id, Note.topic_id == topic_id, Note.status == NoteStatus.ready)
-        .order_by(Note.created_at.desc(), Note.id.desc())
-    )
-    mine = [r for r in rows if r.ask is None]
-    best = next((r for r in mine if r.detail == NoteDetail.long), next(iter(mine), None))
-    found = best.body.paragraphs if best and best.body else []
-    # Notes from before M-25 can repeat passage numbers in the text.
-    return [p.model_copy(update={"text_md": no_cite_marks(p.text_md)}) for p in found]
-
-
 async def topic_doc(db: AsyncSession, user_id: UUID, topic_id: UUID) -> TopicNotesOut:
     """The topic's notes doc with the passages it cites; before its first save, the seed to start
     it from. 404 for a topic that is not the user's, or whose course is archived."""
@@ -276,7 +261,7 @@ async def topic_doc(db: AsyncSession, user_id: UUID, topic_id: UUID) -> TopicNot
                 seed=[],
                 citations=await service.citations(db, user_id, doc_chunk_ids(row.doc)),
             )
-        seed = await _seed(db, user_id, topic_id)
+        seed = await service.note_seed(db, user_id, topic_id)
         cited = {c for p in seed for c in p.chunk_ids}
         return TopicNotesOut(
             doc=None,

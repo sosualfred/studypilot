@@ -42,7 +42,8 @@ class QuestionOut(BaseModel):
     stem_md: str
     options: list[str] | None  # mcq and multi, in order
     points: Decimal
-    chunk_ids: list[UUID]  # its sources, listed in `citations`
+    chunk_ids: list[UUID]  # the passages it cites, listed in `citations`
+    from_notes: bool  # it cites the student's notes on its topic (M-27)
     status: QuestionStatus
     reason_codes: list[str]  # why it is quarantined; empty otherwise
     created_at: datetime

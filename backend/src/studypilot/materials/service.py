@@ -4,7 +4,7 @@ consumers.py."""
 
 import asyncio
 from collections import Counter
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
@@ -18,6 +18,7 @@ from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studypilot.ai.embeddings import embed_query
+from studypilot.ai.guardrails import no_cite_marks
 from studypilot.ai.run import failure_detail, run_structured
 from studypilot.capture.uploads import reencode_image
 from studypilot.core.errors import (
@@ -35,7 +36,7 @@ from studypilot.courses.service import TopicBrief
 from studypilot.events import emit, new_event
 from studypilot.materials import tagging
 from studypilot.materials.agents import topic_proposer
-from studypilot.materials.ai_schemas import ProposedTopic
+from studypilot.materials.ai_schemas import CheckedParagraph, ProposedTopic
 from studypilot.materials.events import AssignmentSubmitted, MaterialUploaded
 from studypilot.materials.models import (
     AssignmentStatus,
@@ -45,6 +46,10 @@ from studypilot.materials.models import (
     Material,
     MaterialKind,
     MaterialStatus,
+    Note,
+    NoteDetail,
+    NoteStatus,
+    TopicNotes,
 )
 from studypilot.materials.schemas import (
     Citation,
@@ -458,9 +463,63 @@ async def topic_passages(
 
 
 async def numbered_passages(user_id: UUID, chunk_ids: Sequence[UUID]) -> str:
-    """The chunks as numbered data for a prompt, [C1] first. Chunks never change, so a replay
-    builds the same prompt; one removed since is blank, which keeps the numbering."""
+    """The chunks as numbered data for a prompt, [C1] first; nothing for none. Chunks never
+    change, so a replay builds the same prompt; one removed since is blank, which keeps the
+    numbering."""
+    if not chunk_ids:
+        return ""
     return tagging.passage_block(await tagging.chunk_texts(user_id, chunk_ids))
+
+
+NOTE_CHARS = 20_000  # as for a draft's `section`
+JOIN = {"doc": "\n\n", "paragraph": "", "heading": "", "codeBlock": "", "tableRow": " | "}
+
+
+def doc_text(node: Mapping[str, Any]) -> str:
+    """A notes doc (Tiptap's JSON) as plain text: blocks a blank line apart, list items and table
+    rows a line each, cells ` | ` apart, formulas as LaTeX. Citation chips and marks go."""
+    kind = node.get("type")
+    if kind == "text":
+        return str(node.get("text", ""))
+    if kind == "hardBreak":
+        return "\n"
+    if kind in ("inlineMath", "blockMath"):
+        fence = "$$" if kind == "blockMath" else "$"
+        return f"{fence}{cast(dict[str, Any], node.get('attrs') or {}).get('latex', '')}{fence}"
+    content = node.get("content")
+    children = cast(list[object], content) if isinstance(content, list) else []
+    parts = [doc_text(cast(dict[str, Any], c)) for c in children if isinstance(c, dict)]
+    kept = parts if kind == "tableRow" else [p for p in parts if p]  # a row keeps empty cells
+    text = JOIN.get(str(kind), "\n").join(kept)
+    return f"- {text}" if kind == "listItem" and text else text
+
+
+async def note_seed(db: AsyncSession, user_id: UUID, topic_id: UUID) -> list[CheckedParagraph]:
+    """The topic's newest ready topic note, the long one if any: what a new doc starts from.
+    Drafts made from a doc are left out; the student may not have kept them."""
+    rows = await db.scalars(
+        select(Note)
+        .where(Note.user_id == user_id, Note.topic_id == topic_id, Note.status == NoteStatus.ready)
+        .order_by(Note.created_at.desc(), Note.id.desc())
+    )
+    mine = [r for r in rows if r.ask is None]
+    best = next((r for r in mine if r.detail == NoteDetail.long), next(iter(mine), None))
+    found = best.body.paragraphs if best and best.body else []
+    # Notes from before M-25 can repeat passage numbers in the text.
+    return [p.model_copy(update={"text_md": no_cite_marks(p.text_md)}) for p in found]
+
+
+async def topic_note_text(db: AsyncSession, user_id: UUID, topic_id: UUID) -> str:
+    """The student's notes on the topic as the notes page shows them, as text within 20,000
+    characters, so questions use them too (M-27): the doc, or its seed before its first save."""
+    doc = await db.scalar(
+        select(TopicNotes.doc).where(TopicNotes.user_id == user_id, TopicNotes.topic_id == topic_id)
+    )
+    if doc is not None:
+        text = doc_text(doc)
+    else:
+        text = "\n\n".join(p.text_md for p in await note_seed(db, user_id, topic_id))
+    return text.strip()[:NOTE_CHARS]
 
 
 EXAMPLE_KINDS = (ChunkKind.worked_example, ChunkKind.past_exam)

@@ -25,6 +25,7 @@ def question_out(row: Question, topic_ids: list[UUID]) -> QuestionOut:
         options=row.item.options,
         points=row.item.points,
         chunk_ids=row.source_chunk_ids,
+        from_notes=row.source_note_text is not None,
         status=row.status,
         reason_codes=row.verification.reason_codes if quarantined else [],
         created_at=row.created_at,

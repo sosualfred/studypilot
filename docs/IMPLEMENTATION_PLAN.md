@@ -1486,6 +1486,33 @@ Notes
   - At 390 px: no horizontal overflow. The picker fills the width and truncates long topic names.
 - For M-11: `POST /api/tests` already takes `topic_ids`, so a topic's test is its ID, a week's is its topics' IDs, and the whole course is all of them. Put "Practice this topic" on each note and the week and course choices on the course page.
 
+### M-27 Notes as a question source (2 h)
+- [x] Done
+
+Added 2026-11-14 at Alfred's request, after M-26: questions are written from the student's notes on the topic too, the web-researched parts included, not only from the course's files. Read: `AI.md` 7.5 (item 8), `PRD.md` PRA-4, `API.md` 4 (Questions rows), `DATA_MODEL.md` 6 (`questions`).
+
+Scope:
+- `question_generator` gets the topic's notes after the passages and can cite them (`from_notes`); the verifiers see the notes only when the question cites them.
+- A topic with notes and no tagged passage can get questions; the 409 needs neither.
+- The question keeps the notes' text it saw, and the API says when a question cites them.
+
+Acceptance:
+- A draft that cites only the notes is valid when it was given notes, and invalid when it was not.
+- A question that cites only a passage is verified without the notes.
+- `just evals question_pipeline` scores as M-10's last run did.
+
+Notes
+- `materials.service.topic_note_text` reads the doc as text (`doc_text`: blocks a blank line apart, list items and table rows a line each, formulas as LaTeX, chips and marks dropped), 20,000 characters at most, as a draft's `section`. Before the doc's first save it reads the seed, the topic note the page shows: `note_seed` moved from `notes.py` to `service.py`, which `notes.py` imports. An empty doc counts as no notes.
+- `claim` reads the notes in the workflow's first step, so a replay builds the same prompts. `QuestionJob.notes` and `Candidate.notes` default to empty, so the eval's jobs build as before. `numbered_passages` returns nothing for no chunks.
+- The notes are an untrusted `student_notes` block, after the passages. Prompts: `question_generator` v2, `blind_solver` and `key_checker` v3. The passages win where the notes differ; a question resting on a wrong claim in the notes is `unsupported_by_source`, which blocks it.
+- Migration `0017` adds `questions.source_note_text`; `QuestionOut` gains `from_notes`. `chunk_ids` can be empty when a question cites only the notes. No event changed.
+- Tests: `doc_text` (unit, `test_notes.py`); the notes in the prompts and a draft citing them (unit, `test_questions.py`); and in `tests/integration/test_questions.py` the 409 with neither source, the seed, a notes-only question served with `from_notes` and no citations, and a passage-only question on a topic with notes whose blind solve does not see them.
+- Eval `question_pipeline` on the new prompts (report `backend/evals/reports/question_pipeline/20261114T214202Z.json`): novelty pass rate 1.0, verified on the first draft 6 of 6 (4 of 6 in M-10's last run), key correctness 1.0, quarantine precision 1.0. The cases have no notes, so this checks that the passages-only path did not regress.
+- Checked live on the dev app (SOEN 6431), after migrating the dev database to `0017`, through the API from Chrome:
+  - Week 9 Software Migration (no passage, an empty note) got the new 409.
+  - Week 3 Program slicing (1 passage retrieved; the web-researched note from M-26's check, 1,341 characters as text): an mcq at the apply level, `active` on the first draft, citing only the notes. A backward slice on a new loop program. I checked the key by hand (lines 1, 2, 4, 5, 6, 7, 9a, 10), and the blind solver chose the same option at 0.96. Served with `from_notes: true` and no citations. $0.018.
+  - Week 4 Technical Debt (12 passages and the note): a short answer at the analyze level citing 5 passages and not the notes, `active` through `key_checker`. $0.035.
+
 ### M-11 Tests, attempts and the hint ladder (8 h)
 - [ ] Done
 

@@ -6897,6 +6897,10 @@
             "type": "array",
             "title": "Chunk Ids"
           },
+          "from_notes": {
+            "type": "boolean",
+            "title": "From Notes"
+          },
           "status": {
             "$ref": "#/components/schemas/QuestionStatus"
           },
@@ -6924,6 +6928,7 @@
           "options",
           "points",
           "chunk_ids",
+          "from_notes",
           "status",
           "reason_codes",
           "created_at"

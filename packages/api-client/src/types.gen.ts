@@ -1721,6 +1721,10 @@ export type QuestionOut = {
      * Chunk Ids
      */
     chunk_ids: Array<string>;
+    /**
+     * From Notes
+     */
+    from_notes: boolean;
     status: QuestionStatus;
     /**
      * Reason Codes

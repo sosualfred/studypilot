@@ -217,7 +217,7 @@ Phase labels: `Ph0` = Phase 0 slice, `MVP`, `V1`, `V2`. Acceptance criteria are 
 | PRA-1 | Formats: MCQ, multi-select, true/false, short answer, math with LaTeX | MVP | Each item validates against `QuestionItem` |
 | PRA-2 | Formats: long answer, essay, code reading and tracing, UML and design, written code (rubric-graded), mixed | V1 | Generated, rendered and graded per format |
 | PRA-3 | Code-writing with test-based grading in a sandbox | V2 | Runs isolated; no network |
-| PRA-4 | Grounding: every item cites at least one source chunk | MVP | Uncited items are discarded |
+| PRA-4 | Grounding: every item cites at least one source: a chunk of the course's materials, or the student's notes on its topic, web-researched parts included (M-27) | MVP | Uncited items are discarded |
 | PRA-5 | Cross-provider blind verification. On disagreement, regenerate once, then quarantine. | MVP | Quarantined items are never served |
 | PRA-6 | Novelty gate against worked examples and recently served items | MVP | Cosine similarity under 0.85, a different structural signature, and not a numbers-only change |
 | PRA-7 | Flagged items are never reused; they become "avoid" examples for the generator | MVP | Enforced in the assembly query, with a regression test |

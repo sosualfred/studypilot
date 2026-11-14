@@ -392,6 +392,7 @@ questions -- MVP
   verified_by text check (verified_by in ('verifier','user'))
   difficulty_rating int not null                              -- Elo item difficulty: recall 1100, apply 1250, analyze 1400
   source_chunk_ids uuid[] not null                            -- the passages it cites, in passage order
+  source_note_text text                                       -- M-27: the student's notes it cites, as the generator saw them; null when it cites none
   created_at, updated_at
   index (user_id, course_id, status)
   index (user_id, stem_mask_hash)                             -- the gate's numbers-only check
@@ -416,6 +417,8 @@ question_requests -- MVP (M-10): one row per request for a question on a topic
   error_code text                                             -- once failed: budget_exhausted, model_unavailable, invalid_output, not_novel, error
   created_at, updated_at
   index (topic_id, created_at)
+
+M-27: migration `0017` adds `questions.source_note_text`. A question can cite the student's notes on its topic as well as passages, or the notes alone, so `source_chunk_ids` can be empty; the column keeps the notes' text as the generator saw it, since the doc changes.
 
 M-10 deviations: no `replaced_by` (M-14 adds it with disputes) and no `ai_run_ids`, since the runs are in `ai_runs` under the generating workflow's ID, as for notes. No HNSW index on `questions.embedding`: the novelty gate scans a course's recent questions exactly. `question_requests` is new, as `card_requests` is for flashcards.
 

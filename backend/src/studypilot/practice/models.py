@@ -92,6 +92,7 @@ class Question(Base):
     verified_by: Mapped[VerifiedBy | None] = mapped_column(StrEnumType(VerifiedBy))
     difficulty_rating: Mapped[int]  # Elo item difficulty (ALGORITHMS.md 3)
     source_chunk_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)))
+    source_note_text: Mapped[str | None]  # the student's notes it cites, as it saw them (M-27)
     created_at: Mapped[CreatedAt]
     updated_at: Mapped[UpdatedAt]
 
