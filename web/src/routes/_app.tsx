@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Outlet,
   createFileRoute,
@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
+  getDueCardsOptions,
   getMeOptions,
   logoutAllMutation,
   logoutMutation,
@@ -45,6 +46,8 @@ function Shell() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   useDomainEvents();
+  // Counts only; SSE CardsCreated and CardReviewed refresh it.
+  const due = useQuery(getDueCardsOptions({ query: { limit: 0 } }));
   const done = () => {
     setCsrfToken(null);
     queryClient.clear();
@@ -67,6 +70,7 @@ function Shell() {
   return (
     <AppShell
       email={me.user.email}
+      due={due.data?.due_count}
       onSignOut={() => signOut.mutate({})}
       onSignOutAll={() => signOutAll.mutate({})}
     >

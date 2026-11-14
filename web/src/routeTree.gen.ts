@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppCoursesRouteImport } from './routes/_app/courses'
 import { Route as AppPlanRouteImport } from './routes/_app/plan'
+import { Route as AppReviewRouteImport } from './routes/_app/review'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppUsageRouteImport } from './routes/_app/usage'
 import { Route as AppCaptureIdRouteImport } from './routes/_app/capture_.$id'
@@ -42,6 +43,11 @@ const AppCoursesRoute = AppCoursesRouteImport.update({
 const AppPlanRoute = AppPlanRouteImport.update({
   id: '/plan',
   path: '/plan',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReviewRoute = AppReviewRouteImport.update({
+  id: '/review',
+  path: '/review',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/courses': typeof AppCoursesRoute
   '/plan': typeof AppPlanRoute
+  '/review': typeof AppReviewRoute
   '/settings': typeof AppSettingsRoute
   '/usage': typeof AppUsageRoute
   '/capture/$id': typeof AppCaptureIdRoute
@@ -85,6 +92,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/courses': typeof AppCoursesRoute
   '/plan': typeof AppPlanRoute
+  '/review': typeof AppReviewRoute
   '/settings': typeof AppSettingsRoute
   '/usage': typeof AppUsageRoute
   '/': typeof AppIndexRoute
@@ -98,6 +106,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_app/courses': typeof AppCoursesRoute
   '/_app/plan': typeof AppPlanRoute
+  '/_app/review': typeof AppReviewRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/usage': typeof AppUsageRoute
   '/_app/': typeof AppIndexRoute
@@ -112,6 +121,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/courses'
     | '/plan'
+    | '/review'
     | '/settings'
     | '/usage'
     | '/capture/$id'
@@ -122,6 +132,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/courses'
     | '/plan'
+    | '/review'
     | '/settings'
     | '/usage'
     | '/'
@@ -134,6 +145,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/_app/courses'
     | '/_app/plan'
+    | '/_app/review'
     | '/_app/settings'
     | '/_app/usage'
     | '/_app/'
@@ -184,6 +196,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPlanRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/review': {
+      id: '/_app/review'
+      path: '/review'
+      fullPath: '/review'
+      preLoaderRoute: typeof AppReviewRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings': {
       id: '/_app/settings'
       path: '/settings'
@@ -225,6 +244,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppCoursesRoute: typeof AppCoursesRoute
   AppPlanRoute: typeof AppPlanRoute
+  AppReviewRoute: typeof AppReviewRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppUsageRoute: typeof AppUsageRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -236,6 +256,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppCoursesRoute: AppCoursesRoute,
   AppPlanRoute: AppPlanRoute,
+  AppReviewRoute: AppReviewRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppUsageRoute: AppUsageRoute,
   AppIndexRoute: AppIndexRoute,

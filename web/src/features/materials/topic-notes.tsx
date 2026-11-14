@@ -52,7 +52,7 @@ const fileHref = (c: Citation) =>
  * The passage on its page, outlined, with its text as the material has it. The page scrolls in
  * its own pane, so the title and Close stay in view. Slides and documents show the text only.
  */
-function CitationDialog({
+export function CitationDialog({
   citation: c,
   onClose,
 }: {
@@ -82,7 +82,7 @@ function CitationDialog({
                     {where(c)}
                   </Dialog.Title>
                   <Dialog.Description className="text-sm text-muted-foreground wrap-break-word">
-                    {c.heading_path.join(" › ") || "The passage the note cites"}
+                    {c.heading_path.join(" › ") || "The cited passage"}
                   </Dialog.Description>
                 </div>
                 <Dialog.Close asChild>
@@ -157,6 +157,30 @@ function CitationDialog({
   );
 }
 
+/** A source under a paragraph or a card: its material and page, numbered when `n` is set. */
+export function SourceChip({
+  citation: c,
+  n,
+  onCite,
+}: {
+  citation: Citation;
+  n?: number;
+  onCite: (c: Citation) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={`Source${n ? ` ${n}` : ""}: ${where(c)}`}
+      title={where(c)}
+      onClick={() => onCite(c)}
+      className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-md border px-2 text-xs text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-6"
+    >
+      {n && <span className="font-medium text-foreground">[{n}]</span>}
+      <span className="text-left">{where(c)}</span>
+    </button>
+  );
+}
+
 /** The paragraphs, each followed by its sources, numbered in the order they are first cited. */
 function NoteText({
   note,
@@ -180,20 +204,15 @@ function NoteText({
           <p className="flex flex-wrap gap-1">
             {p.chunk_ids.map((id) => {
               const c = byId.get(id);
-              if (!c) return null;
-              const n = numbers.get(id);
               return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-label={`Source ${n}: ${where(c)}`}
-                  title={where(c)}
-                  onClick={() => onCite(c)}
-                  className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-md border px-2 text-xs text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-6"
-                >
-                  <span className="font-medium text-foreground">[{n}]</span>
-                  <span className="text-left">{where(c)}</span>
-                </button>
+                c && (
+                  <SourceChip
+                    key={id}
+                    citation={c}
+                    n={numbers.get(id)}
+                    onCite={onCite}
+                  />
+                )
               );
             })}
           </p>

@@ -3,6 +3,7 @@ import {
   CalendarRangeIcon,
   GaugeIcon,
   HouseIcon,
+  LayersIcon,
   SettingsIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -10,7 +11,7 @@ import {
 export const APP_NAME = "StudyPilot";
 
 export type NavItem = {
-  to: "/" | "/plan" | "/courses" | "/usage" | "/settings";
+  to: "/" | "/plan" | "/courses" | "/review" | "/usage" | "/settings";
   label: string;
   icon: LucideIcon;
   /** A tab on phones. The others sit under More. */
@@ -35,6 +36,13 @@ export const NAV: readonly NavItem[] = [
     tab: true,
     // Outlines and captures are reviewed from their course.
     paths: ["/courses", "/outlines", "/capture"],
+  },
+  {
+    to: "/review",
+    label: "Review",
+    icon: LayersIcon,
+    tab: true,
+    paths: ["/review"],
   },
   {
     to: "/usage",

@@ -61,6 +61,19 @@ export function daysFromToday(iso: string, timeZone: string, now: number) {
   return Math.round((day(iso) - day(now)) / DAY);
 }
 
+const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["day", DAY],
+  ["hour", 3_600_000],
+  ["minute", 60_000],
+];
+
+/** "in 8 minutes", "in 3 days": the time until `iso` in its largest whole unit, at least a minute. */
+export function fromNow(iso: string, now: number) {
+  const ms = Math.max(Date.parse(iso) - now, 60_000);
+  const [unit, size] = UNITS.find(([, size]) => ms >= size) ?? UNITS[2];
+  return new Intl.RelativeTimeFormat("en").format(Math.round(ms / size), unit);
+}
+
 export function formatInZone(iso: string, timeZone: string, dateOnly = false) {
   try {
     return new Intl.DateTimeFormat("en-CA", {

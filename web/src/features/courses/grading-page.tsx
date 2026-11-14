@@ -41,6 +41,7 @@ import {
 import { problemMessage, type Problem } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { DeadlinesSection } from "@/features/capture/deadlines-section";
+import { ReviewLink } from "@/features/learning/review-page";
 import { MaterialsSection } from "@/features/materials/materials-section";
 import { plural, termLabel } from "./format";
 import { OutlineUpload } from "./outline";
@@ -123,6 +124,7 @@ export function GradingPage({ id }: { id: string }) {
         back={<BackToCourses />}
         title={course.code}
         description={course.title}
+        actions={<ReviewLink courseId={id} />}
       />
       <CourseSummary course={course} components={components} />
       {sections}

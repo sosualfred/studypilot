@@ -32,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { problemMessage, type Problem } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { TopicCards } from "@/features/learning/topic-cards";
 import { TopicNotes } from "@/features/materials/topic-notes";
 import { ConfirmArchive } from "./confirm-archive";
 import { plural } from "./format";
@@ -266,7 +267,12 @@ function TopicRow({
           ))}
         </ul>
       )}
-      {chunks ? <TopicNotes topicId={topic.id} /> : null}
+      {chunks ? (
+        <>
+          <TopicNotes topicId={topic.id} />
+          <TopicCards topicId={topic.id} />
+        </>
+      ) : null}
     </li>
   );
 }

@@ -1257,7 +1257,7 @@ Notes
   - Four notes: $0.011 to $0.032 each, 5 to 10 s.
 
 ### M-09 Flashcards and FSRS (6 h)
-- [ ] Done
+- [x] Done
 
 Read: `ALGORITHMS.md` section 7.
 
@@ -1281,6 +1281,29 @@ Notes
   - Tests: `tests/unit/test_fsrs.py` (the golden sequence, the review log, retention and the cap, a hypothesis replay property), `test_cards.py`, `test_eval_flashcards.py`, the replay CLI in `test_worker.py`, and `tests/integration/test_flashcards.py`: generation and its check, failures, the due queue against py-fsrs for a scripted sequence, replay equal to live state across a retention change and a deleted card, CRUD, CSRF and scoping. 373 backend tests pass.
   - Eval `flashcards` (`evals/flashcards.py`, `AI.md` 13) on the style suite's 6 short-note topics: no em dash, every card cited, every cloze with its gap, and at most 10 cards in 6 of 6. 54 cards drafted, all kept; 7.6 s per batch. Report: `backend/evals/reports/flashcards/20261114T033717Z.json`.
   - The dev database is migrated to `0012`.
+- Part 2, web:
+  - Course page: each topic with passages has a Flashcards fold under Notes (`features/learning/topic-cards.tsx`):
+    - Make cards, then Make more. A making state polls every 5 s; SSE `CardsCreated` and `CardsFailed` refresh it too. A failure gives its reason and Try again.
+    - Each card shows New or its due time, its source chips and Edit, Suspend or Resume, and Delete. Write a card adds one by hand.
+    - The citation viewer is the one notes use, now exported with a shared `SourceChip`.
+    - Due times are read against the time the list was fetched, with a minute's slack for clock skew. Before that fix, fresh cards read "Due in 1 minute".
+  - The course header links to `/review?course=<id>` ("Review 10 cards") while any of its cards are due.
+  - `/review` (`features/learning/review-page.tsx`):
+    - A nav item, and a fifth tab on phones, with a badge for the due count (`getDueCards` with `limit=0`, in the shell).
+    - Two taps a card: Show answer, then Again, Hard, Good or Easy. Keys: Space or Enter shows the answer, 1 to 4 rate it.
+    - A round holds the queue as fetched when it began (up to 50), so SSE refetches do not reshuffle it. A rating moves on at once and is sent in the background; a failed one says so in a toast, and the card stays due.
+    - When a round ends, the page waits for its reviews, refetches and starts the next round. "All caught up" says when the next card is due and checks again by itself when that is within the hour, so an Again card comes back.
+    - A course filter shows when there are two or more courses.
+    - No interval preview on the rating buttons. Add one if picking a rating feels blind.
+  - SSE map (`lib/sse.ts`, `API.md` 6): `CardsCreated` refreshes `getTopicCards` and `getDueCards`, `CardsFailed` `getTopicCards`, `CardReviewed` both.
+  - `fromNow` in `lib/time.ts` ("in 8 minutes", with `Intl.RelativeTimeFormat`).
+  - Tests: `features/learning/flashcards.test.tsx` (the fold: making, the SSE refresh, a failure, writing, editing, suspending and deleting; the review page: two taps, the keys, a round that ignores a refetch, the caught-up states), the Review tab and its badge in `app-shell.test.tsx`, and `fromNow`. 140 web tests pass; the backend did not change after part 1, whose 373 tests pass.
+- Checked in Chrome on SOEN 6431, with `just dev` run from my session after Alfred stopped his:
+  - Make cards on Technical Debt: 10 cards in about 10 s, each citing a Week 3 slide. The nav badge and the course header then showed 10.
+  - Review: two taps a card, and the keys. The badge counted down. The ratings gave py-fsrs's steps (Good 10 min, Hard 5.5 min, Again 1 min, Easy 8 days). The Again card came back by itself a minute after the round ended.
+  - A hand-written card, suspending (it left the due count) and deleting worked. No console errors.
+  - At 390 px (iframes): no horizontal overflow on the review page or the course page. The card buttons moved under the card text, which had been squeezed beside them.
+  - `just replay projection=fsrs user=<dev user>`: 10 events applied; the cards and review logs hashed the same before and after.
 
 ### M-10 Question generation and verification (10 h)
 - [ ] Done

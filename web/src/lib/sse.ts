@@ -39,6 +39,9 @@ const INVALIDATES: Record<string, string[]> = {
   ChunksTagged: ["getTopicCoverage"],
   NotesGenerated: ["getTopicNotes"],
   NotesFailed: ["getTopicNotes"],
+  CardsCreated: ["getTopicCards", "getDueCards"],
+  CardsFailed: ["getTopicCards"],
+  CardReviewed: ["getDueCards", "getTopicCards"],
   BudgetThresholdReached: ["getUsage"],
   BudgetExhausted: ["getUsage"],
 };

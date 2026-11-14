@@ -74,10 +74,30 @@ const openMore = async () => {
   return screen.findByRole("menu");
 };
 
-test("phones get Home, Plan and Courses tabs, and More", async () => {
+test("phones get Home, Plan, Courses and Review tabs, and More", async () => {
   renderAt("/plan");
   const tabs = within(await tabBar()).getAllByRole("link");
-  expect(tabs.map((t) => t.textContent)).toEqual(["Home", "Plan", "Courses"]);
+  expect(tabs.map((t) => t.textContent)).toEqual([
+    "Home",
+    "Plan",
+    "Courses",
+    "Review",
+  ]);
+});
+
+test("Review shows how many cards are due", async () => {
+  const calls = renderAt("/plan", {
+    "GET /api/flashcards/due": () =>
+      json({ cards: [], due_count: 3, next_due_at: null, citations: [] }),
+  }).calls;
+  const links = await screen.findAllByRole("link", {
+    name: "Review, 3 cards due",
+  });
+  expect(links).toHaveLength(2); // the sidebar and the tab bar
+  const [ask] = calls.filter(
+    (c) => new URL(c.url).pathname === "/api/flashcards/due",
+  );
+  expect(new URL(ask.url).searchParams.get("limit")).toBe("0");
 });
 
 test("the sidebar and the tab bar both mark the current page", async () => {

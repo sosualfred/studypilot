@@ -12,12 +12,16 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Toaster } from "@/components/ui/sonner";
 import { APP_NAME, NAV, navItemFor, type NavItem } from "@/lib/nav";
+import { cn } from "@/lib/utils";
 
 type Account = {
   email: string;
   onSignOut: () => void;
   onSignOutAll: () => void;
 };
+
+/** Cards due, shown on the Review item. */
+type Counts = { due?: number };
 
 // The current area also carries a bar on the sidebar's edge, so it does not rely on color.
 const SIDEBAR_LINK =
@@ -32,11 +36,35 @@ const PILL =
 const current = (item: NavItem, here: NavItem | undefined) =>
   item === here ? ("page" as const) : undefined;
 
+/** The due count on the Review item: a badge, and ", 3 cards due" after its label. */
+function DueBadge({
+  item,
+  due,
+  className,
+}: Counts & { item: NavItem; className: string }) {
+  if (item.to !== "/review" || !due) return null;
+  return (
+    <span aria-hidden="true" className={className}>
+      {due > 99 ? "99+" : due}
+    </span>
+  );
+}
+
+function DueText({ item, due }: Counts & { item: NavItem }) {
+  if (item.to !== "/review" || !due) return null;
+  return (
+    <span className="sr-only">
+      , {due === 1 ? "1 card" : `${due} cards`} due
+    </span>
+  );
+}
+
 /** The signed-in layout: a sidebar from md up, a bottom tab bar on phones, and a skip link. */
 export function AppShell({
   children,
+  due,
   ...account
-}: Account & { children: ReactNode }) {
+}: Account & Counts & { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const here = navItemFor(pathname);
   const skip = (e: MouseEvent) => {
@@ -52,7 +80,7 @@ export function AppShell({
       >
         Skip to content
       </a>
-      <Sidebar here={here} {...account} />
+      <Sidebar here={here} due={due} {...account} />
       <main
         id="main"
         tabIndex={-1}
@@ -60,7 +88,7 @@ export function AppShell({
       >
         <div className="mx-auto max-w-5xl">{children}</div>
       </main>
-      <TabBar here={here} {...account} />
+      <TabBar here={here} due={due} {...account} />
       <Toaster
         position="bottom-right"
         offset={{ bottom: "var(--toast-bottom)" }}
@@ -72,10 +100,11 @@ export function AppShell({
 
 function Sidebar({
   here,
+  due,
   email,
   onSignOut,
   onSignOutAll,
-}: Account & { here: NavItem | undefined }) {
+}: Account & Counts & { here: NavItem | undefined }) {
   return (
     <aside className="hidden border-r bg-sidebar p-3 text-sidebar-foreground md:sticky md:top-0 md:flex md:h-svh md:flex-col md:gap-6">
       <div className="flex items-center gap-2 px-2.5 pt-1 font-semibold">
@@ -96,6 +125,12 @@ function Sidebar({
               >
                 <item.icon aria-hidden="true" className="size-4" />
                 {item.label}
+                <DueText item={item} due={due} />
+                <DueBadge
+                  item={item}
+                  due={due}
+                  className="ml-auto rounded-full bg-primary px-1.5 text-xs leading-5 font-medium text-primary-foreground tabular-nums"
+                />
               </Link>
             </li>
           ))}
@@ -132,10 +167,11 @@ function Sidebar({
 
 function TabBar({
   here,
+  due,
   email,
   onSignOut,
   onSignOutAll,
-}: Account & { here: NavItem | undefined }) {
+}: Account & Counts & { here: NavItem | undefined }) {
   const tabs = NAV.filter((item) => item.tab);
   const more = NAV.filter((item) => !item.tab);
   const inMore = here !== undefined && !here.tab;
@@ -144,8 +180,8 @@ function TabBar({
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
     >
-      {/* Three tabs and More. */}
-      <ul className="mx-auto grid max-w-lg grid-cols-4">
+      {/* Four tabs and More. */}
+      <ul className="mx-auto grid max-w-lg grid-cols-5">
         {tabs.map((item) => (
           <li key={item.to}>
             <Link
@@ -154,10 +190,16 @@ function TabBar({
               aria-current={current(item, here)}
               className={TAB}
             >
-              <span className={PILL}>
+              <span className={cn(PILL, "relative")}>
                 <item.icon aria-hidden="true" className="size-5" />
+                <DueBadge
+                  item={item}
+                  due={due}
+                  className="absolute -top-1 right-1 min-w-4 rounded-full bg-primary px-1 text-[0.625rem] leading-4 font-semibold text-primary-foreground tabular-nums"
+                />
               </span>
               {item.label}
+              <DueText item={item} due={due} />
             </Link>
           </li>
         ))}

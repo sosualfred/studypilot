@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { daysFromToday, toLocal, toUtc, weekStart } from "./time";
+import { daysFromToday, fromNow, toLocal, toUtc, weekStart } from "./time";
 
 const TZ = "America/Toronto";
 
@@ -39,4 +39,14 @@ test("weekStart and daysFromToday use local calendar days", () => {
   const now = Date.parse("2027-02-14T23:00:00Z"); // 18:00 Toronto
   expect(daysFromToday("2027-02-15T04:59:00Z", TZ, now)).toBe(0);
   expect(daysFromToday("2027-02-15T05:00:00Z", TZ, now)).toBe(1);
+});
+
+test.each([
+  [8 * 60_000, "in 8 minutes"],
+  [90 * 60_000, "in 2 hours"],
+  [66 * 86_400_000, "in 66 days"],
+  [-5 * 60_000, "in 1 minute"], // past or now reads as the next minute
+])("fromNow(+%i ms) is %s", (ms, text) => {
+  const now = Date.parse("2026-11-13T20:00:00Z");
+  expect(fromNow(new Date(now + ms).toISOString(), now)).toBe(text);
 });
