@@ -190,8 +190,10 @@ Phase is when the event first exists. Consumers listed as "UI" only drive SSE in
 |---|---|---|---|---|
 | TestRequested | practice API, planning (cadence session start) | practice.assemble_test | test_id, course_id, mode, spec | MVP |
 | TestAssembled | practice workflow | UI | test_id, item_count, total_points, shortfall | MVP |
-| QuestionReady | practice workflow | UI | question_id, course_id, topic_ids, format, difficulty | MVP |
-| QuestionQuarantined | practice workflow, user | UI | question_id, reason_codes, by | MVP |
+| QuestionRequested | practice API | practice.generate_question (queue `llm`) | request_id (the `question_requests` row, `generating`), course_id, topic_id, format, difficulty; aggregate `topic` (M-10) | MVP |
+| QuestionReady | practice workflow | UI | question_id, course_id, topic_ids, format, difficulty; aggregate `question` | MVP |
+| QuestionQuarantined | practice workflow, user | UI | question_id, course_id, topic_ids, reason_codes (`disagreed` and the verifiers' issue codes), by (`verifier`, or `user` from M-14's review); aggregate `question` | MVP |
+| QuestionFailed | practice workflow | UI | request_id, course_id, topic_id, reason_code (`budget_exhausted`, `model_unavailable`, `invalid_output`, `not_novel`, `error`); aggregate `topic` (M-10) | MVP |
 | QuestionFlagged | practice API | UI (status change happens in the same transaction) | question_id, reason, attempt_id | MVP |
 | AttemptSubmitted | practice API | practice.grade_attempt | attempt_id, test_id, question_id, format | MVP |
 | HintUsed | practice API | UI | attempt_id, question_id, level | MVP |

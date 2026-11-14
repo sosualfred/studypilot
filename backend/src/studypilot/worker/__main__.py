@@ -13,7 +13,8 @@ import studypilot.capture.consumers  # pyright: ignore[reportUnusedImport]
 import studypilot.courses.consumers  # pyright: ignore[reportUnusedImport]
 import studypilot.learning.consumers  # pyright: ignore[reportUnusedImport]
 import studypilot.materials.consumers  # pyright: ignore[reportUnusedImport]
-import studypilot.models  # noqa: F401  # pyright: ignore[reportUnusedImport]  # full metadata
+import studypilot.models  # pyright: ignore[reportUnusedImport]  # full metadata
+import studypilot.practice.consumers  # noqa: F401  # pyright: ignore[reportUnusedImport]
 from studypilot.ai.telemetry import configure_tracing
 from studypilot.auth.workflows import purge_expired
 from studypilot.core.config import get_settings

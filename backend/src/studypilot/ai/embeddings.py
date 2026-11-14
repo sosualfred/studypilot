@@ -2,6 +2,9 @@
 dimensions, on CPU. Course text never leaves the machine for indexing. Models load lazily, so a
 process that never embeds never pays for them."""
 
+import multiprocessing
+from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor
 from functools import cache
 from typing import TYPE_CHECKING
 
@@ -44,3 +47,11 @@ def embed_passages(texts: list[str]) -> list[list[float]]:
 def embed_query(text: str) -> list[float]:
     """A search query; bge prefixes queries differently from passages."""
     return next(iter(_model().query_embed(text))).tolist()
+
+
+def isolated[T](fn: Callable[..., T], *args: object) -> T:
+    """`fn(*args)` in a process of its own, for Docling and the embedder in the worker: their
+    models and memory go back to the system when it exits, and a file that runs it out of memory
+    gets that process killed (BrokenProcessPool here), not the worker."""
+    with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as pool:
+        return pool.submit(fn, *args).result()

@@ -231,6 +231,8 @@ Response `200`: `{"confirmed": ["..."], "rejected": ["..."], "merged": [{"candid
 | | `DELETE /api/flashcards/{id}` | 204. The card and its review logs go; its events stay, and replay skips them. No events |
 
 A card is `{id, course_id, topic_id, card_type: qa or cloze, front_md, back_md, chunk_ids, state: new, learning, review or relearning, due_at, last_review_at, suspended, created_at}`. `topic_id` is null once its topic is deleted. A card of an archived course is a 404.
+| Questions | `POST /api/topics/{id}/questions:generate` | Optional body `{format: mcq, multi, tf, short or math (default mcq), difficulty: recall, apply or analyze (default apply)}`. Retrieves the topic's passages as notes do (tagged with the topic, active assignments left out, 12), then returns 202 with the request, `{id, topic_id, format, difficulty, status: generating, error_code, question_id: null, created_at}`, and emits `QuestionRequested`. Then the request turns `ready` with its `question_id` and `QuestionReady` (verified, `active`) or `QuestionQuarantined` (it failed verification twice) follows, or it turns `failed` with `QuestionFailed`. 409 when no indexed material is tagged with the topic; 422 for another format. Counts as an AI-triggering POST (M-10) |
+| | `GET /api/topics/{id}/questions` | `{request, questions, citations}`: the newest request (`generating`, `ready`, or `failed` with `error_code`: `budget_exhausted`, `model_unavailable`, `invalid_output`, `not_novel` or `error`), the topic's questions newest first, and every cited chunk as for notes. A question is `{id, course_id, topic_ids, format, difficulty, stem_md, options, points, chunk_ids, status, reason_codes, created_at}`, with `reason_codes` set while it is quarantined. Never a key, hint, worked step or verification. 404 for another user's topic. No events |
 | Tests | `POST /api/tests` | `{course_id, mode, topic_ids?, formats?, difficulty_mix?, n_items}`, 202, `TestRequested` |
 | | `GET /api/tests/{id}` | Items without keys |
 | | `POST /api/tests/{id}/start`, `POST /api/tests/{id}/submit` | |
@@ -414,7 +416,7 @@ Invalidation map (`web/src/lib/sse.ts`):
 | NotesGenerated, NotesFailed | `['topics', aggregate_id, 'notes']` (the aggregate is the topic) |
 | CardsCreated, CardsFailed | `['topics', aggregate_id, 'flashcards']` (the aggregate is the topic); CardsCreated also `['flashcards', 'due']` |
 | CardReviewed | `['flashcards', 'due']`, `['topics', topic_id, 'flashcards']` |
-| QuestionReady, TestAssembled | `['tests', aggregate_id]` |
+| TestAssembled | `['tests', aggregate_id]` |
 | QuestionQuarantined | `['courses', course_id, 'quarantine']` |
 | ResponseGraded, GradeConfirmed | `['attempts', aggregate_id]`, `['courses', course_id, 'mistakes']` |
 | DisputeResolved | `['disputes', aggregate_id]`, `['attempts']` |
@@ -423,6 +425,8 @@ Invalidation map (`web/src/lib/sse.ts`):
 | PlanApproved, SessionCompleted, SessionMissed, SessionMoved, SessionCancelled | `['study-sessions']`, `['dashboard']` |
 | ResourceRecommended | `['topics', aggregate_id, 'resources']` |
 | BudgetThresholdReached, BudgetExhausted | `['usage']`, plus a toast |
+
+M-10 has no screen. `QuestionReady` (aggregate `question`) and `QuestionFailed` (aggregate `topic`) join the map with the practice UI in M-11.
 
 ## 7. Streaming chat (V1)
 

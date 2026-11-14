@@ -902,6 +902,11 @@ export type Decision = {
 };
 
 /**
+ * Difficulty
+ */
+export type Difficulty = 'recall' | 'apply' | 'analyze';
+
+/**
  * DueCardsOut
  */
 export type DueCardsOut = {
@@ -1639,6 +1644,101 @@ export type ProposedTopic = {
 };
 
 /**
+ * QuestionFormat
+ */
+export type QuestionFormat = 'mcq' | 'multi' | 'tf' | 'short' | 'math' | 'long' | 'essay' | 'code_trace' | 'code_write' | 'uml';
+
+/**
+ * QuestionOut
+ */
+export type QuestionOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Course Id
+     */
+    course_id: string;
+    /**
+     * Topic Ids
+     */
+    topic_ids: Array<string>;
+    format: QuestionFormat;
+    difficulty: Difficulty;
+    /**
+     * Stem Md
+     */
+    stem_md: string;
+    /**
+     * Options
+     */
+    options: Array<string> | null;
+    /**
+     * Points
+     */
+    points: string;
+    /**
+     * Chunk Ids
+     */
+    chunk_ids: Array<string>;
+    status: QuestionStatus;
+    /**
+     * Reason Codes
+     */
+    reason_codes: Array<string>;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * QuestionRequestIn
+ */
+export type QuestionRequestIn = {
+    /**
+     * Format
+     */
+    format?: 'mcq' | 'multi' | 'tf' | 'short' | 'math';
+    difficulty?: Difficulty;
+};
+
+/**
+ * QuestionRequestOut
+ */
+export type QuestionRequestOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Topic Id
+     */
+    topic_id: string;
+    format: QuestionFormat;
+    difficulty: Difficulty;
+    status: RequestStatus;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Question Id
+     */
+    question_id: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * QuestionStatus
+ */
+export type QuestionStatus = 'draft' | 'active' | 'quarantined' | 'flagged' | 'retired';
+
+/**
  * QuietHours
  */
 export type QuietHoursInput = {
@@ -1665,6 +1765,11 @@ export type QuietHoursOutput = {
      */
     end: string;
 };
+
+/**
+ * RequestStatus
+ */
+export type RequestStatus = 'generating' | 'ready' | 'failed';
 
 /**
  * ResultIn
@@ -2223,6 +2328,21 @@ export type TopicPatch = {
      * Objectives
      */
     objectives?: Array<string> | null;
+};
+
+/**
+ * TopicQuestionsOut
+ */
+export type TopicQuestionsOut = {
+    request: QuestionRequestOut | null;
+    /**
+     * Questions
+     */
+    questions: Array<QuestionOut>;
+    /**
+     * Citations
+     */
+    citations: Array<Citation>;
 };
 
 /**
@@ -4240,6 +4360,69 @@ export type UpdateCardResponses = {
 };
 
 export type UpdateCardResponse = UpdateCardResponses[keyof UpdateCardResponses];
+
+export type GenerateQuestionData = {
+    /**
+     * Body
+     */
+    body?: QuestionRequestIn | null;
+    path: {
+        /**
+         * Topic Id
+         */
+        topic_id: string;
+    };
+    query?: never;
+    url: '/api/topics/{topic_id}/questions:generate';
+};
+
+export type GenerateQuestionErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GenerateQuestionError = GenerateQuestionErrors[keyof GenerateQuestionErrors];
+
+export type GenerateQuestionResponses = {
+    /**
+     * Successful Response
+     */
+    202: QuestionRequestOut;
+};
+
+export type GenerateQuestionResponse = GenerateQuestionResponses[keyof GenerateQuestionResponses];
+
+export type GetTopicQuestionsData = {
+    body?: never;
+    path: {
+        /**
+         * Topic Id
+         */
+        topic_id: string;
+    };
+    query?: never;
+    url: '/api/topics/{topic_id}/questions';
+};
+
+export type GetTopicQuestionsErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetTopicQuestionsError = GetTopicQuestionsErrors[keyof GetTopicQuestionsErrors];
+
+export type GetTopicQuestionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: TopicQuestionsOut;
+};
+
+export type GetTopicQuestionsResponse = GetTopicQuestionsResponses[keyof GetTopicQuestionsResponses];
 
 export type GetUsageData = {
     body?: never;

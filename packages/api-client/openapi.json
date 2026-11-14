@@ -2961,6 +2961,111 @@
         }
       }
     },
+    "/api/topics/{topic_id}/questions:generate": {
+      "post": {
+        "tags": [
+          "practice"
+        ],
+        "summary": "Generate Question",
+        "description": "Write one question on a topic from the passages of the course's materials tagged with it,\nin `format` (default mcq) at `difficulty` (default apply). Returns the request, `generating`;\nQuestionReady, QuestionQuarantined or QuestionFailed follows. 409 when no indexed material\ncovers the topic yet.",
+        "operationId": "generate_question",
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Topic Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/QuestionRequestIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionRequestOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/topics/{topic_id}/questions": {
+      "get": {
+        "tags": [
+          "practice"
+        ],
+        "summary": "Get Topic Questions",
+        "description": "The topic's questions without their keys, with the passages they cite, and the newest\nrequest for one.",
+        "operationId": "get_topic_questions",
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Topic Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicQuestionsOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/usage": {
       "get": {
         "tags": [
@@ -5059,6 +5164,15 @@
         ],
         "title": "Decision"
       },
+      "Difficulty": {
+        "type": "string",
+        "enum": [
+          "recall",
+          "apply",
+          "analyze"
+        ],
+        "title": "Difficulty"
+      },
       "DueCardsOut": {
         "properties": {
           "cards": {
@@ -6532,6 +6646,208 @@
         "title": "ProposedTopic",
         "description": "A suggestion the user reviews; the same shape as a topic they create."
       },
+      "QuestionFormat": {
+        "type": "string",
+        "enum": [
+          "mcq",
+          "multi",
+          "tf",
+          "short",
+          "math",
+          "long",
+          "essay",
+          "code_trace",
+          "code_write",
+          "uml"
+        ],
+        "title": "QuestionFormat"
+      },
+      "QuestionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Course Id"
+          },
+          "topic_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Topic Ids"
+          },
+          "format": {
+            "$ref": "#/components/schemas/QuestionFormat"
+          },
+          "difficulty": {
+            "$ref": "#/components/schemas/Difficulty"
+          },
+          "stem_md": {
+            "type": "string",
+            "title": "Stem Md"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "points": {
+            "type": "string",
+            "title": "Points"
+          },
+          "chunk_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Chunk Ids"
+          },
+          "status": {
+            "$ref": "#/components/schemas/QuestionStatus"
+          },
+          "reason_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reason Codes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "course_id",
+          "topic_ids",
+          "format",
+          "difficulty",
+          "stem_md",
+          "options",
+          "points",
+          "chunk_ids",
+          "status",
+          "reason_codes",
+          "created_at"
+        ],
+        "title": "QuestionOut"
+      },
+      "QuestionRequestIn": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "mcq",
+              "multi",
+              "tf",
+              "short",
+              "math"
+            ],
+            "title": "Format",
+            "default": "mcq"
+          },
+          "difficulty": {
+            "$ref": "#/components/schemas/Difficulty",
+            "default": "apply"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "QuestionRequestIn"
+      },
+      "QuestionRequestOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "topic_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Topic Id"
+          },
+          "format": {
+            "$ref": "#/components/schemas/QuestionFormat"
+          },
+          "difficulty": {
+            "$ref": "#/components/schemas/Difficulty"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RequestStatus"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "question_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "topic_id",
+          "format",
+          "difficulty",
+          "status",
+          "error_code",
+          "question_id",
+          "created_at"
+        ],
+        "title": "QuestionRequestOut"
+      },
+      "QuestionStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "active",
+          "quarantined",
+          "flagged",
+          "retired"
+        ],
+        "title": "QuestionStatus"
+      },
       "QuietHours-Input": {
         "properties": {
           "start": {
@@ -6571,6 +6887,15 @@
           "end"
         ],
         "title": "QuietHours"
+      },
+      "RequestStatus": {
+        "type": "string",
+        "enum": [
+          "generating",
+          "ready",
+          "failed"
+        ],
+        "title": "RequestStatus"
       },
       "ResultIn": {
         "properties": {
@@ -7707,6 +8032,41 @@
         "type": "object",
         "title": "TopicPatch",
         "description": "Omitted fields stay as they are; null clears `week` or `description`. `objectives`\nreplaces the list."
+      },
+      "TopicQuestionsOut": {
+        "properties": {
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionRequestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionOut"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "type": "array",
+            "title": "Citations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request",
+          "questions",
+          "citations"
+        ],
+        "title": "TopicQuestionsOut"
       },
       "TopicSource": {
         "type": "string",

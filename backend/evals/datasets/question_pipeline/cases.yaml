@@ -1,0 +1,98 @@
+# question_pipeline cases (AI.md 13). Passages are retrieved from the retrieval corpus's courses.
+#   inputs.course      the course code
+#   inputs.topic       the topic's name, with its objectives
+#   inputs.format      mcq, multi, tf, short or math (default mcq)
+#   inputs.difficulty  recall, apply or analyze (default apply)
+#   inputs.gold        absent: question_generator writes the question (a generated case).
+#                      present: a question with its official answer, in QuestionDraft's names:
+#                      stem_md, options and correct letters, answer_true, numeric_answer, or
+#                      reference_answer_md with rubric; wrong_answer_md gives short answers (and
+#                      math without a single number) a wrong key to catch.
+# Generated cases score valid, novel and verified on the first draft. Gold cases score
+# official_passed and wrong_caught. Totals: novelty_pass_rate and verified_first_try (tracked),
+# key_correctness (target 0.98 or more) and quarantine_precision (tracked).
+#
+# The gold cases here are smoke cases written for the corpus's topics, not official solutions.
+# Real past midterms with official solutions go in evals/data/question_pipeline/gold.yaml, in the
+# same format, and join the run when that file exists.
+cases:
+  - name: soen6431-technical-debt-mcq
+    inputs:
+      course: SOEN 6431
+      topic: Technical debt
+      objectives: ["Define technical debt and its interest", "Explain how a team pays it down"]
+  - name: soen6431-program-comprehension-tf
+    inputs:
+      course: SOEN 6431
+      topic: Program comprehension
+      objectives: ["Describe how developers come to understand a program"]
+      format: tf
+      difficulty: recall
+  - name: soen6431-code-review-short
+    inputs:
+      course: SOEN 6431
+      topic: Code review evolution
+      objectives: ["Explain how code review practices have changed"]
+      format: short
+      difficulty: analyze
+  - name: soen6431-mining-repositories-multi
+    inputs:
+      course: SOEN 6431
+      topic: Mining software repositories
+      objectives: ["Describe what can be mined from software repositories and why"]
+      format: multi
+  - name: soen6431-gradient-descent-math
+    inputs:
+      course: SOEN 6431
+      topic: Gradient descent
+      objectives: ["State the gradient descent update rule"]
+      format: math
+  - name: soen6441-functional-programming-mcq
+    inputs:
+      course: SOEN 6441
+      topic: Functional programming in Java
+      objectives: ["Write lambda expressions", "Process collections with streams"]
+      difficulty: analyze
+
+  - name: gold-gradient-descent-update-mcq
+    inputs:
+      course: SOEN 6431
+      topic: Gradient descent
+      objectives: ["State the gradient descent update rule"]
+      gold:
+        stem_md: "Gradient descent minimizes a cost $J(\\theta)$ with learning rate $\\eta > 0$. Which update does one step make?"
+        options:
+          - "$\\theta \\leftarrow \\theta + \\eta \\nabla J(\\theta)$"
+          - "$\\theta \\leftarrow \\theta - \\eta \\nabla J(\\theta)$"
+          - "$\\theta \\leftarrow \\eta \\nabla J(\\theta)$"
+          - "$\\theta \\leftarrow \\theta \\cdot \\eta \\nabla J(\\theta)$"
+        correct: ["B"]
+  - name: gold-technical-debt-interest-tf
+    inputs:
+      course: SOEN 6431
+      topic: Technical debt
+      objectives: ["Define technical debt and its interest"]
+      format: tf
+      gold:
+        stem_md: "In the technical debt metaphor, the interest is the extra effort that later changes cost because of a shortcut taken earlier."
+        answer_true: true
+  - name: gold-gradient-descent-step-math
+    inputs:
+      course: SOEN 6431
+      topic: Gradient descent
+      objectives: ["State the gradient descent update rule"]
+      format: math
+      gold:
+        stem_md: "Take one gradient descent step on $J(\\theta) = \\theta^2$ with learning rate $\\eta = 0.1$, starting from $\\theta = 3$. What is $\\theta$ after the step?"
+        numeric_answer: "2.4"
+  - name: gold-functional-interface-short
+    inputs:
+      course: SOEN 6441
+      topic: Functional programming in Java
+      objectives: ["Write lambda expressions"]
+      format: short
+      gold:
+        stem_md: "What makes a Java interface a functional interface, so that a lambda expression can implement it?"
+        reference_answer_md: "It declares exactly one abstract method. Default and static methods do not count."
+        rubric: ["Exactly one abstract method", "Default and static methods do not count"]
+        wrong_answer_md: "It declares no methods at all, so a lambda can supply any method it needs."

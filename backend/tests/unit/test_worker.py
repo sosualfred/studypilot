@@ -1,6 +1,8 @@
 """Worker shutdown: graceful with a deadline, immediate on a second signal."""
 
 import asyncio
+import subprocess
+import sys
 from types import SimpleNamespace
 from typing import Any
 
@@ -37,3 +39,26 @@ def test_replay_needs_a_known_projection_and_a_user_id(capsys: pytest.CaptureFix
     assert replay.main(["projection=fsrs", "user=me"]) == 2
     assert replay.main([]) == 2
     assert "usage: just replay projection={fsrs} user=<user id>" in capsys.readouterr().err
+
+
+def test_the_worker_registers_every_modules_consumers() -> None:
+    """The worker imports each consumers module for its side effect, so a lint fix that drops
+    those imports would silently stop every reaction. A fresh interpreter, so modules other tests
+    imported cannot hide it."""
+    expected = {
+        "CalendarConnected": "calendar.ensure_study_calendar",
+        "CaptureReceived": "capture.extract_deadlines",
+        "OutlineSubmitted": "courses.extract_outline",
+        "CardsRequested": "learning.generate_cards",
+        "MaterialUploaded": "materials.ingest",
+        "QuestionRequested": "practice.generate_question",
+    }
+    check = (
+        "import studypilot.worker.__main__\n"
+        "from studypilot.events.consumers import subscribers\n"
+        f"expected = {expected!r}\n"
+        "missing = [n for t, n in expected.items() if n not in {c.name for c in subscribers(t)}]\n"
+        "assert not missing, missing\n"
+    )
+    done = subprocess.run([sys.executable, "-c", check], capture_output=True, text=True)  # noqa: S603
+    assert done.returncode == 0, done.stderr[-2000:]

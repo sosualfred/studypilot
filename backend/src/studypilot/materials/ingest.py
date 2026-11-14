@@ -3,9 +3,7 @@ save their topic tags and mark it indexed with MaterialIndexed. The DBOS workflo
 consumers.py."""
 
 import asyncio
-import multiprocessing
-from collections.abc import Callable, Sequence
-from concurrent.futures import ProcessPoolExecutor
+from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import groupby
 from pathlib import Path
@@ -13,7 +11,7 @@ from uuid import UUID
 
 from sqlalchemy import delete, select
 
-from studypilot.ai.embeddings import count_tokens, embed_passages
+from studypilot.ai.embeddings import count_tokens, embed_passages, isolated
 from studypilot.core.db import transaction
 from studypilot.events import emit, new_event
 from studypilot.materials.events import MaterialFailed, MaterialIndexed
@@ -48,14 +46,6 @@ CHUNK_KIND = {
 # rest of such a file keeps Docling's text.
 MAX_TRANSCRIBED_PAGES = 30
 IMAGE_EXTS = {"jpg": "image/jpeg", "png": "image/png"}  # an upload's types once re-encoded
-
-
-def isolated[T](fn: Callable[..., T], *args: object) -> T:
-    """`fn(*args)` in a process of its own, for Docling and the embedder: their models and
-    memory go back to the system when it exits, and a file that runs it out of memory gets that
-    process killed (BrokenProcessPool here), not the worker."""
-    with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as pool:
-        return pool.submit(fn, *args).result()
 
 
 @dataclass(frozen=True)

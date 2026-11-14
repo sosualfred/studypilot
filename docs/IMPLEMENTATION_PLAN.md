@@ -1318,6 +1318,38 @@ Acceptance:
 - No `answer_key` ever appears in a test-item API response.
 - The `question_pipeline` eval runs on gold items.
 
+Progress (the pipeline, its API and the eval are done; the gold run waits for Alfred's past midterms)
+- Decided with Alfred on 2026-11-14:
+  - The verifier is OpenAI's `gpt-6.1-terra`, not Gemini, since he has OpenAI keys and no Gemini key. `grader_b` moved with it. ADR-009 is amended; Gemini stays in the registry (commit `c358294`).
+  - M-10 adds endpoints to generate a topic's questions and read them back, so the pipeline runs in the dev app before M-11's practice screens.
+- OpenAI provider: `pydantic-ai-slim[openai]` (OpenAI SDK 3.51.0), still pinned at 2.68.0, whose `openai:` IDs use the Responses API. OpenAI runs send `openai_store=False` and map `effort` to `openai_reasoning_effort`. Migration `0013` widens the `ai_runs.provider` check. `OPENAI_API_KEY` is in `.env.example`, the prod compose file and the setup docs, and the worker warns at start without it. The retention review in `infra/README.md` has an OpenAI row (checked 2026-11-14).
+- Registry: `question_generator` effort medium and 6,000 output tokens; `blind_solver` and `key_checker` effort medium and 4,000. Thinking and reasoning tokens count toward those caps.
+- Part 1 (`0949ec1`): migration `0014` (`questions`, `question_topics`, `question_requests`) and the novelty gate, `practice/novelty.py`. The deviations are in `DATA_MODEL.md` 6 and `ALGORITHMS.md` 9:
+  - The gate embeds, masks and hashes the stem plus the options.
+  - Examples count course-wide, tagged or not, archived or not.
+  - Until M-11 serves questions, "served in the last 90 days" means the course's questions on the topic made in the last 90 days.
+  - No `replaced_by`, `ai_run_ids` or HNSW index yet.
+- Part 2, the pipeline (`AI.md` 7.5, implementation notes):
+  - `POST /api/topics/{id}/questions:generate` (`{format, difficulty}`, defaults mcq and apply) retrieves 12 passages as notes do and emits `QuestionRequested`. `GET /api/topics/{id}/questions` returns the newest request, the topic's questions without keys, and their citations (`API.md` 4).
+  - `practice.generate_question` (queue `llm`): draft, code check, gate (one retry naming the setup), blind solve, then code's comparison or `key_checker`. A blocked draft regenerates once; a second one is stored `quarantined`. At most three drafts and two verifications.
+  - The model names options by letter and passages by number. `QuestionDraft`'s validator sends a malformed draft back to the model with the reason.
+  - Any issue code from either verifier blocks a question, as does a different answer (`disagreed`).
+  - The worker embeds the question in a process of its own: `isolated` moved from `materials/ingest.py` to `ai/embeddings.py`.
+  - New events `QuestionRequested` and `QuestionFailed`. `QuestionReady` and `QuestionQuarantined` carry `course_id` and `topic_ids`, with the question as aggregate (`EVENTS.md`). No web changes; the SSE map gains question rows in M-11.
+  - New cross-module reads: `materials.service.example_chunks` and `nearest_example`.
+- Tests:
+  - `tests/unit/test_novelty.py`: masking, signatures and each failure reason.
+  - `tests/unit/test_questions.py`: the draft's format checks, the checked draft (letters, citations, dashes, rubric points), the comparator with the 1% tolerance, the verdict and the prompts.
+  - `tests/integration/test_questions.py`: each gate reason against pgvector, with scoping and the 90-day window. Then a verified question served without its key (response and OpenAPI schemas); a disagreeing solve regenerated, then quarantined; a short answer through `key_checker`, where an issue blocks the first draft; a numbers-only rewording retried once, then `not_novel`; `invalid_output`, `budget_exhausted`, the 409, the 422, CSRF and scoping.
+  - `tests/unit/test_worker.py`: a fresh interpreter checks that importing the worker registers every module's consumers. A blanket `ruff check --fix` had dropped those side-effect imports once (ruff flags the shared `studypilot` binding on the last such line, so its `noqa: F401` must sit there).
+  - `tests/unit/test_eval_questions.py`.
+- Eval `question_pipeline` (`evals/question_pipeline.py`, cases in `evals/datasets/question_pipeline/cases.yaml`):
+  - Six generated cases on the style suite's topics score the first draft as valid, novel and verified.
+  - Gold cases are verified with their official key and with a wrong one. The totals are `key_correctness`, `quarantine_precision`, `novelty_pass_rate` and `verified_first_try`.
+  - Four gold smoke cases are committed. Real midterms go in `evals/data/question_pipeline/gold.yaml` (private).
+- To finish:
+  - Put past midterms with official answers in `backend/evals/data/question_pipeline/gold.yaml`, in the cases' format, and run `just evals question_pipeline`. The target is a `key_correctness` of 0.98 or more.
+
 ### M-11 Tests, attempts and the hint ladder (8 h)
 - [ ] Done
 
