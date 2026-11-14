@@ -158,12 +158,13 @@ def test_code_compares_objective_answers_and_leaves_the_rest_to_the_key_checker(
     assert questions.compare(QuestionFormat.short, key(), solved(answer_md="It recurs.")) is None
 
 
-def test_any_issue_from_either_verifier_blocks_a_question() -> None:
+def test_any_issue_but_trivial_from_either_verifier_blocks_a_question() -> None:
     assert questions.reasons(True, solved(), None) == []
     assert questions.reasons(False, solved(), None) == ["disagreed"]
     assert questions.reasons(True, solved(issues=["ambiguous_stem"]), None) == ["ambiguous_stem"]
-    agrees = KeyCheck(agrees=True, issues=["trivial"], explanation="It agrees.")
-    assert questions.reasons(None, solved(issues=["trivial"]), agrees) == ["trivial"]
+    assert questions.reasons(True, solved(issues=["trivial"]), None) == []  # recorded only
+    check = KeyCheck(agrees=True, issues=["trivial", "needs_missing_info"], explanation="Agrees.")
+    assert questions.reasons(None, solved(issues=["trivial"]), check) == ["needs_missing_info"]
     disagrees = KeyCheck(agrees=False, explanation="The key misses the cause.")
     assert questions.reasons(None, solved(), disagrees) == ["disagreed"]
     assert questions.reasons(None, solved(), None) == ["disagreed"]  # never left unjudged

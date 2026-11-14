@@ -72,7 +72,7 @@ def test_tokens_split_cache_reads_and_writes_out_of_input() -> None:
 
 def test_registry_checks_roles_models_and_budgets() -> None:
     real = registry.get_registry()
-    assert real.model("verifier") == ("gpt-6.1-terra", real.models["gpt-6.1-terra"])
+    assert real.model("strong") == ("claude-sonnet-5-5", real.models["claude-sonnet-5-5"])
     assert real.limit("_total") == Decimal(25)
     data = yaml.safe_load(registry.CONFIG.read_text())
     data["agents"]["broken"] = {"role": "nope", "feature": "nowhere", "max_output_tokens": 1}

@@ -67,8 +67,8 @@ roles:
   fast: claude-haiku-5-5
   expert: claude-opus-5-5
   vision: claude-sonnet-5-5
-  verifier: gpt-6.1-terra               # or gemini-flash; Anthropic-only mode: claude-sonnet-5-5 (weaker independence)
-  grader_b: gpt-6.1-terra               # Anthropic-only mode: claude-haiku-5-5
+  verifier: claude-sonnet-5-5           # gpt-6.1-terra once OpenAI has credit (ADR-009); or gemini-flash
+  grader_b: claude-haiku-5-5            # gpt-6.1-terra once OpenAI has credit
   embedder: local-bge-base
 
 agents:                                 # per-agent settings; role decides the model
@@ -498,7 +498,7 @@ Implementation (M-10, `practice/questions.py` and `practice/consumers.py`):
 3. `question_generator` (strong, effort medium, durable) returns one `QuestionDraft`: options named by letter, sources by passage number, and `format` echoed back. Its validator checks what the format needs (one correct letter for mcq, a rubric for short, and so on), so a malformed draft goes back to the model with the reason. Code then drops citations to passages it was not given, refuses a draft in another format or with no source left (`invalid_output`), replaces em dashes when the style says so, and splits the question's point evenly over a short answer's rubric. Deviations from section 6: one set of sources covers the question and its key; no `abs_tol` or `rel_tol` (grading uses ALGORITHMS.md 11's defaults); no code or diagram fields, as the stem's Markdown carries code.
 4. The novelty gate embeds the stem and options in a process of its own (`ai.embeddings.isolated`), as ingestion does, so the worker never keeps the embedder loaded. A failure retries once with the offending setup listed; a second one ends the request `not_novel`.
 5. `blind_solver` (verifier role, effort medium) sees the question with lettered options and only the passages it cites.
-6. Code compares mcq, multi, tf, and math with a single number on both sides (1% relative tolerance). Otherwise `key_checker` judges. A different answer (`disagreed`) blocks the question, and so does any issue code either verifier raises.
+6. Code compares mcq, multi, tf, and math with a single number on both sides (1% relative tolerance). Otherwise `key_checker` judges. A different answer (`disagreed`) blocks the question, and so does every issue code either verifier raises except `trivial`, which is recorded only: the eval saw verifiers call correct recall questions trivial for restating a slide.
 7. A blocked draft is regenerated once, told why, with its stem listed as a setup not to reuse. A second blocked draft is stored `quarantined` with `QuestionQuarantined`; a passing draft is stored `active`, `verified_by = verifier`, with `QuestionReady`. Dropped drafts are not stored, but `verification.earlier` keeps their reasons. A request runs at most three drafts and two verifications.
 
 ### 7.6 Grading (MVP and V1)

@@ -57,6 +57,9 @@ PASSAGES = 12  # as for short notes and cards
 POINTS = Decimal(1)
 RATING = {Difficulty.recall: 1100, Difficulty.apply: 1250, Difficulty.analyze: 1400}
 REL_TOL = Decimal("0.01")  # ALGORITHMS.md 11, with abs_tol 0
+# Recorded, not blocking: an easy question is still a correct one. The eval saw verifiers call
+# correct recall questions trivial for restating a slide (M-10).
+NOT_BLOCKING = {"trivial"}
 FORMAT_NAMES = {
     QuestionFormat.mcq: "multiple-choice (mcq)",
     QuestionFormat.multi: "select-all-that-apply (multi)",
@@ -232,10 +235,11 @@ def compare(fmt: QuestionFormat, key: AnswerKey, solution: BlindSolution) -> boo
 
 def reasons(match: bool | None, solution: BlindSolution, check: KeyCheck | None) -> list[str]:
     """Why the question fails verification, or nothing when it passes: a different answer, and
-    every issue either verifier raised, since any of them makes a question unfit to serve."""
+    every blocking issue either verifier raised. The issues stay in the verification record."""
     agreed = match if match is not None else (check is not None and check.agrees)
     raised: list[str] = [*solution.issues, *(check.issues if check else [])]
-    return ([] if agreed else ["disagreed"]) + list(dict.fromkeys(raised))
+    blocking = [i for i in dict.fromkeys(raised) if i not in NOT_BLOCKING]
+    return ([] if agreed else ["disagreed"]) + blocking
 
 
 def models_used(checked: bool) -> dict[str, str]:

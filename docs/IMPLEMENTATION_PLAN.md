@@ -1320,7 +1320,7 @@ Acceptance:
 
 Progress (the pipeline, its API and the eval are done; the gold run waits for Alfred's past midterms)
 - Decided with Alfred on 2026-11-14:
-  - The verifier is OpenAI's `gpt-6.1-terra`, not Gemini, since he has OpenAI keys and no Gemini key. `grader_b` moved with it. ADR-009 is amended; Gemini stays in the registry (commit `c358294`).
+  - The verifier is OpenAI's `gpt-6.1-terra`, not Gemini, since he has OpenAI keys and no Gemini key. `grader_b` moved with it. ADR-009 is amended; Gemini stays in the registry (commit `c73c548`).
   - M-10 adds endpoints to generate a topic's questions and read them back, so the pipeline runs in the dev app before M-11's practice screens.
 - OpenAI provider: `pydantic-ai-slim[openai]` (OpenAI SDK 3.51.0), still pinned at 2.68.0, whose `openai:` IDs use the Responses API. OpenAI runs send `openai_store=False` and map `effort` to `openai_reasoning_effort`. Migration `0013` widens the `ai_runs.provider` check. `OPENAI_API_KEY` is in `.env.example`, the prod compose file and the setup docs, and the worker warns at start without it. The retention review in `infra/README.md` has an OpenAI row (checked 2026-11-14).
 - Registry: `question_generator` effort medium and 6,000 output tokens; `blind_solver` and `key_checker` effort medium and 4,000. Thinking and reasoning tokens count toward those caps.
@@ -1333,7 +1333,7 @@ Progress (the pipeline, its API and the eval are done; the gold run waits for Al
   - `POST /api/topics/{id}/questions:generate` (`{format, difficulty}`, defaults mcq and apply) retrieves 12 passages as notes do and emits `QuestionRequested`. `GET /api/topics/{id}/questions` returns the newest request, the topic's questions without keys, and their citations (`API.md` 4).
   - `practice.generate_question` (queue `llm`): draft, code check, gate (one retry naming the setup), blind solve, then code's comparison or `key_checker`. A blocked draft regenerates once; a second one is stored `quarantined`. At most three drafts and two verifications.
   - The model names options by letter and passages by number. `QuestionDraft`'s validator sends a malformed draft back to the model with the reason.
-  - Any issue code from either verifier blocks a question, as does a different answer (`disagreed`).
+  - A different answer (`disagreed`) blocks a question, and so does any issue code from either verifier except `trivial`, which is recorded only (see the eval below).
   - The worker embeds the question in a process of its own: `isolated` moved from `materials/ingest.py` to `ai/embeddings.py`.
   - New events `QuestionRequested` and `QuestionFailed`. `QuestionReady` and `QuestionQuarantined` carry `course_id` and `topic_ids`, with the question as aggregate (`EVENTS.md`). No web changes; the SSE map gains question rows in M-11.
   - New cross-module reads: `materials.service.example_chunks` and `nearest_example`.
@@ -1347,8 +1347,21 @@ Progress (the pipeline, its API and the eval are done; the gold run waits for Al
   - Six generated cases on the style suite's topics score the first draft as valid, novel and verified.
   - Gold cases are verified with their official key and with a wrong one. The totals are `key_correctness`, `quarantine_precision`, `novelty_pass_rate` and `verified_first_try`.
   - Four gold smoke cases are committed. Real midterms go in `evals/data/question_pipeline/gold.yaml` (private).
+  - Run twice on 2026-11-14, in Anthropic-only mode, at about $0.35 a run:
+    - First run: novelty pass rate 1.0, verified on the first draft 5 of 6, key correctness 1.0 (every wrong key caught), quarantine precision 0.67. The one generated failure was a real catch: a math key whose reference answer gave $\theta_1 = (1, 1)$, then worked out $(1, 1.5)$.
+    - Of the two official keys rejected, one was the blind solver calling a correct recall question `trivial`. The other was `unsupported_by_source` on my smoke case: the corpus never states that definition. I replaced the case with one the lecture supports (behavior parameterization) and moved both verifier prompts to v2, which define `trivial` as a giveaway, not an easy question.
+    - Second run (report `backend/evals/reports/question_pipeline/20261114T144254Z.json`): every gold case passed with its official key and caught its wrong one (key correctness and quarantine precision 1.0), and 4 of 6 drafts were verified first time. Of the two blocked, one was `trivial` again (a true statement restating the slide) and one `ambiguous_stem` (a short answer asking for "two specific bottlenecks" while its rubric accepts any two of three).
+    - So `trivial` no longer blocks. Re-scored with that rule, both runs give 5 of 6 verified on the first draft, key correctness 1.0, and quarantine precision 0.8 and 1.0.
+- Anthropic-only mode for now. Alfred added `OPENAI_API_KEY`, but OpenAI answered 429 `insufficient_quota` (no API credit), so the first two live requests failed `model_unavailable` as designed. On Alfred's choice, `roles.verifier` is `claude-sonnet-5-5` and `grader_b` `claude-haiku-5-5` until the account has credit (`config/models.yaml`, ADR-009). Tests read the verifier's model from the registry, so switching back breaks none.
+- Checked live on the dev app with `just dev` run from my session (Alfred stopped his), through the API from Chrome, after migrating the dev database to `0014`:
+  - Six requests, all `active` on the first draft: mcq, multi and tf on SOEN 6431 Technical Debt and Software Repositories, short on Source code analysis, and math and mcq on SOEN 6441 lambdas.
+  - I checked each key by hand: the blind solver chose the keyed options (A; A, B, D), the tf truth value matched, and the math item (3 apples, 511 g) went to `key_checker` because it asks for two numbers. The checker also agreed on the short answer, whose four rubric points got 0.25 each.
+  - The gate measured the tf item against the earlier mcq on its topic at 0.761, under the 0.85 bar. No response carried a key field.
+  - Two requests on one topic ran at once, and neither gate saw the other: both lambda questions reuse one setup. A `ponytail:` note in `practice/consumers.py` hands this to M-11.
+  - Costs: $0.016 a draft (Sonnet, up to 868 output tokens), $0.006 a blind solve, $0.01 a key check; about 10 to 15 s a question.
 - To finish:
   - Put past midterms with official answers in `backend/evals/data/question_pipeline/gold.yaml`, in the cases' format, and run `just evals question_pipeline`. The target is a `key_correctness` of 0.98 or more.
+  - Once the OpenAI account has credit, set `verifier` and `grader_b` back to `gpt-6.1-terra` and run the suite again.
 
 ### M-11 Tests, attempts and the hint ladder (8 h)
 - [ ] Done

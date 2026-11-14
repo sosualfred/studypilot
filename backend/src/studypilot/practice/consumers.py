@@ -58,6 +58,9 @@ async def make_question(job: QuestionJob) -> str:
     """Draft, gate and verify until a question is stored or the request fails; returns how it
     ended. A draft that fails the gate gets one retry naming the setup not to reuse; one that
     fails verification gets one regeneration, and a second failure is stored quarantined."""
+    # ponytail: two requests on one topic that run at once cannot see each other in the gate
+    # (seen live: two lambda questions on one setup). M-11, which generates in batches, should
+    # generate a topic's questions one after another, or list the batch's stems in `avoid`.
     avoid: list[str] = []  # setups the next draft must not reuse
     rejected: list[str] = []  # why verification rejected the last draft
     earlier: list[list[str]] = []

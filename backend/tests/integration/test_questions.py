@@ -11,6 +11,7 @@ import httpx
 import pytest
 from sqlalchemy import select
 
+from studypilot.ai.registry import get_registry
 from studypilot.api.app import create_app
 from studypilot.core.db import transaction
 from studypilot.core.errors import BudgetExhausted
@@ -157,6 +158,7 @@ async def test_the_gate_finds_each_reason_in_the_database(
 # The workflow and the API
 
 FAR = vec(0.0, 0.0, 1.0)  # a question embedding unlike every passage and question here
+VERIFIER = get_registry().roles["verifier"]  # Anthropic-only mode or another provider (ADR-009)
 KEY_FIELDS = {
     "answer_key",
     "correct_options",
@@ -334,7 +336,7 @@ async def test_a_verified_question_is_stored_and_served_without_its_key(
     assert row.verification.method == "deterministic"
     assert row.verification.models == {
         "question_generator": "claude-sonnet-5-5",
-        "blind_solver": "gpt-6.1-terra",
+        "blind_solver": VERIFIER,
     }
     assert row.verification.similarity == pytest.approx(0.0)
     assert (
@@ -413,7 +415,7 @@ async def test_short_answers_go_to_the_key_checker_and_any_issue_blocks(
     assert row.verification.method == "key_checker"
     assert row.verification.key_check == agrees
     assert row.verification.earlier == [["ambiguous_stem"]]
-    assert row.verification.models["key_checker"] == "gpt-6.1-terra"
+    assert row.verification.models["key_checker"] == VERIFIER
     assert [p.points for p in row.answer_key.rubric_points] == [0.5, 0.5]
 
 

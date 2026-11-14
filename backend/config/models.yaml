@@ -48,10 +48,11 @@ roles:
   fast: claude-haiku-5-5
   expert: claude-opus-5-5
   vision: claude-sonnet-5-5
-  # The second provider (ADR-009): OpenAI since M-10, as Alfred has OpenAI keys and no Gemini key.
-  # gemini-flash fits here too. Anthropic-only mode: claude-sonnet-5-5 (weaker independence).
-  verifier: gpt-6.1-terra
-  grader_b: gpt-6.1-terra               # Anthropic-only mode: claude-haiku-5-5
+  # The second provider (ADR-009) is OpenAI since M-10: gpt-6.1-terra on both lines (gemini-flash
+  # fits too). Anthropic-only mode until Alfred's OpenAI account has API credit (2026-11-14), with
+  # weaker independence; switch both lines back, then re-run `just evals question_pipeline`.
+  verifier: claude-sonnet-5-5
+  grader_b: claude-haiku-5-5
   embedder: local-bge-base
 
 agents:                                 # per-agent settings; role decides the model

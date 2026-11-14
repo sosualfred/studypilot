@@ -85,14 +85,14 @@ cases:
       gold:
         stem_md: "Take one gradient descent step on $J(\\theta) = \\theta^2$ with learning rate $\\eta = 0.1$, starting from $\\theta = 3$. What is $\\theta$ after the step?"
         numeric_answer: "2.4"
-  - name: gold-functional-interface-short
+  - name: gold-behavior-parameterization-short
     inputs:
       course: SOEN 6441
       topic: Functional programming in Java
       objectives: ["Write lambda expressions"]
       format: short
       gold:
-        stem_md: "What makes a Java interface a functional interface, so that a lambda expression can implement it?"
-        reference_answer_md: "It declares exactly one abstract method. Default and static methods do not count."
-        rubric: ["Exactly one abstract method", "Default and static methods do not count"]
-        wrong_answer_md: "It declares no methods at all, so a lambda can supply any method it needs."
+        stem_md: "Filtering apples first needed `filterGreenApples`, then a method per new requirement. Why does the lecture replace these with `filterApples(inventory, ApplePredicate p)`, and which design pattern does that follow?"
+        reference_answer_md: "Each new requirement would need another near-duplicate filter method. Passing the selection criterion as an `ApplePredicate` (behavior parameterization) lets one `filterApples` method serve every criterion. This follows the Strategy design pattern."
+        rubric: ["One method serves every criterion instead of a near-duplicate method per requirement", "Names the Strategy design pattern"]
+        wrong_answer_md: "To make filtering faster: `filterApples` runs the predicate on several threads, which follows the Observer design pattern."
