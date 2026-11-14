@@ -10,6 +10,7 @@ import {
   ChevronLeftIcon,
   CircleAlertIcon,
   CircleCheckIcon,
+  NotebookTextIcon,
   PlusIcon,
   Trash2Icon,
 } from "lucide-react";
@@ -31,7 +32,7 @@ import type {
 } from "@studypilot/api-client";
 import { BACK_LINK, PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -124,7 +125,20 @@ export function GradingPage({ id }: { id: string }) {
         back={<BackToCourses />}
         title={course.code}
         description={course.title}
-        actions={<ReviewLink courseId={id} />}
+        actions={
+          <>
+            <Link
+              to="/courses/$id/notes"
+              params={{ id }}
+              search={{ topic: undefined }}
+              className={cn(buttonVariants({ variant: "outline" }), TAP)}
+            >
+              <NotebookTextIcon aria-hidden="true" />
+              Notes
+            </Link>
+            <ReviewLink courseId={id} />
+          </>
+        }
       />
       <CourseSummary course={course} components={components} />
       {sections}

@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/native-select";
 import { plural } from "@/features/courses/format";
 import { TAP, TAP_SELECT } from "@/features/courses/touch";
-import { CitationDialog, SourceChip } from "@/features/materials/topic-notes";
+import { CitationDialog, SourceChip } from "@/features/materials/citations";
 import { fromNow } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { cardSources } from "./cards";

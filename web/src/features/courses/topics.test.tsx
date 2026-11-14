@@ -6,6 +6,12 @@ import {
   within,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+} from "@tanstack/react-router";
 import type { TopicCoverageOut, TopicOut } from "@studypilot/api-client";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { configureApiClient, setCsrfToken } from "@/lib/api";
@@ -88,7 +94,15 @@ function setup(extra: Parameters<typeof mockFetch>[0] = {}) {
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <TopicsSection courseId="c1" />
+      <RouterProvider
+        router={createRouter({
+          // The topic rows link to the notes doc.
+          routeTree: createRootRoute({
+            component: () => <TopicsSection courseId="c1" />,
+          }),
+          history: createMemoryHistory(),
+        })}
+      />
     </QueryClientProvider>,
   );
   return calls;

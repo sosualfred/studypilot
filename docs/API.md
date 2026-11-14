@@ -416,7 +416,7 @@ Invalidation map (`web/src/lib/sse.ts`):
 | TopicsUpdated | `['courses', course_id, 'topics']`, `['courses', course_id, 'topic-coverage']` |
 | MaterialIndexed, MaterialFailed | `['courses', course_id, 'materials']`; MaterialIndexed also `['courses', course_id, 'topic-coverage']` |
 | ChunksTagged | `['courses', course_id, 'topic-coverage']` |
-| NotesGenerated, NotesFailed | `['topics', aggregate_id, 'notes']` (the aggregate is the topic) |
+| NotesGenerated, NotesFailed | `['notes', note_id]`: the draft the notes doc is waiting for (M-25; the aggregate is the topic). The doc itself is never refetched, so a refetch cannot replace it under the cursor |
 | CardsCreated, CardsFailed | `['topics', aggregate_id, 'flashcards']` (the aggregate is the topic); CardsCreated also `['flashcards', 'due']` |
 | CardReviewed | `['flashcards', 'due']`, `['topics', topic_id, 'flashcards']` |
 | TestAssembled | `['tests', aggregate_id]` |

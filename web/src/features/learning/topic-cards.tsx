@@ -29,7 +29,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmArchive } from "@/features/courses/confirm-archive";
 import { TAP, TAP_ICON } from "@/features/courses/touch";
-import { CitationDialog, SourceChip } from "@/features/materials/topic-notes";
+import { CitationDialog, SourceChip } from "@/features/materials/citations";
 import { problemMessage } from "@/lib/api";
 import { fromNow } from "@/lib/time";
 import { cn } from "@/lib/utils";

@@ -1364,7 +1364,7 @@ Progress (the pipeline, its API and the eval are done; the gold run waits for Al
   - Once the OpenAI account has credit, set `verifier` and `grader_b` back to `gpt-6.1-terra` and run the suite again.
 
 ### M-25 Course notes as an editable doc (10 h)
-- [ ] Done
+- [x] Done
 
 Added 2026-11-14 at Alfred's request: each course's notes become one doc that he edits like a Google Doc. The AI drafts into it from the course's materials, the web and content Alfred gives it. Decided with Alfred: one doc per course with a section per topic, the Tiptap editor (ADR-016), and web research on every draft with the course's materials first. Read: `PRD.md` MAT-7, `AI.md` 7.4, `ARCHITECTURE.md` ADR-013 and ADR-016.
 
@@ -1403,6 +1403,53 @@ Notes
   - Raw drafts within the limit in 5 of 8 (it was 7 of 8). The three over were 253, 266 and 619 words, cut to 187, 192 and 547.
   - 2 of 8 drafts searched (9 and 10 pages read). Kept paragraphs citing the course: 34; citing the web: 3. 9.3 s per draft on average (5.8 s before).
   - Report: `backend/evals/reports/style/20261114T153144Z.json`.
+- Part 2, web:
+  - `/courses/$id/notes` (`features/materials/course-notes.tsx`, with the schema and helpers in `notes-doc.ts`). Tiptap is pinned at exactly 3.32.2, the newest release more than two weeks old.
+    - Extensions: StarterKit (headings 2 and 3, lists, code, links), tables, math and Markdown (to parse drafts).
+    - The math extension declares KaTeX up to 0.18; the workspace override keeps the app's one KaTeX (0.19.1).
+    - Tiptap ships in the route's own chunk (533 kB), so the course page does not load it.
+  - Topic headings carry their topic's ID. A `citation` node (`kind`, `ref`, `label`, `title`) opens the citation viewer, or the web page (http and https only).
+  - A new doc is built from the seed: each topic's heading, then its note. It is saved on the first change.
+  - Autosave:
+    - It saves 1.5 s after the last change, one save at a time, and retries 5 s after a failure. It also saves when the tab is hidden and when leaving the page, and warns before a tab with unsaved changes closes.
+    - On 409 it stops saving and offers Reload.
+    - The doc loads once: no refetch on focus or SSE replaces it under the cursor.
+  - The draft panel:
+    - Where it shows: a right column on wide screens, sticky and scrolling inside itself. On a phone it opens above the doc and scrolls into view.
+    - What it asks: the topic (the cursor's section by default), the request, your own content and the length. It sends the selection when it has text, and the topic's section.
+    - Waiting: it polls every 3 s, and SSE `NotesGenerated` and `NotesFailed` refresh it (`getNote`).
+    - The draft shows with chips for its passages, its web pages and "Your notes".
+    - Insert puts it after the block the cursor is in when the cursor is in that topic's section. Otherwise it goes at the end of the section, or under a new heading at the end of the doc. Replace selection appears when text was selected.
+  - A formula dialog (toolbar Σ, or a click on a formula) replaces a native prompt. Typing `$$x^2$$` works too.
+  - The course page header links to the doc. Each topic's Notes fold became a link to its section (`?topic=`).
+  - `topic-notes.tsx` and its tests are gone. The citation viewer moved to `citations.tsx`, and its label to `where.ts`.
+  - `GET /api/topics/{id}/notes` stays, though the web no longer calls it. Remove it with its tests when nothing needs it.
+- Found in the live check, fixed in the backend:
+  - With web search on, Claude wrote its `<cite index="1">` tags inside the JSON. Older notes also repeated passage numbers, such as `(C4)`.
+  - `ai.guardrails.no_cite_marks` strips both, in the check and in the seed. A bare `[3]` stays, since it can be code or math.
+  - `note_writer` v3 says to write no citation marks and no sentences about its sources.
+- Tests:
+  - `course-notes.test.tsx`: the seed, chips, the viewer, a web link and the first save at version 0. A draft for the cursor's topic goes after its heading, with the SSE refresh and a save on the version. Then a 409 and a failed draft.
+  - `topics.test.tsx` renders in a router, for the Notes link.
+- Eval `style` on v3:
+  - Every paragraph cited in 8 of 8, and no citation marks in 8 of 8 raw drafts.
+  - No em dash in 8 of 8, and checked notes within the limit in 8 of 8.
+  - Raw drafts within the limit in 6 of 8. The two over were 258 and 257 words.
+  - 2 of 8 drafts searched (9 pages each). Kept paragraphs citing the course: 35; citing the web: 3.
+  - The suite's topics are covered by their courses. Add a case the course does not cover when web research needs tuning.
+  - Report: `backend/evals/reports/style/20261114T155922Z.json`.
+- Checked in Chrome on the dev app (SOEN 6431), after migrating the dev database:
+  - The doc opened from 4 topic notes, with their chips. An edit saved version 1.
+  - "Explain Lehman's laws of software evolution, with an example" is a request the materials do not cover.
+    - v2 left a `<cite>` tag (fixed above).
+    - v3 drafted 3 paragraphs in 21 s for $0.058, with 1 search. Its web chips cite Wikipedia, microservices.io and Medium, next to the course's slides. It went in after the Week 1 heading and saved version 2.
+  - Fixed during the check:
+    - A sticky panel taller than the screen hid Insert.
+    - The longest topic name in the select widened the panel.
+    - A click on a chip counted as a selection.
+    - A topic link scrolled its heading under the toolbar.
+  - At 390 px: no horizontal overflow. The toolbar is two rows, with the buttons scrolling sideways.
+  - Cost: $0.058 to $0.072 per researched draft. Notes without the web cost $0.011 to $0.032. The notes budget of $2 a month covers about 30 researched drafts.
 
 ### M-11 Tests, attempts and the hint ladder (8 h)
 - [ ] Done

@@ -434,13 +434,14 @@ async def test_the_doc_starts_from_topic_notes_and_saves_by_version(
         ("Interest is extra effort.", 2, vec(1.0)),
     )
     await tag(debt, cost, interest)
-    model.outputs = [
-        draft(("Long note.", [2])),
-        draft(("Short note.", [1])),
-        draft(("Draft.", [1])),
-    ]
+    # One at a time, so each run takes its own output.
+    model.outputs = [draft(("Long note (C2).", [2]))]  # older notes repeated passage numbers
     await generate(client, csrf, debt, "long")
+    await drain()
+    model.outputs = [draft(("Short note.", [1]))]
     await generate(client, csrf, debt)  # newer, but the long one is what a doc starts from
+    await drain()
+    model.outputs = [draft(("Draft.", [1]))]
     await generate(client, csrf, debt, instruction="Something else")  # a draft, not a topic note
     await drain()
 

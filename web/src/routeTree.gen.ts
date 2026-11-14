@@ -20,6 +20,7 @@ import { Route as AppUsageRouteImport } from './routes/_app/usage'
 import { Route as AppCaptureIdRouteImport } from './routes/_app/capture_.$id'
 import { Route as AppCoursesIdRouteImport } from './routes/_app/courses_.$id'
 import { Route as AppOutlinesIdRouteImport } from './routes/_app/outlines.$id'
+import { Route as AppCoursesIdNotesRouteImport } from './routes/_app/courses_.$id_.notes'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -75,6 +76,11 @@ const AppOutlinesIdRoute = AppOutlinesIdRouteImport.update({
   path: '/outlines/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCoursesIdNotesRoute = AppCoursesIdNotesRouteImport.update({
+  id: '/courses_/$id_/notes',
+  path: '/courses/$id/notes',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/capture/$id': typeof AppCaptureIdRoute
   '/courses/$id': typeof AppCoursesIdRoute
   '/outlines/$id': typeof AppOutlinesIdRoute
+  '/courses/$id/notes': typeof AppCoursesIdNotesRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -99,6 +106,7 @@ export interface FileRoutesByTo {
   '/capture/$id': typeof AppCaptureIdRoute
   '/courses/$id': typeof AppCoursesIdRoute
   '/outlines/$id': typeof AppOutlinesIdRoute
+  '/courses/$id/notes': typeof AppCoursesIdNotesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -113,6 +121,7 @@ export interface FileRoutesById {
   '/_app/capture_/$id': typeof AppCaptureIdRoute
   '/_app/courses_/$id': typeof AppCoursesIdRoute
   '/_app/outlines/$id': typeof AppOutlinesIdRoute
+  '/_app/courses_/$id_/notes': typeof AppCoursesIdNotesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -127,6 +136,7 @@ export interface FileRouteTypes {
     | '/capture/$id'
     | '/courses/$id'
     | '/outlines/$id'
+    | '/courses/$id/notes'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -139,6 +149,7 @@ export interface FileRouteTypes {
     | '/capture/$id'
     | '/courses/$id'
     | '/outlines/$id'
+    | '/courses/$id/notes'
   id:
     | '__root__'
     | '/_app'
@@ -152,6 +163,7 @@ export interface FileRouteTypes {
     | '/_app/capture_/$id'
     | '/_app/courses_/$id'
     | '/_app/outlines/$id'
+    | '/_app/courses_/$id_/notes'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -238,6 +250,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppOutlinesIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/courses_/$id_/notes': {
+      id: '/_app/courses_/$id_/notes'
+      path: '/courses/$id/notes'
+      fullPath: '/courses/$id/notes'
+      preLoaderRoute: typeof AppCoursesIdNotesRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -251,6 +270,7 @@ interface AppRouteChildren {
   AppCaptureIdRoute: typeof AppCaptureIdRoute
   AppCoursesIdRoute: typeof AppCoursesIdRoute
   AppOutlinesIdRoute: typeof AppOutlinesIdRoute
+  AppCoursesIdNotesRoute: typeof AppCoursesIdNotesRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -263,6 +283,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCaptureIdRoute: AppCaptureIdRoute,
   AppCoursesIdRoute: AppCoursesIdRoute,
   AppOutlinesIdRoute: AppOutlinesIdRoute,
+  AppCoursesIdNotesRoute: AppCoursesIdNotesRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

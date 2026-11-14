@@ -11,7 +11,7 @@ from pydantic_ai.messages import (
     UserPromptPart,
 )
 
-from studypilot.ai.guardrails import plain_dashes
+from studypilot.ai.guardrails import no_cite_marks, plain_dashes
 from studypilot.ai.run import web_pages
 from studypilot.auth.schemas import StyleSettings
 from studypilot.core.ids import new_id
@@ -267,3 +267,13 @@ def test_web_pages_are_the_search_results_and_fetched_pages() -> None:
         "https://en.wikipedia.org/wiki/Currying": "https://en.wikipedia.org/wiki/Currying",
         "https://example.com/notes": "Alfred's link",
     }
+
+
+def test_citation_marks_leave_the_text() -> None:
+    web = 'Lehman studied <cite index="1-2">E-type systems</cite> in depth.'
+    assert no_cite_marks(web) == "Lehman studied E-type systems in depth."
+    assert no_cite_marks("Cost is 70% (C4, C7). See [C3].") == "Cost is 70%. See."
+    assert no_cite_marks("Use `a[1]` and $x_{[2]}$ [12].") == "Use `a[1]` and $x_{[2]}$ [12]."
+    d = NoteDraft(paragraphs=[NoteParagraph(text_md=f"{web} (C1)", sources=[1])])
+    [kept] = checked(d, IDS, {}, own=False, limit=250, avoid_em_dashes=True).paragraphs
+    assert kept.text_md == "Lehman studied E-type systems in depth."

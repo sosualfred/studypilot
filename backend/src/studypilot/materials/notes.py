@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from studypilot.ai.guardrails import plain_dashes
+from studypilot.ai.guardrails import no_cite_marks, plain_dashes
 from studypilot.ai.run import page_key
 from studypilot.auth import service as auth
 from studypilot.auth.schemas import StyleSettings
@@ -122,12 +122,12 @@ def checked(
     """The citation check (AI.md 7.4). A paragraph stays when it cites something and all it
     cites was given or read: passage numbers it was given, pages its run searched or fetched
     (`pages`, from `ai.run.web_pages`), and the student's content when there was some (`own`).
-    The numbers become chunk IDs. Em dashes go when the style says so, and whole paragraphs stay
-    while the note is within `limit` words."""
+    The numbers become chunk IDs. Citation marks in the text go (`no_cite_marks`), em dashes go
+    when the style says so, and whole paragraphs stay while the note is within `limit` words."""
     kept: list[CheckedParagraph] = []
     total = 0
     for p in draft.paragraphs:
-        text = p.text_md.strip()
+        text = no_cite_marks(p.text_md).strip()
         from_student = p.from_student and own
         if (
             not text
@@ -292,13 +292,14 @@ async def _seed(db: AsyncSession, user_id: UUID, course_id: UUID) -> list[NoteSe
         held = best.get(r.topic_id)
         if r.ask is None and (held is None or (held.detail, r.detail) == SHORT_THEN_LONG):
             best[r.topic_id] = r
+
+    def paragraphs(note: Note | None) -> list[CheckedParagraph]:
+        # Notes from before M-25 can repeat passage numbers in the text.
+        found = note.body.paragraphs if note and note.body else []
+        return [p.model_copy(update={"text_md": no_cite_marks(p.text_md)}) for p in found]
+
     return [
-        NoteSeed(
-            topic_id=t.id,
-            name=t.name,
-            week=t.week,
-            paragraphs=b.body.paragraphs if (b := best.get(t.id)) and b.body else [],
-        )
+        NoteSeed(topic_id=t.id, name=t.name, week=t.week, paragraphs=paragraphs(best.get(t.id)))
         for t in await courses.topic_briefs(db, user_id, course_id)
     ]
 

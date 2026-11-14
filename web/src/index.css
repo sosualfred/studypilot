@@ -164,3 +164,78 @@
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * The course notes doc (Tiptap, M-25). Preflight resets headings and lists, so the doc sets its own.
+ * Not in a layer: Tiptap injects unlayered rules (such as `white-space: normal` on chips), and
+ * layered rules always lose to unlayered ones.
+ */
+.notes-doc {
+  @apply min-h-[50dvh] pt-4 text-[0.9375rem] leading-relaxed wrap-break-word outline-none;
+}
+.notes-doc > * + * {
+  @apply mt-3;
+}
+.notes-doc h2 {
+  /* Clear of the sticky toolbar when a topic link scrolls to it. */
+  @apply mt-8 scroll-mt-28 font-heading text-xl font-semibold first:mt-0;
+}
+.notes-doc h3 {
+  @apply mt-6 font-heading text-base font-semibold;
+}
+.notes-doc ul {
+  @apply list-disc pl-6;
+}
+.notes-doc ol {
+  @apply list-decimal pl-6;
+}
+.notes-doc li > p + p,
+.notes-doc li + li {
+  @apply mt-1;
+}
+.notes-doc a {
+  @apply underline underline-offset-4;
+}
+.notes-doc blockquote {
+  @apply border-l-2 pl-4 text-muted-foreground;
+}
+.notes-doc code {
+  @apply rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.8125rem];
+}
+.notes-doc pre {
+  @apply overflow-x-auto rounded-md bg-muted p-3 font-mono text-[0.8125rem] leading-normal;
+}
+.notes-doc pre code {
+  @apply bg-transparent p-0;
+}
+.notes-doc hr {
+  @apply my-6;
+}
+.notes-doc .tableWrapper {
+  @apply overflow-x-auto;
+}
+.notes-doc table {
+  @apply w-full border-collapse text-sm;
+}
+.notes-doc th,
+.notes-doc td {
+  @apply min-w-24 border px-2 py-1 text-left align-top;
+}
+.notes-doc th {
+  @apply bg-muted font-semibold;
+}
+.notes-doc .selectedCell {
+  @apply bg-primary/10;
+}
+.notes-doc [data-type="block-math"] {
+  @apply overflow-x-auto py-1;
+}
+.notes-doc .ProseMirror-selectednode {
+  @apply rounded-sm ring-2 ring-ring;
+}
+.notes-doc .citation-chip[data-kind] {
+  @apply mx-0.5 inline-block max-w-56 cursor-pointer truncate rounded-md border px-1.5 align-baseline text-xs leading-5 text-muted-foreground hover:bg-muted hover:text-foreground;
+}
+.notes-doc .citation-chip[data-kind="web"]::before {
+  content: "\2197\00a0";
+}

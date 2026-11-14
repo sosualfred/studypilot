@@ -17,6 +17,7 @@ def test_the_raw_draft_and_the_checked_note_are_scored_apart() -> None:
     )
     assert score(NoteDetail.short, Written(draft=draft, passages=2)) == {
         "raw_no_em_dash": False,
+        "raw_no_cite_marks": True,
         "raw_within_limit": False,  # 404 words
         "all_cited": False,
         "no_em_dash": True,

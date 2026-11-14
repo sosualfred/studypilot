@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import {
   ListTreeIcon,
   LoaderCircleIcon,
+  NotebookTextIcon,
   PencilIcon,
   PlusIcon,
   SparklesIcon,
@@ -33,7 +35,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { problemMessage, type Problem } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { TopicCards } from "@/features/learning/topic-cards";
-import { TopicNotes } from "@/features/materials/topic-notes";
 import { ConfirmArchive } from "./confirm-archive";
 import { plural } from "./format";
 import { Section } from "./section";
@@ -267,12 +268,16 @@ function TopicRow({
           ))}
         </ul>
       )}
-      {chunks ? (
-        <>
-          <TopicNotes topicId={topic.id} />
-          <TopicCards topicId={topic.id} />
-        </>
-      ) : null}
+      <Link
+        to="/courses/$id/notes"
+        params={{ id: topic.course_id }}
+        search={{ topic: topic.id }}
+        className="flex min-h-10 w-fit items-center gap-1.5 rounded-md font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-8"
+      >
+        <NotebookTextIcon aria-hidden="true" className="size-4" />
+        Notes
+      </Link>
+      {chunks ? <TopicCards topicId={topic.id} /> : null}
     </li>
   );
 }

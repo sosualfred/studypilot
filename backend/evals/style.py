@@ -20,6 +20,7 @@ from pydantic_evals.reporting import EvaluationReport
 from testcontainers.community.postgres import PostgresContainer
 
 from evals import retrieval
+from studypilot.ai.guardrails import no_cite_marks
 from studypilot.ai.run import run_agent_unmetered, web_pages
 from studypilot.auth.schemas import StyleSettings
 from studypilot.core.db import transaction
@@ -63,6 +64,7 @@ def score(detail: NoteDetail, written: Written) -> dict[str, bool | int]:
     kept_words = sum(notes.words(p.text_md) for p in kept)
     return {
         "raw_no_em_dash": not any("—" in t for t in raw),
+        "raw_no_cite_marks": all(no_cite_marks(t) == t for t in raw),
         "raw_within_limit": sum(notes.words(t) for t in raw) <= limit,
         "all_cited": len(cited) == len(raw),
         "no_em_dash": not any("—" in p.text_md for p in kept),
