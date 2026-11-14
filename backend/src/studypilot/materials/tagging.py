@@ -64,7 +64,8 @@ class TagJob:
 # Prompts and outputs (pure)
 
 
-def _location(c: ChunkText) -> str:
+def location(c: ChunkText) -> str:
+    """Where a chunk is: `material · slide 4 · heading path`."""
     where = f"slide {c.slide_no}" if c.slide_no else f"page {c.page_no}" if c.page_no else ""
     return " · ".join(filter(None, [c.material, where, " > ".join(c.heading_path)]))
 
@@ -83,7 +84,7 @@ def topic_list(topics: Sequence[TopicBrief]) -> str:
 
 def tag_prompt(topics: Sequence[TopicBrief], chunks: Sequence[ChunkText]) -> str:
     body = "\n\n".join(
-        f"[C{i}] {_location(c)}\n{c.text[:CHUNK_CHARS]}" for i, c in enumerate(chunks, start=1)
+        f"[C{i}] {location(c)}\n{c.text[:CHUNK_CHARS]}" for i, c in enumerate(chunks, start=1)
     )
     return f"Topics\n{topic_list(topics)}\n\n{untrusted('course_material', body)}"
 

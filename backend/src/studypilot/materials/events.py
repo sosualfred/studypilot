@@ -45,3 +45,25 @@ class ChunksTagged(BaseModel):
     course_id: UUID
     topic_ids: list[UUID]
     chunk_count: int  # chunks that got one of these topics
+
+
+@event_payload("NotesRequested", aggregate="topic")
+class NotesRequested(BaseModel):
+    request_id: UUID  # the notes row, status writing
+    topic_id: UUID
+    course_id: UUID
+
+
+@event_payload("NotesGenerated", aggregate="topic")
+class NotesGenerated(BaseModel):
+    note_id: UUID
+    topic_id: UUID
+    course_id: UUID
+
+
+@event_payload("NotesFailed", aggregate="topic")
+class NotesFailed(BaseModel):
+    note_id: UUID
+    topic_id: UUID
+    course_id: UUID
+    reason_code: str  # budget_exhausted, model_unavailable, invalid_output or error

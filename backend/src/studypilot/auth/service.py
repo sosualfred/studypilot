@@ -19,7 +19,9 @@ from studypilot.auth.models import (
     OAuthCredential,
     Provider,
     User,
+    UserSettings,
 )
+from studypilot.auth.schemas import StyleSettings
 from studypilot.core.crypto import get_keyring, row_aad
 from studypilot.core.db import transaction
 from studypilot.core.errors import CalendarNotConnected, UpstreamUnavailable
@@ -33,6 +35,12 @@ EXPIRY_MARGIN = timedelta(seconds=60)
 
 async def user_timezone(db: AsyncSession, user_id: UUID) -> str:
     return (await db.get_one(User, user_id)).timezone
+
+
+async def style_settings(db: AsyncSession, user_id: UUID) -> StyleSettings:
+    """How generated text is written for the user (`user_settings.style`)."""
+    row = await db.get(UserSettings, user_id)
+    return row.style if row else StyleSettings()
 
 
 async def calendar_credential(db: AsyncSession, user_id: UUID) -> OAuthCredential | None:

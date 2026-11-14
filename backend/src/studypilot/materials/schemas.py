@@ -1,4 +1,5 @@
-"""Materials API models (API.md 4): materials, topic suggestions and topic coverage."""
+"""Materials API models (API.md 4): materials, topic suggestions, topic coverage, search and
+topic notes."""
 
 from datetime import datetime
 from typing import Annotated
@@ -6,8 +7,15 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from studypilot.materials.ai_schemas import ProposedTopic
-from studypilot.materials.models import AssignmentStatus, ChunkKind, MaterialKind, MaterialStatus
+from studypilot.materials.ai_schemas import CheckedParagraph, ProposedTopic
+from studypilot.materials.models import (
+    AssignmentStatus,
+    ChunkKind,
+    MaterialKind,
+    MaterialStatus,
+    NoteDetail,
+    NoteStatus,
+)
 
 Title = Annotated[str, Field(min_length=1, max_length=200)]
 
@@ -79,3 +87,39 @@ class SearchHit(BaseModel):
     heading_path: list[str]
     text: str
     score: float  # reciprocal rank fusion, for ordering only
+
+
+class NotesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    detail: NoteDetail = NoteDetail.short  # long: "More detail"
+
+
+class NoteOut(BaseModel):
+    id: UUID
+    topic_id: UUID
+    detail: NoteDetail
+    status: NoteStatus
+    error_code: str | None  # once failed
+    paragraphs: list[CheckedParagraph]  # once ready; each cites chunks listed in `citations`
+    created_at: datetime
+
+
+class Citation(BaseModel):
+    """A passage a note cites, with what the citation viewer shows: the material, its page or
+    slide, the passage's box on the page (0 to 1, top-left) and its text."""
+
+    chunk_id: UUID
+    material_id: UUID
+    material_title: str
+    mime: str
+    page_no: int | None
+    slide_no: int | None
+    heading_path: list[str]
+    bbox: list[float] | None
+    text: str
+
+
+class TopicNotesOut(BaseModel):
+    notes: list[NoteOut]  # newest first: per detail, the newest request and the newest ready note
+    citations: list[Citation]  # every passage those notes cite

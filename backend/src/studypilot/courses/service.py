@@ -605,6 +605,13 @@ async def topic_briefs(db: AsyncSession, user_id: UUID, course_id: UUID) -> list
     ]
 
 
+async def topic_brief(db: AsyncSession, user_id: UUID, topic_id: UUID) -> tuple[UUID, TopicBrief]:
+    """A topic of an unarchived course, with its course's ID (materials: notes). 404 otherwise."""
+    [(row, objectives)] = await _with_objectives(db, [await _topic(db, user_id, topic_id)])
+    brief = TopicBrief(row.id, row.name, row.week, row.description, tuple(objectives))
+    return row.course_id, brief
+
+
 async def lock_topics(db: AsyncSession, user_id: UUID, topic_ids: Collection[UUID]) -> set[UUID]:
     """Those of `topic_ids` that still exist, locked against deletion until the transaction
     ends, so the caller can insert rows that reference them."""

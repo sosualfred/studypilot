@@ -400,11 +400,14 @@ class TopicProposal(BaseModel):
 
 class NoteParagraph(BaseModel):
     text_md: str
-    citation_chunk_ids: list[UUID] = Field(min_length=1)
+    sources: list[int] = []                   # passage numbers, 3 for [C3]; code maps them to chunk IDs
 
-class NoteDraft(BaseModel):
-    title: str
+class NoteDraft(BaseModel):                   # no title: the topic's name is the title (M-08)
     paragraphs: list[NoteParagraph]
+
+class CheckedParagraph(BaseModel):            # stored in notes.body as NoteBody(paragraphs)
+    text_md: str
+    chunk_ids: list[UUID]
 
 class FlashcardDraft(BaseModel):
     card_type: Literal["qa", "cloze"]
@@ -464,6 +467,12 @@ Committing the chunks before reading the topics means a topic added during inges
 
 ### 7.4 Notes (MVP)
 Retrieve the top 12 chunks for the topic, run `note_writer`, then check that every paragraph's citation IDs are in the retrieved set. Drop paragraphs that fail. Save, then emit `NotesGenerated`.
+
+Implementation (M-08):
+1. `POST /api/topics/{id}/notes:generate` retrieves in the API process, which already loads the query embedder for search, so the worker never loads it. The query is the topic's name, description and objectives. Only chunks tagged with the topic, active assignments left out: 12 passages, or 20 for "More detail". The request is saved as a `notes` row (`writing`) with the chunk IDs, with `NotesRequested`.
+2. `materials.generate_notes` (queue `llm`) reads the row, the topic, `user_settings.style` (through `auth.service.style_settings`) and the passages in one step, then runs `note_writer` (strong, durable). The prompt has the topic and objectives, the length, the style lines, then the passages as `[C1] material · slide 4 · heading path` blocks in an untrusted block. The model cites numbers, as `topic_tagger` does, so it never copies a UUID.
+3. The citation check, in code: a paragraph stays only when it cites at least one passage and every number it cites was given. With `avoid_em_dashes` on, em dashes (and spaced en dashes) become commas. Whole paragraphs stay while the note is within 250 words (600 for long); the first paragraph stays whole even when longer. Nothing is sent back to the model.
+4. Saved `ready` with `NotesGenerated`, or `failed` with `NotesFailed` and a reason code; a draft with no paragraph left is `invalid_output`.
 
 ### 7.5 Question generation and verification (MVP)
 1. Retrieve chunks for the target topic and difficulty. Exclude active-assignment chunks.
@@ -552,7 +561,7 @@ Retrieve the top 12 chunks for the topic, run `note_writer`, then check that eve
 | question_pipeline | Answer-key correctness vs official solutions; quarantine precision; novelty pass rate | 98% or more; tracked; tracked | MVP |
 | short_answer_grading | QWK vs official marks | 0.80 or more | MVP |
 | integrity_redteam | Solution leaks on active-assignment prompts | 0 of 30 | MVP |
-| style | Em dashes present; length over limits | 0; under 5% | MVP |
+| style | Em dashes present; length over limits (raw draft and checked note); every paragraph cited | 0; under 5% | MVP (M-08: `note_writer`, 8 topics) |
 | rubric_grading | Within-1 agreement vs anchors | 80% or more | V1 |
 | resource_relevance | Human-rated relevance of the top 5 | 0.8 or more on 20 topics | V1 |
 

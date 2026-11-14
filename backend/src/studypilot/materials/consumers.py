@@ -1,5 +1,5 @@
-"""Materials consumers: ingestion, one file at a time, and topic tagging (INTEGRATIONS.md 6,
-AI.md 7.3)."""
+"""Materials consumers: ingestion, one file at a time, topic tagging and topic notes
+(INTEGRATIONS.md 6, AI.md 7.3 and 7.4)."""
 
 import asyncio
 from uuid import UUID
@@ -7,15 +7,17 @@ from uuid import UUID
 import structlog
 from dbos import DBOS
 
-from studypilot.ai.run import failure_detail, run_structured
+from studypilot.ai.run import failure_detail, failure_reason, run_structured
 from studypilot.capture.inputs import model_image
 from studypilot.courses.events import TopicsUpdated
 from studypilot.events import consumer, load_event
-from studypilot.materials import ingest, service, tagging
-from studypilot.materials.agents import page_transcriber, topic_tagger
-from studypilot.materials.events import MaterialUploaded
+from studypilot.materials import ingest, notes, service, tagging
+from studypilot.materials.agents import note_writer, page_transcriber, topic_tagger
+from studypilot.materials.ai_schemas import NoteDraft
+from studypilot.materials.events import MaterialUploaded, NotesRequested
 from studypilot.materials.ingest import IngestJob, Parsed
-from studypilot.materials.parsing import ChunkDraft, page_png
+from studypilot.materials.notes import NotesJob
+from studypilot.materials.parsing import ChunkDraft
 from studypilot.materials.tagging import Tag, TagJob
 from studypilot.storage import base as storage
 
@@ -45,7 +47,7 @@ async def store_pages(job: IngestJob, pages: list[int]) -> None:
     """Render the pages page_transcriber reads; the file route serves them too."""
     data = await _read(job.storage_key)
     for n in pages:
-        png = await asyncio.to_thread(page_png, data, n)
+        png = await asyncio.to_thread(service.page_png, data, n)
         key = service.page_key(job.user_id, job.material_id, n, "png")
         await storage.get_storage().put(key, png, "image/png")
 
@@ -176,3 +178,44 @@ async def retag_new_topics(event_id: str) -> None:
         return
     tagged = await save_new_topic_tags(job, await _tag(job))
     log.info("topics_tagged", course_id=str(job.course_id), topics=len(job.topics), chunks=tagged)
+
+
+@DBOS.step()
+async def claim_notes(event_id: str) -> NotesJob | None:
+    event = await load_event(event_id)
+    if event.user_id is None:
+        return None
+    return await notes.claim(event.payload_as(NotesRequested).request_id, event.user_id)
+
+
+@DBOS.step()  # DBOS records step outputs, not inputs, so passing the draft costs nothing
+async def save_notes(job: NotesJob, draft: NoteDraft) -> int:
+    return await notes.save(job, draft)
+
+
+@DBOS.step()
+async def fail_notes(job: NotesJob, reason: str) -> None:
+    await notes.fail(job, reason)
+
+
+@consumer("NotesRequested", name="materials.generate_notes", queue="llm")
+@DBOS.workflow()
+async def generate_notes(event_id: str) -> None:
+    """note_writer on the passages retrieved for the request, then the citation check. A failed
+    run marks the request failed, and the user can ask again."""
+    job = await claim_notes(event_id)
+    if job is None:
+        return
+    try:
+        prompt = notes.note_prompt(job.topic, job.detail, job.style, job.passages)
+        draft = await run_structured(note_writer, prompt, deps=None, user_id=job.user_id)
+        kept = await save_notes(job, draft)
+    except Exception as e:  # DBOS cancellation is a BaseException and passes through
+        log.warning(
+            "notes_failed",
+            note_id=str(job.note_id),
+            error=type(e).__name__,
+            detail=failure_detail(e),
+        )
+        return await fail_notes(job, failure_reason(e))
+    log.info("notes_written", note_id=str(job.note_id), drafted=len(draft.paragraphs), kept=kept)

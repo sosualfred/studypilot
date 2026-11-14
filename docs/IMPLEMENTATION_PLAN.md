@@ -1197,11 +1197,64 @@ Notes
 - Tests: `tests/unit/test_retrieval.py` (the golden case, ties, the page cap), `tests/integration/test_retrieval.py` (fusion with chosen vectors, any-word matching, every filter, auth, 404 and 422) and `tests/unit/test_eval_retrieval.py` (scoring, the label check, the 50 committed cases).
 
 ### M-08 Notes and citation viewer (5 h)
-- [ ] Done
+- [x] Done
 
 Scope: `note_writer`, the citation checker, `NotesRequested` and `NotesGenerated`, and the notes UI with citations opening the PDF viewer at the right page with a highlight, plus "more detail".
 
 Acceptance: every paragraph cites retrieved chunks. Default length is 250 words or fewer. There are no em dashes when the style setting is on.
+
+Notes
+- Decided with Alfred on 2026-11-13:
+  - A citation opens its page as an image the server renders, with the passage outlined, instead of pdf.js. No new dependency.
+  - Length and em dashes are enforced in code. Nothing is sent back to the model.
+  - "More detail" writes a longer version (up to 600 words), kept next to the short one.
+- Backend:
+  - Migration `0011` adds `notes`, one row per request: `detail` (short or long), `status` (`writing`, `ready`, `failed`), the retrieved `chunk_ids`, the checked `body` and an `error_code`. Deviation from `DATA_MODEL.md`: no `version` and no `ai_run_id`. Rows order by time, and the run is in `ai_runs` under the workflow's ID.
+  - `POST /api/topics/{id}/notes:generate` retrieves in the API process, which loads the query embedder for search anyway, so the worker never loads it. The query is the topic's name, description and objectives. It takes chunks tagged with the topic only, leaves out active assignments, and keeps 12 passages (20 for long). 409 when none. Then it saves the request and emits `NotesRequested`.
+  - Tagged chunks only, because 78 to 98% of chunks are tagged and the untagged ones are mostly logistics. A topic with no tagged passage gets a 409 instead of notes from loosely related chunks.
+  - `materials.generate_notes` (queue `llm`) runs `note_writer` (Sonnet 5.5, durable). The prompt has the topic, the length and the user's style lines, then the passages as numbered `[C1]` blocks in an untrusted block. The model cites numbers, as `topic_tagger` does, and code maps them to chunk IDs.
+  - The citation check (`materials/notes.py`, pure):
+    - It drops a paragraph with no source, or one that cites a number it was not given.
+    - With `avoid_em_dashes` on, em dashes and spaced en dashes become commas.
+    - Whole paragraphs stay while the note is within 250 words (600 for long). The first stays whole even when longer (`ponytail:` note).
+    - A draft with nothing left fails as `invalid_output`.
+  - New event `NotesFailed`. `NotesRequested` and `NotesGenerated` carry `course_id`, and all three use the topic as aggregate (`EVENTS.md`).
+  - `GET /api/topics/{id}/notes` returns, per detail, the newest request and the newest ready note, with the cited chunks and what the viewer needs.
+  - `GET /api/materials/{id}/file?page=` renders a PDF page on its first request and stores it next to ingestion's pages. `page_png` moved from `parsing.py` to `service.py`, so the API never imports Docling's types.
+  - New cross-module reads: `auth.service.style_settings` and `courses.service.topic_brief`.
+- Web:
+  - Each topic with passages has a Notes fold (`features/materials/topic-notes.tsx`) with:
+    - Write notes, More detail and Shorter, and Rewrite
+    - a writing state that polls every 5 s; SSE `NotesGenerated` and `NotesFailed` refresh it too
+    - a failure with its reason and Try again
+    - numbered source chips under each paragraph
+  - A chip opens the citation viewer (Radix Dialog):
+    - A PDF shows the page image with the passage outlined in amber, scrolled to it in its own pane, so the title and Close stay in view.
+    - An image material shows the image. Slides and documents show the text only.
+    - Then the passage text, and a link that opens the file (at its page for a PDF).
+  - The passage shows as plain text, so a table reads as its rows. `remark-gfm` would render tables; it is a dependency outside the stack (`ponytail:` note).
+  - `components/markdown.tsx`: code blocks scroll sideways in a muted box, and long words wrap. Notes do have code now (SOEN 6441). Shiki still waits, since plain code reads fine so far (`ponytail:` note).
+  - `ARCHITECTURE.md` no longer lists react-pdf.
+- Tests:
+  - `tests/unit/test_notes.py`: the check, dashes, the word cap and the prompt.
+  - `tests/integration/test_notes.py`:
+    - only tagged passages, with the active assignment left out
+    - checked paragraphs and their citations
+    - more detail, then a failed rewrite, with the ready notes still shown
+    - invalid output, the 409, CSRF and scoping
+    - a PDF page rendered on demand
+  - `tests/unit/test_eval_style.py`.
+  - `notes.test.tsx`: writing and the SSE refresh, the viewer with its box, a slide, more detail with a failure, and the 409.
+  - `test_materials.py` now expects a rendered page, and `test_schema.py` knows `notes`.
+- Eval `style` (`evals/style.py`, `AI.md` 13): 8 cases (6 short, 2 long) on the retrieval corpus's courses.
+  - Raw drafts: no em dash in 8 of 8, every paragraph cited in 8 of 8, within the limit in 7 of 8. The miss was a short note at 262 words; the check cut its last paragraph, leaving 194.
+  - Checked notes: 8 of 8 within the limit, with no em dash.
+  - 5.8 s per note on average. Report: `backend/evals/reports/style/20261114T002523Z.json`.
+- Checked in Chrome on the dev app (SOEN 6431 and SOEN 6441), after migrating the dev database and restarting the worker:
+  - Course overview: the short note was 218 words in 4 paragraphs, the long one 556 in 7. No em dash, and every paragraph cited outline pages or slides.
+  - The outline citation opened page 3, rendered on demand, with the schedule table outlined. A slide citation showed its text and the file link.
+  - At 390 px: no horizontal overflow, the viewer fits, and the SOEN 6441 lambdas note keeps its code blocks scrolling inside their box.
+  - Four notes: $0.011 to $0.032 each, 5 to 10 s.
 
 ### M-09 Flashcards and FSRS (6 h)
 - [ ] Done

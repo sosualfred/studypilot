@@ -1,6 +1,7 @@
-"""Materials LLM output schemas (AI.md 6 and 7.3)."""
+"""Materials LLM output schemas (AI.md 6, 7.3 and 7.4)."""
 
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -41,3 +42,30 @@ class ProposedTopic(BaseModel):
 
 class TopicProposal(BaseModel):
     topics: list[ProposedTopic]
+
+
+class NoteParagraph(BaseModel):
+    text_md: str = Field(
+        description="One paragraph of Markdown, math as LaTeX between $ (inline) or $$ (display)."
+    )
+    sources: list[int] = Field(
+        default=[],
+        description="The passages it draws on, at least one, by number: 3 for [C3].",
+    )
+
+
+class NoteDraft(BaseModel):
+    """note_writer's output. Code checks it into a NoteBody."""
+
+    paragraphs: list[NoteParagraph]
+
+
+class CheckedParagraph(BaseModel):
+    text_md: str
+    chunk_ids: list[UUID]  # the passages it cites, never empty
+
+
+class NoteBody(BaseModel):
+    """A note as stored (`notes.body`): the paragraphs that passed the citation check."""
+
+    paragraphs: list[CheckedParagraph]

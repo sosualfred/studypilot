@@ -102,8 +102,10 @@ async def test_each_type_is_stored_listed_and_streamed_back(
     assert r.headers["content-security-policy"] == "sandbox"
     assert r.headers["content-disposition"] == "inline"
     assert (await client.get(f"/api/materials/{ids[0]}/file")).content == files[0][1]
-    # Pages are rendered by ingestion (M-05): before that a page is missing; past the end, none.
+    # A PDF page is rendered the first time it is asked for (M-08); a slide never is.
     r = await client.get(f"/api/materials/{ids[0]}/file", params={"page": 2})
+    assert (r.status_code, r.headers["content-type"]) == (200, "image/png")
+    r = await client.get(f"/api/materials/{ids[1]}/file", params={"page": 1})
     assert (r.status_code, r.json()["detail"]) == (404, "The file is missing.")
     r = await client.get(f"/api/materials/{ids[0]}/file", params={"page": 3})
     assert (r.status_code, r.json()["detail"]) == (404, "No such page.")

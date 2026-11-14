@@ -37,6 +37,8 @@ const INVALIDATES: Record<string, string[]> = {
   MaterialFailed: ["listMaterials"],
   TopicsUpdated: ["listTopics", "getTopicCoverage"],
   ChunksTagged: ["getTopicCoverage"],
+  NotesGenerated: ["getTopicNotes"],
+  NotesFailed: ["getTopicNotes"],
   BudgetThresholdReached: ["getUsage"],
   BudgetExhausted: ["getUsage"],
 };

@@ -1,7 +1,12 @@
 """Materials agents (AI.md 5)."""
 
 from studypilot.ai.agents import define_agent
-from studypilot.materials.ai_schemas import ChunkTagBatch, PageTranscription, TopicProposal
+from studypilot.materials.ai_schemas import (
+    ChunkTagBatch,
+    NoteDraft,
+    PageTranscription,
+    TopicProposal,
+)
 
 page_transcriber = define_agent(
     "page_transcriber",
@@ -16,6 +21,14 @@ topic_tagger = define_agent(
     output_type=ChunkTagBatch,
     deps_type=type(None),
     prompt="materials/prompts/topic_tagger.v1.md",
+    durable=True,
+)
+
+note_writer = define_agent(
+    "note_writer",
+    output_type=NoteDraft,
+    deps_type=type(None),
+    prompt="materials/prompts/note_writer.v1.md",
     durable=True,
 )
 

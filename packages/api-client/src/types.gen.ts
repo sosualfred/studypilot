@@ -369,9 +369,68 @@ export type CapturePage = {
 export type CaptureStatus = 'received' | 'extracting' | 'extracted' | 'failed';
 
 /**
+ * CheckedParagraph
+ */
+export type CheckedParagraph = {
+    /**
+     * Text Md
+     */
+    text_md: string;
+    /**
+     * Chunk Ids
+     */
+    chunk_ids: Array<string>;
+};
+
+/**
  * ChunkKind
  */
 export type ChunkKind = 'content' | 'worked_example' | 'past_exam' | 'assignment' | 'outline';
+
+/**
+ * Citation
+ *
+ * A passage a note cites, with what the citation viewer shows: the material, its page or
+ * slide, the passage's box on the page (0 to 1, top-left) and its text.
+ */
+export type Citation = {
+    /**
+     * Chunk Id
+     */
+    chunk_id: string;
+    /**
+     * Material Id
+     */
+    material_id: string;
+    /**
+     * Material Title
+     */
+    material_title: string;
+    /**
+     * Mime
+     */
+    mime: string;
+    /**
+     * Page No
+     */
+    page_no: number | null;
+    /**
+     * Slide No
+     */
+    slide_no: number | null;
+    /**
+     * Heading Path
+     */
+    heading_path: Array<string>;
+    /**
+     * Bbox
+     */
+    bbox: Array<number> | null;
+    /**
+     * Text
+     */
+    text: string;
+};
 
 /**
  * ComponentDraft
@@ -1035,6 +1094,51 @@ export type ModelUse = {
  * NeedStatus
  */
 export type NeedStatus = 'secured' | 'reachable' | 'not_reachable';
+
+/**
+ * NoteDetail
+ */
+export type NoteDetail = 'short' | 'long';
+
+/**
+ * NoteOut
+ */
+export type NoteOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Topic Id
+     */
+    topic_id: string;
+    detail: NoteDetail;
+    status: NoteStatus;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Paragraphs
+     */
+    paragraphs: Array<CheckedParagraph>;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * NoteStatus
+ */
+export type NoteStatus = 'writing' | 'ready' | 'failed';
+
+/**
+ * NotesRequest
+ */
+export type NotesRequest = {
+    detail?: NoteDetail;
+};
 
 /**
  * OutlineConfirmIn
@@ -1878,6 +1982,20 @@ export type TopicIn = {
      * Objectives
      */
     objectives?: Array<string>;
+};
+
+/**
+ * TopicNotesOut
+ */
+export type TopicNotesOut = {
+    /**
+     * Notes
+     */
+    notes: Array<NoteOut>;
+    /**
+     * Citations
+     */
+    citations: Array<Citation>;
 };
 
 /**
@@ -3674,6 +3792,69 @@ export type SearchCourseResponses = {
 };
 
 export type SearchCourseResponse = SearchCourseResponses[keyof SearchCourseResponses];
+
+export type GenerateNotesData = {
+    /**
+     * Body
+     */
+    body?: NotesRequest | null;
+    path: {
+        /**
+         * Topic Id
+         */
+        topic_id: string;
+    };
+    query?: never;
+    url: '/api/topics/{topic_id}/notes:generate';
+};
+
+export type GenerateNotesErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GenerateNotesError = GenerateNotesErrors[keyof GenerateNotesErrors];
+
+export type GenerateNotesResponses = {
+    /**
+     * Successful Response
+     */
+    202: NoteOut;
+};
+
+export type GenerateNotesResponse = GenerateNotesResponses[keyof GenerateNotesResponses];
+
+export type GetTopicNotesData = {
+    body?: never;
+    path: {
+        /**
+         * Topic Id
+         */
+        topic_id: string;
+    };
+    query?: never;
+    url: '/api/topics/{topic_id}/notes';
+};
+
+export type GetTopicNotesErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetTopicNotesError = GetTopicNotesErrors[keyof GetTopicNotesErrors];
+
+export type GetTopicNotesResponses = {
+    /**
+     * Successful Response
+     */
+    200: TopicNotesOut;
+};
+
+export type GetTopicNotesResponse = GetTopicNotesResponses[keyof GetTopicNotesResponses];
 
 export type GetUsageData = {
     body?: never;

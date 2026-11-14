@@ -1,4 +1,5 @@
-"""Materials routes (API.md 4): materials, topic suggestions, topic coverage and search."""
+"""Materials routes (API.md 4): materials, topic suggestions, topic coverage, search and topic
+notes."""
 
 from enum import StrEnum
 from typing import Annotated
@@ -12,13 +13,16 @@ from studypilot.auth.deps import DB, CurrentUser
 from studypilot.core import ratelimit
 from studypilot.core.errors import FieldError, NotFound, ValidationFailed
 from studypilot.core.uploads import capped_request
-from studypilot.materials import service
+from studypilot.materials import notes, service
 from studypilot.materials.models import AssignmentStatus, MaterialKind
 from studypilot.materials.schemas import (
     MaterialOut,
     MaterialPatch,
+    NoteOut,
+    NotesRequest,
     SearchHit,
     TopicCoverageOut,
+    TopicNotesOut,
     TopicSuggestionsOut,
 )
 from studypilot.materials.uploads import MATERIAL_MAX_BYTES
@@ -131,14 +135,15 @@ async def get_material_file(
     db: DB,
     page: Annotated[int | None, Query(ge=1)] = None,
 ) -> StreamingResponse:
-    """The stored file, or with `page`, that page as rendered by ingestion (PNG)."""
+    """The stored file, or with `page`, that page as a PNG: a PDF page is rendered the first time
+    it is asked for."""
     async with db.begin():
         row = await service.get_material(db, auth.user.id, material_id)
     if page is None:
         return await stream_object(row.storage_key, row.mime)
     if row.page_count is None or page > row.page_count:
         raise NotFound("No such page.")
-    return await stream_object(service.page_key(auth.user.id, row.id, page, "png"), "image/png")
+    return await stream_object(await service.page_image(row, page), "image/png")
 
 
 @router.post("/courses/{course_id}/topics:suggest")
@@ -169,3 +174,24 @@ async def search_course(
     best first, each with its material and page or slide for a citation."""
     async with db.begin():
         return await service.retrieve(db, auth.user.id, course_id, q)
+
+
+@router.post("/topics/{topic_id}/notes:generate", status_code=202)
+async def generate_notes(
+    auth: CurrentUser, topic_id: UUID, db: DB, body: NotesRequest | None = None
+) -> NoteOut:
+    """Write notes on a topic from the passages of the course's materials tagged with it: 250
+    words or fewer, or with `detail: long` ("More detail") up to 600. Returns the request,
+    `writing`; NotesGenerated or NotesFailed follows. 409 when no indexed material covers the
+    topic yet."""
+    ratelimit.hit(ratelimit.AI, "ai", str(auth.user.id))
+    detail = (body or NotesRequest()).detail
+    return notes.note_out(await notes.request_notes(db, auth.user.id, topic_id, detail))
+
+
+@router.get("/topics/{topic_id}/notes")
+async def get_topic_notes(auth: CurrentUser, topic_id: UUID, db: DB) -> TopicNotesOut:
+    """Per detail, the newest request (writing, ready or failed) and the newest ready note, with
+    the passages they cite."""
+    async with db.begin():
+        return await notes.topic_notes(db, auth.user.id, topic_id)

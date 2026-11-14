@@ -25,11 +25,11 @@ from studypilot.materials.parsing import (
     code_pieces,
     convert,
     is_slides,
-    page_png,
     pages_to_transcribe,
     pieces,
     transcript_drafts,
 )
+from studypilot.materials.service import page_png
 
 
 def words(text: str) -> int:

@@ -6,9 +6,12 @@ import asyncio
 from collections import Counter
 from collections.abc import Collection
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
+from typing import Any, cast
 from uuid import UUID
 
+import pypdfium2 as pdfium  # pyright: ignore[reportMissingTypeStubs]
 import structlog
 from sqlalchemy import ColumnElement, Text, exists, func, select, text
 from sqlalchemy.dialects.postgresql import TSQUERY
@@ -58,6 +61,30 @@ log = structlog.get_logger("studypilot.materials")
 def page_key(user_id: UUID, material_id: UUID, page: int, ext: str) -> str:
     """Where ingestion stores a rendered page (M-05)."""
     return storage.check_key(f"u/{user_id}/material/{material_id}/pages/{page}.{ext}")
+
+
+def page_png(data: bytes, page_no: int) -> bytes:
+    """One PDF page as a PNG at 150 DPI, capped at 2048 pixels."""
+    document: Any = cast(Any, pdfium).PdfDocument(data)  # partial type hints upstream
+    try:
+        page = document[page_no - 1]
+        width, height = page.get_size()
+        out = BytesIO()
+        page.render(scale=min(150 / 72, 2048 / max(width, height))).to_pil().save(out, "PNG")
+        return out.getvalue()
+    finally:
+        document.close()
+
+
+async def page_image(row: Material, page: int) -> str:
+    """The storage key of a page's PNG. Ingestion stores the pages page_transcriber reads; any
+    other PDF page is rendered and stored the first time a citation opens it (M-08)."""
+    key = page_key(row.user_id, row.id, page, "png")
+    store = storage.get_storage()
+    if row.mime == "application/pdf" and not await store.exists(key):
+        data = b"".join([c async for c in store.get_stream(row.storage_key)])
+        await store.put(key, await asyncio.to_thread(page_png, data, page), "image/png")
+    return key
 
 
 def _status(kind: MaterialKind, status: AssignmentStatus | None) -> AssignmentStatus | None:

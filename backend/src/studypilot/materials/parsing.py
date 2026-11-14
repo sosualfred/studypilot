@@ -9,9 +9,8 @@ from dataclasses import dataclass, replace
 from functools import cache
 from importlib.metadata import version
 from io import BytesIO
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import TYPE_CHECKING, Literal
 
-import pypdfium2 as pdfium  # pyright: ignore[reportMissingTypeStubs]
 from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.items.code import CodeItem
 from docling_core.types.doc.items.picture.picture import PictureItem
@@ -180,19 +179,6 @@ def pieces(doc: DoclingDocument) -> list[Piece]:
 def code_pieces(text: str) -> list[Piece]:
     """A code file as blocks split on blank lines; each block stays whole."""
     return [Piece(b, None, (), None, "code") for b in re.split(r"\n\s*\n", text) if b.strip()]
-
-
-def page_png(data: bytes, page_no: int) -> bytes:
-    """One PDF page as a PNG at 150 DPI, capped at 2048 pixels, for page_transcriber."""
-    document: Any = cast(Any, pdfium).PdfDocument(data)  # partial type hints upstream
-    try:
-        page = document[page_no - 1]
-        width, height = page.get_size()
-        out = BytesIO()
-        page.render(scale=min(150 / 72, 2048 / max(width, height))).to_pil().save(out, "PNG")
-        return out.getvalue()
-    finally:
-        document.close()
 
 
 def transcript_drafts(

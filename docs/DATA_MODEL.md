@@ -343,16 +343,21 @@ chunk_topics -- MVP (M-06)
   primary key (chunk_id, topic_id)
   index (topic_id)                                            -- topic filters and the cascade
 
-notes -- MVP
+notes -- MVP (M-08): one row per request; the newest ready one of each detail is shown
   id uuid pk
   user_id uuid fk users
   course_id uuid fk courses on delete cascade
   topic_id uuid fk topics on delete cascade
-  body jsonb not null                                         -- NoteDraft (paragraphs with citations)
-  version int not null default 1
-  ai_run_id uuid
-  created_at
+  detail text not null check (detail in ('short','long'))     -- long is "More detail"
+  status text not null check (status in ('writing','ready','failed'))
+  chunk_ids uuid[] not null                                   -- the passages retrieved for it, best first
+  body jsonb                                                  -- NoteBody once ready: paragraphs, each with the chunk IDs it cites
+  error_code text                                             -- once failed: budget_exhausted, model_unavailable, invalid_output, error
+  created_at, updated_at
+  index (topic_id, created_at)
 ```
+
+M-08 deviation: no `version` or `ai_run_id`. Rows order by `created_at`, and the run is in `ai_runs` under the notes workflow's ID.
 
 ## 6. Practice (module `practice`)
 

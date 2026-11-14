@@ -1,12 +1,15 @@
-# Next task: M-08 Notes and citation viewer (5 h)
+# Next task: M-09 Flashcards and FSRS (6 h)
 
-Hand-off written 2026-11-13, after M-07. Every finished task overwrites this file. Read it first, then the M-08 section of `docs/IMPLEMENTATION_PLAN.md`.
+Hand-off written 2026-11-13, after M-08. Every finished task overwrites this file. Read it first, then the M-09 section of `docs/IMPLEMENTATION_PLAN.md`.
 
 ## Where things stand
 
-- Branch `phase-0`. M-07 (hybrid retrieval, course search endpoint, `retrieval` eval at recall@8 0.90) is the last commit.
-- Nothing runs from the last session: the dev worker it started was stopped, and `just dev` was not running.
-- Dev data change in M-07: the SOEN 6431 "Course outline" material was re-ingested, so it now has 6 chunks instead of 25.
+- Branch `phase-0`. M-08 (topic notes, the citation viewer, the `style` eval) is the last commit.
+- The last session ran `just dev` from its own shell and stopped it at the end. Alfred starts his own.
+- Dev data changes in M-08:
+  - Migration `0011` (`notes`) is applied to the dev database.
+  - Four notes exist: SOEN 6431 "Course overview" (short and long), one more SOEN 6431 topic, and SOEN 6441 "Functional Programming and Lambdas".
+  - Page 3 of the SOEN 6431 outline was rendered on demand and stored next to the ingestion pages.
 
 ## Skipped because they wait on Alfred
 
@@ -16,35 +19,40 @@ Hand-off written 2026-11-13, after M-07. Every finished task overwrites this fil
 | P0-17 Deploy to Dokploy | Domain and DNS, two R2 buckets with tokens, an `age` key pair, the Dokploy app and its environment (`infra/README.md`) |
 | M-05 Ingestion (last check) | One 400-page file run end to end with nothing else running. That is a heavy job on the 8 GB Mac, so ask first, or run it on the VPS. |
 
-## M-08 in short
+## M-09 in short
 
-- Scope: `note_writer`, the citation checker, `NotesRequested` and `NotesGenerated`, and the notes UI. A citation opens the PDF viewer at the right page with a highlight, plus "more detail".
-- Acceptance: every paragraph cites retrieved chunks. The default length is 250 words or fewer. There are no em dashes when the style setting is on.
+- Scope: `flashcard_maker`, cards CRUD, the py-fsrs scheduler, `CardReviewed` with a review log, the FSRS projection with replay, the review UI (2 taps), keyboard shortcuts and an offline-capable queue.
+- Acceptance: the due queue matches py-fsrs for a scripted review sequence, and replay rebuilds identical state.
+- It is big. Split it like M-05 and M-06: part 1 backend (cards, scheduler, projection, replay), part 2 the review UI.
 
 Read first
-- `AI.md` 7.4 (retrieve the top 12 chunks for the topic, run `note_writer`, drop paragraphs whose citations are not in the retrieved set, save, emit `NotesGenerated`), 6 (`NoteDraft`, `NoteParagraph`), 8 (grounding) and 9 (prompt layout, style block, untrusted block last).
-- `EVENTS.md`: `NotesRequested` (materials API to `materials.generate_notes`) and `NotesGenerated` (workflow to UI, SSE key `['topics', aggregate_id, 'notes']`, `API.md` 6).
-- `DATA_MODEL.md` 5: the `notes` table, which needs a migration.
-- `API.md` 4: `POST /api/topics/{id}/notes:generate` (202, `NotesRequested`) and `GET /api/topics/{id}/notes`.
-- `PRD.md` MAT-7.
+- `ALGORITHMS.md` 7 (FSRS: `Scheduler` with `desired_retention` from settings, maximum interval 365 days, `Card.to_dict()` and `from_dict()`, ratings Again 1 to Easy 4, replay from review logs).
+- `DATA_MODEL.md` 7 (`flashcards`, `review_logs`) and the `projection_checkpoints` table at the end.
+- `EVENTS.md`: `CardsRequested`, `CardsCreated` (initial FSRS state in the same transaction), `CardReviewed`, and section 6 (ordering, replay). Section 6 says the projection tasks must close the out-of-order commit gap, for example with a per-user `pg_advisory_xact_lock` in `emit`. M-09 builds the first event projection, so that lands here.
+- `API.md` 4 (Flashcards rows) and 6 (`CardsCreated` and `CardReviewed` refresh `['flashcards', 'due']`).
+- `AI.md` 5 and 6 (`flashcard_maker`, fast role, `FlashcardDraft`), `PRD.md` MAT-9.
 
-What M-08 builds on
-- `materials.service.retrieve(db, user_id, course_id, query, *, kinds=(), topic_ids=(), exclude_active_assignments=False, limit=8)` returns `SearchHit`s: `chunk_id`, `material_id`, `material_title`, `kind`, `page_no`, `slide_no`, `heading_path`, `text`, `score`. For notes, pass `limit=12` and `exclude_active_assignments=True`. Decide whether to also pass `topic_ids=[topic]`: 78 to 98% of chunks are tagged, so the filter can miss untagged passages.
-- `note_writer` is registered in `backend/config/models.yaml` (role `strong`, feature `notes`, 3,000 output tokens). Define it in `materials/agents.py` with `durable=True`, like `topic_tagger` and `page_transcriber`, and write the prompt as `materials/prompts/note_writer.v1.md`.
-- The style setting is `user_settings.style` (`StyleSettings` in `auth/schemas.py`: `concise`, `avoid_em_dashes`). `auth.service` has no reader for it yet, so add a public function there for the cross-module read.
-- ConventionNotes arrive in M-14, so the prompt has none for now.
-- Web: `components/markdown.tsx` renders model output (react-markdown, remark-math, rehype-katex). The topic map card (`web/src/features/courses/topics-section.tsx`) is the natural place for each topic's notes, since the course page is the hub.
+What M-09 builds on
+- py-fsrs is in the stack (`ARCHITECTURE.md`: 6.x) but not installed. Add `fsrs` with an exact pin, then check `Scheduler`, `Card` and `ReviewLog` against the installed version.
+- `backend/src/studypilot/learning/` is empty. `config/models.yaml` already registers `flashcard_maker` (role `fast`, feature `cards`, 3,000 output tokens).
+- M-08's notes pipeline is the pattern for card generation (`materials/notes.py`):
+  - Retrieval runs at request time in the API process: `notes.query(topic)`, then `materials.service.retrieve(..., topic_ids=[topic], exclude_active_assignments=True)`. The worker never loads the embedder.
+  - The request is a row with the retrieved chunk IDs, plus a `...Requested` event. The workflow reads the passages with `tagging.chunk_texts` and builds the prompt from step outputs, so a replay builds the same prompt.
+  - The model cites passages by number (`[C3]`), and code maps them to chunk IDs. `notes.checked` drops paragraphs that cite a number the prompt did not give.
+  - Style: `auth.service.style_settings`. Topic: `courses.service.topic_brief`.
+- Cards live in `learning`, which reads `materials` and `courses` only through their `service.py` (rule 12). Expose what it needs there, such as a passages reader, rather than importing `materials.notes` or `materials.tagging`.
+- The citation viewer is `CitationDialog` in `web/src/features/materials/topic-notes.tsx`. Export it if card backs show their sources.
+- `just replay` already points at `studypilot.worker.replay`, which does not exist yet. The `projections` queue is partitioned by user, for ordered consumers.
+- Web: there is no `/review` route yet. `ARCHITECTURE.md` 10 lists it.
 
-Decide with Alfred before building
-- The citation viewer and its highlight. Today a link opens `/api/materials/{id}/file#page=N` in the browser's own viewer, with no highlight. Page PNGs exist only for pages that went to `page_transcriber`, and Docling chunks carry a `bbox` (0 to 1, top-left). Options:
-  1. pdf.js (`pdfjs-dist`) with a bbox overlay. This adds a dependency outside the stack, which needs his OK.
-  2. Render the cited page to PNG on demand and draw the bbox over it.
-  3. The native viewer at `#page=N`, with no highlight.
-- Whether 250 words and no em dashes are enforced by an output validator that asks the model to retry, or by deterministic post-processing.
+Open choices to settle with Alfred
+- Where cards are made and reviewed: per topic on the course page (like notes), plus one `/review` page for everything due?
+- What "offline-capable queue" means before M-19 (PWA): reviews kept in `localStorage` and sent when back online, or wait for the service worker.
 
 First steps
-1. Read the sections above and the M-05, M-06 and M-07 notes in the plan.
-2. Write the migration for `notes` (the schema test wants `user_id` on every table).
-3. Write the citation checker as pure functions, tests first: drop paragraphs that cite unknown chunk IDs, count words, find em dashes.
-4. Add the agent, prompt and workflow on `NotesRequested`, then the endpoints, then `just gen-client`.
-5. Build the web notes view, then check it in Chrome on SOEN 6431. Dev data is dummy, so generate freely.
+1. Read the sections above and the M-08 notes in the plan.
+2. Add `fsrs`, then write the scheduler wrapper and the projection's apply function as pure code, tests first: a scripted review sequence must give the same due dates as py-fsrs.
+3. Migration for `flashcards`, `review_logs` and `projection_checkpoints` (the schema test wants `user_id` on every table except `users`).
+4. The per-user advisory lock in `emit`, then the `learning.fsrs` projection consumer and `worker/replay.py`, with a test that replay equals live state.
+5. `flashcard_maker`, its prompt and `learning.generate_cards`, then the endpoints and `just gen-client`.
+6. The review UI, then check it in Chrome on SOEN 6431. Dev data is dummy, so generate freely.

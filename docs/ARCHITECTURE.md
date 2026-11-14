@@ -60,7 +60,7 @@ Pin exact versions in `uv.lock` and `pnpm-lock.yaml`. Renovate opens weekly upda
 | Calendar feeds | icalendar (V1) | |
 | Logs and traces | structlog, OpenTelemetry SDK, OTLP exporter | Langfuse Cloud first |
 | Frontend | React 19, Vite, TypeScript 5 strict, TanStack Router + Query, Tailwind v4, shadcn/ui | |
-| Frontend extras | react-hook-form + zod, react-markdown + remark-math + rehype-katex + Shiki, react-pdf, Recharts (shadcn charts), Mermaid (V1), vite-plugin-pwa | |
+| Frontend extras | react-hook-form + zod, react-markdown + remark-math + rehype-katex + Shiki, Recharts (shadcn charts), Mermaid (V1), vite-plugin-pwa | |
 | AI streaming UI | AI SDK v6 (`@ai-sdk/react` `useChat`) against Pydantic AI's `VercelAIAdapter` with `sdk_version=6` | Enables tool approval in the UI |
 | API client | @hey-api/openapi-ts (TanStack Query plugin) | Generated into `packages/api-client` |
 | Runtime | Node LTS, pnpm | |
@@ -128,7 +128,7 @@ Each domain module has the same file layout: `models.py`, `schemas.py`, `service
 | `auth` | users, identities, sessions, oauth_states, oauth_credentials, audit_log, user_settings | CalendarConnected, CalendarDisconnected | none |
 | `courses` | institution_profiles, courses, grade_components, assessment_results, topics, learning_objectives, instructor_notes, convention_notes, outline_extractions, graded_exam_extractions | CourseCreated, CourseUpdated, OutlineSubmitted, OutlineExtracted, OutlineConfirmed, GradingSchemeSet, TopicsUpdated, ResultRecorded, InstructorNoteAdded, ConventionNoteAdded, GradedExamSubmitted, GradedExamExtracted | OutlineSubmitted, GradedExamSubmitted, DisputeResolved |
 | `capture` | captures, academic_events, ics_feeds | CaptureReceived, DeadlineCaptured, CaptureFailed, DeadlineConfirmed, DeadlineChanged, DeadlineCancelled, IcsFeedAdded, IcsFeedSynced | CaptureReceived, IcsFeedAdded, OutlineConfirmed |
-| `materials` | materials, chunks, chunk_topics, notes | MaterialUploaded, MaterialIndexed, MaterialFailed, AssignmentSubmitted, ChunksTagged, NotesGenerated | MaterialUploaded, TopicsUpdated, NotesRequested |
+| `materials` | materials, chunks, chunk_topics, notes | MaterialUploaded, MaterialIndexed, MaterialFailed, AssignmentSubmitted, ChunksTagged, NotesRequested, NotesGenerated, NotesFailed | MaterialUploaded, TopicsUpdated, NotesRequested |
 | `practice` | questions, question_topics, tests, test_items, attempts, attempt_hints, grades, disputes, rubrics, rubric_anchors, test_blueprints | TestRequested, TestAssembled, QuestionReady, QuestionQuarantined, QuestionFlagged, AttemptSubmitted, HintUsed, ResponseGraded, GradeConfirmed, DisputeOpened, DisputeResolved, BlueprintDraftRequested, BlueprintCreated, RubricAnchorAdded | TestRequested, AttemptSubmitted, DisputeOpened, BlueprintDraftRequested, ConventionNoteAdded |
 | `learning` | flashcards, review_logs, mastery | CardsRequested, CardsCreated, CardReviewed, MasteryChanged | CardsRequested, ResponseGraded, GradeConfirmed, ResultRecorded, CardReviewed |
 | `planning` | plans, study_sessions, practice_cadences, milestones, focus_sessions | PlanRequested, PlanProposed, PlanApproved, SessionCompleted, SessionMissed, PracticeCadenceSet, PracticeSessionScheduled, MilestonesCreated, FocusSessionCompleted | PlanRequested, DeadlineConfirmed, DeadlineChanged, DeadlineCancelled, MasteryChanged, SessionCompleted, SessionMissed, SessionMoved, SessionCancelled, PracticeCadenceSet, FocusSessionCompleted |
@@ -240,7 +240,7 @@ Projection consumers are idempotent and ordered per user (`projections` queue, p
 - Server state lives in TanStack Query using the generated client. The SPA keeps no global store beyond UI state.
 - SSE: one `useDomainEvents()` hook opens `/api/events/stream` and maps event types to query invalidations (table in `API.md`).
 - Chat and explain streams use AI SDK v6 `useChat` with a transport pointing at `/api/tutor/chat`, sending credentials and the CSRF header.
-- Rendering: Markdown with KaTeX and Shiki; react-pdf with bbox highlight overlays for citations and capture sources; Mermaid for UML items (V1).
+- Rendering: Markdown with KaTeX and Shiki; page images rendered on the server (pypdfium2) with bbox highlight overlays for citations and capture sources, so the browser loads no PDF library (M-08, Alfred's choice over react-pdf); Mermaid for UML items (V1).
 - PWA: installable. Offline flashcard queue and today's plan; background sync for captures (V1).
 - Accessibility: WCAG 2.2 AA, a keyboard-complete quiz flow, KaTeX with MathML output.
 

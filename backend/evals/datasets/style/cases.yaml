@@ -1,0 +1,49 @@
+# style cases (AI.md 13). One case per topic note, written from the retrieval corpus's courses:
+#   inputs.course      the course code
+#   inputs.topic       the topic's name, with an optional description and its objectives
+#   inputs.detail      short (250 words or fewer, the default) or long ("More detail", 600)
+# Scored on the raw draft (no em dash, within the limit, every paragraph cited) and on the checked
+# note (no em dash, within the limit). Targets: no em dashes; under 5% over the limit.
+cases:
+  - name: soen6431-technical-debt
+    inputs:
+      course: SOEN 6431
+      topic: Technical debt
+      objectives: ["Define technical debt and its interest", "Explain how a team pays it down"]
+  - name: soen6431-technical-debt-long
+    inputs:
+      course: SOEN 6431
+      topic: Technical debt
+      objectives: ["Define technical debt and its interest", "Explain how a team pays it down"]
+      detail: long
+  - name: soen6431-program-comprehension
+    inputs:
+      course: SOEN 6431
+      topic: Program comprehension
+      objectives: ["Describe how developers come to understand a program"]
+  - name: soen6431-code-review
+    inputs:
+      course: SOEN 6431
+      topic: Code review evolution
+      objectives: ["Explain how code review practices have changed"]
+  - name: soen6431-mining-repositories
+    inputs:
+      course: SOEN 6431
+      topic: Mining software repositories
+      objectives: ["Describe what can be mined from software repositories and why"]
+  - name: soen6431-mining-repositories-long
+    inputs:
+      course: SOEN 6431
+      topic: Mining software repositories
+      objectives: ["Describe what can be mined from software repositories and why"]
+      detail: long
+  - name: soen6431-gradient-descent
+    inputs:
+      course: SOEN 6431
+      topic: Gradient descent
+      objectives: ["State the gradient descent update rule"]
+  - name: soen6441-functional-programming
+    inputs:
+      course: SOEN 6441
+      topic: Functional programming in Java
+      objectives: ["Write lambda expressions", "Process collections with streams"]

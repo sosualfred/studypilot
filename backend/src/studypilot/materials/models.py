@@ -1,5 +1,5 @@
-"""Materials (DATA_MODEL.md 5): uploaded course files, their chunks (M-05) and the topics each
-chunk covers (M-06)."""
+"""Materials (DATA_MODEL.md 5): uploaded course files, their chunks (M-05), the topics each
+chunk covers (M-06) and topic notes (M-08)."""
 
 import uuid
 from datetime import datetime
@@ -7,11 +7,21 @@ from enum import StrEnum
 
 from pgvector.sqlalchemy import Vector  # pyright: ignore[reportMissingTypeStubs]
 from sqlalchemy import REAL, CheckConstraint, Computed, ForeignKey, Index, UniqueConstraint
-from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from studypilot.ai.embeddings import DIMENSIONS
-from studypilot.core.db import PK, Base, CreatedAt, StrEnumType, UpdatedAt, UserId, enum_check
+from studypilot.core.db import (
+    PK,
+    Base,
+    CreatedAt,
+    PydanticJSON,
+    StrEnumType,
+    UpdatedAt,
+    UserId,
+    enum_check,
+)
+from studypilot.materials.ai_schemas import NoteBody
 
 
 class MaterialKind(StrEnum):
@@ -135,3 +145,39 @@ class ChunkTopic(Base):
     )
     user_id: Mapped[UserId]
     score: Mapped[float] = mapped_column(REAL)  # 1.0 the chunk's main topic, 0.5 a partial fit
+
+
+class NoteDetail(StrEnum):
+    short = "short"  # the default: 250 words or fewer
+    long = "long"  # "More detail"
+
+
+class NoteStatus(StrEnum):
+    writing = "writing"
+    ready = "ready"
+    failed = "failed"
+
+
+class Note(Base):
+    """One request for a topic's notes and, once note_writer is done, its checked paragraphs
+    (M-08). Each request is a row; the newest ready one of each detail is the one shown."""
+
+    __tablename__ = "notes"
+    __table_args__ = (
+        enum_check("detail", NoteDetail),
+        enum_check("status", NoteStatus),
+        Index(None, "topic_id", "created_at"),
+    )
+
+    id: Mapped[PK]
+    user_id: Mapped[UserId]
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
+    topic_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("topics.id", ondelete="CASCADE"))
+    detail: Mapped[NoteDetail] = mapped_column(StrEnumType(NoteDetail))
+    status: Mapped[NoteStatus] = mapped_column(StrEnumType(NoteStatus))
+    # The passages retrieved for it, best first. Citations must be among them.
+    chunk_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)))
+    body: Mapped[NoteBody | None] = mapped_column(PydanticJSON(NoteBody))  # once ready
+    error_code: Mapped[str | None]  # once failed: budget_exhausted, model_unavailable, ...
+    created_at: Mapped[CreatedAt]
+    updated_at: Mapped[UpdatedAt]

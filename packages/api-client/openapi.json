@@ -2314,7 +2314,7 @@
           "materials"
         ],
         "summary": "Get Material File",
-        "description": "The stored file, or with `page`, that page as rendered by ingestion (PNG).",
+        "description": "The stored file, or with `page`, that page as a PNG: a PDF page is rendered the first time\nit is asked for.",
         "operationId": "get_material_file",
         "parameters": [
           {
@@ -2493,6 +2493,111 @@
                     "$ref": "#/components/schemas/SearchHit"
                   },
                   "title": "Response Search Course"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/topics/{topic_id}/notes:generate": {
+      "post": {
+        "tags": [
+          "materials"
+        ],
+        "summary": "Generate Notes",
+        "description": "Write notes on a topic from the passages of the course's materials tagged with it: 250\nwords or fewer, or with `detail: long` (\"More detail\") up to 600. Returns the request,\n`writing`; NotesGenerated or NotesFailed follows. 409 when no indexed material covers the\ntopic yet.",
+        "operationId": "generate_notes",
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Topic Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/NotesRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/topics/{topic_id}/notes": {
+      "get": {
+        "tags": [
+          "materials"
+        ],
+        "summary": "Get Topic Notes",
+        "description": "Per detail, the newest request (writing, ready or failed) and the newest ready note, with\nthe passages they cite.",
+        "operationId": "get_topic_notes",
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Topic Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicNotesOut"
                 }
               }
             }
@@ -3577,6 +3682,28 @@
         ],
         "title": "CaptureStatus"
       },
+      "CheckedParagraph": {
+        "properties": {
+          "text_md": {
+            "type": "string",
+            "title": "Text Md"
+          },
+          "chunk_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Chunk Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text_md",
+          "chunk_ids"
+        ],
+        "title": "CheckedParagraph"
+      },
       "ChunkKind": {
         "type": "string",
         "enum": [
@@ -3587,6 +3714,89 @@
           "outline"
         ],
         "title": "ChunkKind"
+      },
+      "Citation": {
+        "properties": {
+          "chunk_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Chunk Id"
+          },
+          "material_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Material Id"
+          },
+          "material_title": {
+            "type": "string",
+            "title": "Material Title"
+          },
+          "mime": {
+            "type": "string",
+            "title": "Mime"
+          },
+          "page_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page No"
+          },
+          "slide_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slide No"
+          },
+          "heading_path": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Heading Path"
+          },
+          "bbox": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bbox"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chunk_id",
+          "material_id",
+          "material_title",
+          "mime",
+          "page_no",
+          "slide_no",
+          "heading_path",
+          "bbox",
+          "text"
+        ],
+        "title": "Citation",
+        "description": "A passage a note cites, with what the citation viewer shows: the material, its page or\nslide, the passage's box on the page (0 to 1, top-left) and its text."
       },
       "ComponentDraft": {
         "properties": {
@@ -4894,6 +5104,88 @@
           "not_reachable"
         ],
         "title": "NeedStatus"
+      },
+      "NoteDetail": {
+        "type": "string",
+        "enum": [
+          "short",
+          "long"
+        ],
+        "title": "NoteDetail"
+      },
+      "NoteOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "topic_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Topic Id"
+          },
+          "detail": {
+            "$ref": "#/components/schemas/NoteDetail"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NoteStatus"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "paragraphs": {
+            "items": {
+              "$ref": "#/components/schemas/CheckedParagraph"
+            },
+            "type": "array",
+            "title": "Paragraphs"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "topic_id",
+          "detail",
+          "status",
+          "error_code",
+          "paragraphs",
+          "created_at"
+        ],
+        "title": "NoteOut"
+      },
+      "NoteStatus": {
+        "type": "string",
+        "enum": [
+          "writing",
+          "ready",
+          "failed"
+        ],
+        "title": "NoteStatus"
+      },
+      "NotesRequest": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/NoteDetail",
+            "default": "short"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "NotesRequest"
       },
       "OutlineConfirmIn": {
         "properties": {
@@ -6584,6 +6876,30 @@
           "name"
         ],
         "title": "TopicIn"
+      },
+      "TopicNotesOut": {
+        "properties": {
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/NoteOut"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "type": "array",
+            "title": "Citations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "notes",
+          "citations"
+        ],
+        "title": "TopicNotesOut"
       },
       "TopicOut": {
         "properties": {
