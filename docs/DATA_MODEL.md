@@ -368,27 +368,42 @@ questions -- MVP
   course_id uuid fk courses on delete cascade
   format text not null check (format in ('mcq','multi','tf','short','math','long','essay','code_trace','code_write','uml'))
   difficulty text not null check (difficulty in ('recall','apply','analyze'))
-  item jsonb not null                                         -- QuestionItem
+  item jsonb not null                                         -- QuestionItem: stem_md, options, points
   answer_key jsonb not null                                   -- AnswerKey (never sent to the client before rules allow)
-  structural_signature text not null
-  stem_mask_hash text not null                                -- sha256 of the stem with numbers masked
-  embedding vector(768) not null
+  structural_signature text not null                          -- normalized: lowercase, each list and the parts sorted
+  stem_mask_hash text not null                                -- sha256 of the stem and options, numbers masked
+  embedding vector(768) not null                              -- of the stem and options, as chunks are embedded
   status text not null check (status in ('draft','active','quarantined','flagged','retired'))
-  verification jsonb                                          -- VerificationRecord
+  verification jsonb not null                                 -- VerificationRecord
   verified_by text check (verified_by in ('verifier','user'))
-  difficulty_rating int not null                              -- Elo item difficulty
-  source_chunk_ids uuid[] not null
-  replaced_by uuid null fk questions
-  ai_run_ids uuid[] not null default '{}'
+  difficulty_rating int not null                              -- Elo item difficulty: recall 1100, apply 1250, analyze 1400
+  source_chunk_ids uuid[] not null                            -- the passages it cites, in passage order
   created_at, updated_at
   index (user_id, course_id, status)
-  index hnsw (embedding vector_cosine_ops)
+  index (user_id, stem_mask_hash)                             -- the gate's numbers-only check
 
 question_topics -- MVP
   question_id uuid fk questions on delete cascade
   topic_id uuid fk topics on delete cascade
+  user_id uuid fk users
   weight real not null                                        -- weights per question sum to 1
   primary key (question_id, topic_id)
+  index (topic_id)
+
+question_requests -- MVP (M-10): one row per request for a question on a topic
+  id uuid pk
+  user_id uuid fk users
+  course_id uuid fk courses on delete cascade
+  topic_id uuid fk topics on delete cascade
+  format text not null, difficulty text not null              -- the checks of questions
+  status text not null check (status in ('generating','ready','failed'))
+  chunk_ids uuid[] not null                                   -- the passages retrieved for it, best first
+  question_id uuid null fk questions on delete set null       -- once ready: the question, active or quarantined
+  error_code text                                             -- once failed: budget_exhausted, model_unavailable, invalid_output, not_novel, error
+  created_at, updated_at
+  index (topic_id, created_at)
+
+M-10 deviations: no `replaced_by` (M-14 adds it with disputes) and no `ai_run_ids`, since the runs are in `ai_runs` under the generating workflow's ID, as for notes. No HNSW index on `questions.embedding`: the novelty gate scans a course's recent questions exactly. `question_requests` is new, as `card_requests` is for flashcards.
 
 tests -- MVP
   id uuid pk

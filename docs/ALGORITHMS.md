@@ -180,6 +180,14 @@ A generated item passes only if all of these hold:
 
 Failures are logged with the reason (`too_similar`, `same_structure`, `numbers_only`). The generator then gets one retry with the offending example listed as "do not reuse this setup".
 
+Implementation (M-10, `practice/novelty.py`):
+- The text that is embedded, masked and hashed is the stem plus the options, so two multiple-choice questions with one stem and different options are not a rewording. Masking also lowercases. The embedding is a passage embedding, as for chunks.
+- Rule 1 compares with every worked-example and past-exam chunk of the course, tagged with the question's topics or not, and archived or not, since the student has seen them either way. Worked examples have no signature, so rule 2 compares with questions only.
+- Until M-11 serves questions, "served for those topics in the last 90 days" reads as the course's questions on those topics made in the last 90 days, in any status. M-11 adds the ones served recently but made earlier.
+- A signature is normalized by lowercasing, collapsing spaces, then sorting each part's list and the parts themselves. A signature without parts compares as its normalized text.
+- Rule 3 compares with every question of the user's, in any course, status or age.
+- Similarity of 0.85 or more fails. Every failing reason is logged; the retry names the first one's example, in the order `numbers_only`, `same_structure`, `too_similar`.
+
 ## 10. Attempt-first gating and hints
 
 - Attempt states: `open`, `submitted`, `graded`.

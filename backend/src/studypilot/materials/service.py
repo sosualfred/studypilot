@@ -463,6 +463,43 @@ async def numbered_passages(user_id: UUID, chunk_ids: Sequence[UUID]) -> str:
     return tagging.passage_block(await tagging.chunk_texts(user_id, chunk_ids))
 
 
+EXAMPLE_KINDS = (ChunkKind.worked_example, ChunkKind.past_exam)
+
+
+async def example_chunks(db: AsyncSession, user_id: UUID, chunk_ids: Collection[UUID]) -> set[UUID]:
+    """Those of `chunk_ids` from worked examples and past exams, which generated questions must
+    not copy (M-10)."""
+    found = await db.scalars(
+        select(Chunk.id).where(
+            Chunk.user_id == user_id, Chunk.id.in_(chunk_ids), Chunk.kind.in_(EXAMPLE_KINDS)
+        )
+    )
+    return set(found)
+
+
+async def nearest_example(
+    db: AsyncSession, user_id: UUID, course_id: UUID, vector: list[float]
+) -> tuple[str, float] | None:
+    """The course's worked-example or past-exam chunk most like `vector`, with its cosine
+    similarity: the novelty gate's check against examples (ALGORITHMS.md 9). Every example of
+    the course counts, tagged with the question's topics or not, archived or not, since the
+    student has seen them either way. Exact: the HNSW index would filter after its search."""
+    similarity = (1 - Chunk.embedding.cosine_distance(vector)).label("similarity")
+    found = (
+        await db.execute(
+            select(Chunk.text, similarity)
+            .where(
+                Chunk.user_id == user_id,
+                Chunk.course_id == course_id,
+                Chunk.kind.in_(EXAMPLE_KINDS),
+            )
+            .order_by(similarity.desc())
+            .limit(1)
+        )
+    ).first()
+    return (found[0], float(found[1])) if found else None
+
+
 async def citations(db: AsyncSession, user_id: UUID, chunk_ids: Collection[UUID]) -> list[Citation]:
     """What the citation viewer shows for each chunk, in reading order."""
     found = await db.execute(

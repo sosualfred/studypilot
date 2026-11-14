@@ -12,6 +12,7 @@ from studypilot.courses import models as courses_models
 from studypilot.events import models as events_models
 from studypilot.learning import models as learning_models
 from studypilot.materials import models as materials_models
+from studypilot.practice import models as practice_models
 
 __all__ = [
     "ai_models",
@@ -22,4 +23,5 @@ __all__ = [
     "events_models",
     "learning_models",
     "materials_models",
+    "practice_models",
 ]
