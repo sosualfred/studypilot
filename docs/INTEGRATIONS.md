@@ -13,7 +13,7 @@
    - Authorized JavaScript origins: `https://study.<domain>`, `http://localhost:5173`
    - Authorized redirect URIs: `https://study.<domain>/api/auth/google/callback`, `https://study.<domain>/api/calendar/callback`, `http://localhost:5173/api/auth/google/callback`, `http://localhost:5173/api/calendar/callback`
 6. Credentials: create an API key for YouTube restricted to YouTube Data API v3 (V1).
-7. Create a Gemini API key on a billing-enabled project (paid tier only).
+7. The verifier's key is OpenAI's (`OPENAI_API_KEY`, ADR-009), not a Google one. A Gemini API key on a billing-enabled project (paid tier only) is needed only if `models.yaml` gives Gemini a role again.
 8. Put every secret in Dokploy environment settings and in the local `.env`. The dev server proxies `/api` from Vite (5173) to FastAPI (8000), so cookies stay same-origin.
 
 ## 2. Google Calendar

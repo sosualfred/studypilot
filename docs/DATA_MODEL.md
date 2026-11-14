@@ -681,7 +681,7 @@ ai_runs -- Ph0
                                                               -- 'verification','grading','dispute','resources','explain','tutor','planner'
   agent text not null
   model text not null                                         -- registry key, e.g. 'claude-sonnet-5-5'
-  provider text not null check (provider in ('anthropic','google','local'))
+  provider text not null check (provider in ('anthropic','google','openai','local'))  -- openai since M-10 (0013)
   prompt_version text not null
   input_tokens int not null default 0                         -- uncached input only
   output_tokens int not null default 0

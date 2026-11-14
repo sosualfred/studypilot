@@ -18,7 +18,7 @@ flowchart TB
   WK --> R2
   WK --> ANT["Anthropic API: Claude"]
   API --> ANT
-  WK --> GEM["Gemini API: verifier"]
+  WK --> OAI["OpenAI API: verifier"]
   WK --> GCAL["Google Calendar API"]
   WK --> YT["YouTube Data API (V1)"]
   API --> GOOG["Google OIDC"]
@@ -48,7 +48,7 @@ Pin exact versions in `uv.lock` and `pnpm-lock.yaml`. Renovate opens weekly upda
 | API | FastAPI + Uvicorn | App factory `studypilot.api.app:create_app` |
 | ORM and migrations | SQLAlchemy 2 (async, asyncpg) + Alembic | Typed `Mapped[...]` models |
 | Validation and settings | Pydantic v2, pydantic-settings | |
-| AI | `pydantic-ai-slim[anthropic,google,dbos]` v2.x, exact pin | v2.67.0 was current on 2026-11-10. Durability uses the `DBOSDurability` capability; `DBOSAgent` is deprecated and goes away in v3. |
+| AI | `pydantic-ai-slim[anthropic,dbos,google,openai]` v2.x, exact pin | v2.67.0 was current on 2026-11-10. Durability uses the `DBOSDurability` capability; `DBOSAgent` is deprecated and goes away in v3. |
 | Evals | pydantic-evals (same version as Pydantic AI) | |
 | Durable execution | DBOS Transact (Python), exact pin | System database is a separate Postgres database on the same server |
 | Database | PostgreSQL 17 (`pgvector/pgvector:pg17`) | Extensions: `vector`, `citext`, `pg_trgm` |
@@ -264,7 +264,8 @@ All settings are loaded by `core.config.Settings` (pydantic-settings, prefix `SP
 | `SP_MONTHLY_BUDGET_USD` | `25` | Total monthly LLM cap; unset or empty uses `budgets.monthly_total_usd` in `models.yaml` (per-feature split there too) |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | | Web OAuth client |
 | `ANTHROPIC_API_KEY` | | Claude (prepaid credits) |
-| `GEMINI_API_KEY` | | Gemini verifier, paid tier only |
+| `OPENAI_API_KEY` | | OpenAI verifier and second grader (ADR-009) |
+| `GEMINI_API_KEY` | optional | Only if `models.yaml` gives Gemini a role; paid tier only |
 | `YOUTUBE_API_KEY` | | YouTube Data API, restricted key (V1) |
 | `BRAVE_SEARCH_API_KEY` | optional | Fallback web search (V1) |
 | `SP_S3_ENDPOINT_URL`, `SP_S3_BUCKET`, `SP_S3_ACCESS_KEY_ID`, `SP_S3_SECRET_ACCESS_KEY`, `SP_S3_REGION` | | Object storage |
@@ -310,7 +311,9 @@ Each ADR: decision, why, rejected options, and when to revisit. Add new ADRs at 
 
 **ADR-008 Deterministic core, LLMs for language only.** Grades, mastery, schedules and budgets must be exact, testable and explainable.
 
-**ADR-009 Providers and roles: Anthropic first, Gemini as independent verifier, local embeddings.** Alfred has $100 in prepaid Anthropic credits, so Claude handles generation, vision extraction (Claude reads images and PDFs), grading, tutoring and web search. Gemini Flash is used only to blind-solve generated items and as the second grader in long-answer ensembles. A second provider catches errors that same-family checks miss, and its share of spend is small. Embeddings run locally with FastEmbed, so course text never leaves the VPS for indexing. An Anthropic-only mode is one config change (`verifier: claude-sonnet-5-5`), with weaker independence. Revisit when credits run out, or if eval results show Gemini disagreement is mostly noise.
+**ADR-009 Providers and roles: Anthropic first, a second provider as independent verifier, local embeddings.** Alfred has $100 in prepaid Anthropic credits, so Claude handles generation, vision extraction (Claude reads images and PDFs), grading, tutoring and web search. A second provider is used only to blind-solve generated items and as the second grader in long-answer ensembles. A second provider catches errors that same-family checks miss, and its share of spend is small. Embeddings run locally with FastEmbed, so course text never leaves the VPS for indexing. An Anthropic-only mode is one config change (`verifier: claude-sonnet-5-5`), with weaker independence. Revisit when credits run out, or if eval results show the verifier's disagreement is mostly noise.
+
+Amended 2026-11-14 (M-10): the second provider is OpenAI's `gpt-6.1-terra`, because Alfred has OpenAI keys and no Gemini key. It costs about what Gemini Flash did ($1 and $5 per million tokens against $0.75 and $3.75) and is a reasoning model, with `effort` mapped to OpenAI's reasoning effort. Runs send `store: false`, so OpenAI keeps no response state. Gemini Flash stays in the registry, so switching back is two role lines.
 
 **ADR-010 WXT for the Chrome extension.** It is actively maintained, Vite-based, cross-browser and works well with React. Rejected: Plasmo, plain CRXJS. Revisit if WXT stalls.
 

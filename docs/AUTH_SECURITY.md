@@ -142,7 +142,7 @@ Cross-Origin-Opener-Policy: same-origin
 ## 14. LLM-specific controls
 
 - Untrusted content handling, tool approvals, output validation and budgets are described in `AI.md` sections 9 to 11.
-- Paid API tiers only. Never send course content to Gemini's free tier, where content may be used to improve Google's products. Review Anthropic's and Google's API retention terms at setup and record the result in `infra/README.md`.
+- Paid API tiers only. Never send course content to Gemini's free tier, where content may be used to improve Google's products. Review each model provider's API retention terms (Anthropic, OpenAI, and Google if a role uses Gemini) at setup and record the result in `infra/README.md`.
 - Integrity guardrails: `AI.md` section 10, tested by the red-team eval suite.
 - Langfuse exports mask images and student answers.
 

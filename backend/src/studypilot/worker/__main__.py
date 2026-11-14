@@ -53,9 +53,14 @@ async def run() -> None:
     settings = get_settings()
     configure_logging(settings.log_level, json=settings.env != "dev")  # before DBOS, see logging.py
     configure_tracing("studypilot-worker")
+    log = structlog.get_logger("studypilot.worker")
     if not settings.anthropic_api_key.get_secret_value():  # env is read once, at start
-        structlog.get_logger("studypilot.worker").warning(
+        log.warning(
             "anthropic_api_key_missing", hint="every Claude call fails; set it, then restart"
+        )
+    if not settings.openai_api_key.get_secret_value():
+        log.warning(
+            "openai_api_key_missing", hint="question verification fails; set it, then restart"
         )
     DBOS(
         config={

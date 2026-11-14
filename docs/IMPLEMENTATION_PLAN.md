@@ -26,7 +26,7 @@ Effort assumes about 10 focused hours a week, with Claude Code writing most of t
 | Needed by | Item |
 |---|---|
 | P0-05 | Allowlisted Google email; Google OAuth client ID and secret (`INTEGRATIONS.md` section 1) |
-| P0-08 | Anthropic API key (prepaid credits); Gemini API key on a paid project |
+| P0-08 | Anthropic API key (prepaid credits); OpenAI API key for the verifier (M-10; was Gemini) |
 | P0-07, P0-17 | Domain for `study.<domain>`; R2 bucket, access key and secret; an `age` key pair for backups |
 | P0-16 | 10 real deadline sources (screenshots, outline pages, slide photos) and the expected fields |
 | M-02 | 3 to 5 real course outlines |

@@ -1,6 +1,7 @@
 # Model registry: models, prices, roles, agent settings and budgets (docs/AI.md section 3).
 # Prices are USD per million tokens. Claude prices checked 2026-11-11 against Anthropic's pricing
-# page; the Gemini entry checked 2026-11-12 against the Gemini API pricing and model pages.
+# page; the Gemini entry checked 2026-11-12 against the Gemini API pricing and model pages; the
+# OpenAI entry checked 2026-11-14 against OpenAI's pricing and models pages.
 # Changing a model or a role means re-running the matching eval suite.
 
 models:
@@ -27,6 +28,13 @@ models:
     price_per_mtok: {input: 0.75, output: 3.75, cache_read: 0.075}
     price_schedule: [{from: "2027-01-01", input: 1.50, output: 7.50, cache_read: 0.15}]
     batch_discount: 0.5
+  gpt-6.1-terra:
+    provider: openai
+    pydantic_ai_id: "openai:gpt-6.1-terra"     # Pydantic AI 2.x sends openai: to the Responses API
+    # Cached input is billed at cache_read; OpenAI's prompt caching writes cost nothing extra.
+    price_per_mtok: {input: 1.00, output: 5.00, cache_read: 0.05}
+    long_prompt_tier: {over_tokens: 272000, price_per_mtok: {input: 2.00, output: 7.50, cache_read: 0.10}}
+    batch_discount: 0.5
   local-bge-base:
     provider: local
     fastembed_model: "BAAI/bge-base-en-v1.5"
@@ -40,8 +48,10 @@ roles:
   fast: claude-haiku-5-5
   expert: claude-opus-5-5
   vision: claude-sonnet-5-5
-  verifier: gemini-flash                # Anthropic-only mode: claude-sonnet-5-5 (weaker independence)
-  grader_b: gemini-flash                # Anthropic-only mode: claude-haiku-5-5
+  # The second provider (ADR-009): OpenAI since M-10, as Alfred has OpenAI keys and no Gemini key.
+  # gemini-flash fits here too. Anthropic-only mode: claude-sonnet-5-5 (weaker independence).
+  verifier: gpt-6.1-terra
+  grader_b: gpt-6.1-terra               # Anthropic-only mode: claude-haiku-5-5
   embedder: local-bge-base
 
 agents:                                 # per-agent settings; role decides the model
@@ -52,9 +62,10 @@ agents:                                 # per-agent settings; role decides the m
   topic_proposer:       {role: fast,     feature: ingest,       effort: low, max_output_tokens: 4000}
   note_writer:          {role: strong,   feature: notes,        max_output_tokens: 3000}
   flashcard_maker:      {role: fast,     feature: cards,        max_output_tokens: 3000}
-  question_generator:   {role: strong,   feature: generation,   no_downgrade: true, max_output_tokens: 4000}
-  blind_solver:         {role: verifier, feature: verification, max_output_tokens: 2000}
-  key_checker:          {role: verifier, feature: verification, max_output_tokens: 1500}
+  # Thinking and reasoning tokens bill as output and count toward these caps.
+  question_generator:   {role: strong,   feature: generation,   no_downgrade: true, effort: medium, max_output_tokens: 6000}
+  blind_solver:         {role: verifier, feature: verification, effort: medium, max_output_tokens: 4000}
+  key_checker:          {role: verifier, feature: verification, effort: medium, max_output_tokens: 4000}
   short_answer_grader:  {role: strong,   feature: grading,      essential: true, no_downgrade: true, max_output_tokens: 1500}
   rubric_grader_a:      {role: strong,   feature: grading,      essential: true, no_downgrade: true, max_output_tokens: 3000}
   rubric_grader_b:      {role: grader_b, feature: grading,      essential: true, max_output_tokens: 3000}

@@ -76,7 +76,8 @@ class AgentSpec(_Strict):
     no_downgrade: bool = False  # keeps its role when a budget passes 80%
     escalate_role: str | None = None
     max_output_tokens: int
-    effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None  # Anthropic only
+    # Anthropic's effort, or OpenAI's reasoning effort; other providers ignore it.
+    effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
     web_search: WebSearchLimit | None = None
 
 

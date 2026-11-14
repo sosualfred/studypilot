@@ -14,6 +14,7 @@ from studypilot.core.db import PK, Base, CreatedAt, StrEnumType, UserId, enum_ch
 class ModelProvider(StrEnum):
     anthropic = "anthropic"
     google = "google"
+    openai = "openai"
     local = "local"
 
 

@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     )
     anthropic_api_key: SecretStr = Field(SecretStr(""), validation_alias="ANTHROPIC_API_KEY")
     gemini_api_key: SecretStr = Field(SecretStr(""), validation_alias="GEMINI_API_KEY")
+    openai_api_key: SecretStr = Field(SecretStr(""), validation_alias="OPENAI_API_KEY")
     youtube_api_key: SecretStr = Field(SecretStr(""), validation_alias="YOUTUBE_API_KEY")
     brave_search_api_key: SecretStr = Field(SecretStr(""), validation_alias="BRAVE_SEARCH_API_KEY")
     # OTEL_EXPORTER_OTLP_HEADERS is read by the OpenTelemetry SDK itself.

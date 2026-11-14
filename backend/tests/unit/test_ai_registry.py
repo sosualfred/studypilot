@@ -11,6 +11,7 @@ from pydantic_ai.usage import RunUsage
 
 from studypilot.ai import prompts, registry
 from studypilot.ai.budget import Tokens, cost_usd
+from studypilot.ai.run import _model_settings  # pyright: ignore[reportPrivateUsage]
 from studypilot.ai.telemetry import configure_tracing
 
 TODAY = date(2026, 11, 12)
@@ -38,6 +39,18 @@ def test_gemini_price_schedule_and_web_search() -> None:
     assert cost_usd("claude-haiku-5-5", Tokens(web_searches=3), on=TODAY) == Decimal("0.030000")
 
 
+def test_openai_runs_store_nothing_and_take_the_reasoning_effort() -> None:
+    real = registry.get_registry()
+    solver, model = real.agents["blind_solver"], real.models["gpt-6.1-terra"]
+    assert _model_settings(solver, model) == {
+        "max_tokens": 4000,
+        "openai_store": False,
+        "openai_reasoning_effort": "medium",
+    }
+    tier = Tokens(input=272_001, output=1_000)
+    assert cost_usd("gpt-6.1-terra", tier, on=TODAY) == Decimal("0.551502")
+
+
 def test_tokens_split_cache_reads_and_writes_out_of_input() -> None:
     usage = RunUsage(
         input_tokens=12_500,
@@ -59,7 +72,7 @@ def test_tokens_split_cache_reads_and_writes_out_of_input() -> None:
 
 def test_registry_checks_roles_models_and_budgets() -> None:
     real = registry.get_registry()
-    assert real.model("verifier") == ("gemini-flash", real.models["gemini-flash"])
+    assert real.model("verifier") == ("gpt-6.1-terra", real.models["gpt-6.1-terra"])
     assert real.limit("_total") == Decimal(25)
     data = yaml.safe_load(registry.CONFIG.read_text())
     data["agents"]["broken"] = {"role": "nope", "feature": "nowhere", "max_output_tokens": 1}

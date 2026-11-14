@@ -22,7 +22,7 @@
 
 ## 3. Model registry (`backend/config/models.yaml`)
 
-Claude prices below were checked on 2026-11-11 against Anthropic's pricing page. The Gemini entry was checked on 2026-11-12 against the Gemini API model and pricing pages: `gemini-3.8-flash` is stable, at an introductory price through 2026-12-31, with no long-prompt tier. The file in the repo is the source of truth.
+Claude prices below were checked on 2026-11-11 against Anthropic's pricing page. The Gemini entry was checked on 2026-11-12 against the Gemini API model and pricing pages: `gemini-3.8-flash` is stable, at an introductory price through 2026-12-31, with no long-prompt tier. The OpenAI entry was checked on 2026-11-14 against OpenAI's pricing and models pages: `gpt-6.1-terra` is a reasoning model, served through the Responses API, with a long-context tier over 272K input tokens. The file in the repo is the source of truth.
 
 ```yaml
 models:
@@ -48,6 +48,12 @@ models:
     price_per_mtok: {input: 0.75, output: 3.75, cache_read: 0.075}
     price_schedule: [{from: "2027-01-01", input: 1.50, output: 7.50, cache_read: 0.15}]
     batch_discount: 0.5
+  gpt-6.1-terra:
+    provider: openai
+    pydantic_ai_id: "openai:gpt-6.1-terra"      # Pydantic AI 2.x sends openai: to the Responses API
+    price_per_mtok: {input: 1.00, output: 5.00, cache_read: 0.05}
+    long_prompt_tier: {over_tokens: 272000, price_per_mtok: {input: 2.00, output: 7.50, cache_read: 0.10}}
+    batch_discount: 0.5
   local-bge-base:
     provider: local
     fastembed_model: "BAAI/bge-base-en-v1.5"
@@ -61,8 +67,8 @@ roles:
   fast: claude-haiku-5-5
   expert: claude-opus-5-5
   vision: claude-sonnet-5-5
-  verifier: gemini-flash                # Anthropic-only mode: claude-sonnet-5-5 (weaker independence)
-  grader_b: gemini-flash                # Anthropic-only mode: claude-haiku-5-5
+  verifier: gpt-6.1-terra               # or gemini-flash; Anthropic-only mode: claude-sonnet-5-5 (weaker independence)
+  grader_b: gpt-6.1-terra               # Anthropic-only mode: claude-haiku-5-5
   embedder: local-bge-base
 
 agents:                                 # per-agent settings; role decides the model
@@ -73,9 +79,9 @@ agents:                                 # per-agent settings; role decides the m
   topic_proposer:       {role: fast,     feature: ingest,       effort: low, max_output_tokens: 4000}
   note_writer:          {role: strong,   feature: notes,        max_output_tokens: 3000}
   flashcard_maker:      {role: fast,     feature: cards,        max_output_tokens: 3000}
-  question_generator:   {role: strong,   feature: generation,   no_downgrade: true, max_output_tokens: 4000}
-  blind_solver:         {role: verifier, feature: verification, max_output_tokens: 2000}
-  key_checker:          {role: verifier, feature: verification, max_output_tokens: 1500}
+  question_generator:   {role: strong,   feature: generation,   no_downgrade: true, effort: medium, max_output_tokens: 6000}
+  blind_solver:         {role: verifier, feature: verification, effort: medium, max_output_tokens: 4000}
+  key_checker:          {role: verifier, feature: verification, effort: medium, max_output_tokens: 4000}
   short_answer_grader:  {role: strong,   feature: grading,      essential: true, no_downgrade: true, max_output_tokens: 1500}
   rubric_grader_a:      {role: strong,   feature: grading,      essential: true, no_downgrade: true, max_output_tokens: 3000}
   rubric_grader_b:      {role: grader_b, feature: grading,      essential: true, max_output_tokens: 3000}
@@ -101,8 +107,8 @@ budgets:
 Notes
 - Prepaid credit balances are entered in the app (`credit_balances` table) and are not set in this file. `/usage` shows remaining credit and runway (`ALGORITHMS.md` section 17).
 - Output mode: every agent uses Pydantic AI's `PromptedOutput` (`ai/agents.py`). The JSON schema goes in the instructions, and Pydantic validates the reply, retrying it up to 2 times. Tool output is out because Sonnet 5.5 rejects a forced `tool_choice`. Native output is out because Anthropic's strict mode compiles the schema to a grammar and refused `DeadlineExtraction` with "Schema is too complex" (seen live on 2026-11-12); it also forces `dict` fields to `{}`. Tests return the output as JSON text (`ai/testing.py`).
-- Claude Sonnet 5.5 always uses adaptive thinking, and thinking tokens bill as output. The optional per-agent `effort` key (`low`, `medium`, `high`, `xhigh`, `max`) becomes Pydantic AI's `anthropic_effort` and is ignored for other providers: `low` for extraction and tagging, `medium` for generation and grading. Set it as each agent is built.
-- To switch to Anthropic-only mode, change two role lines. The eval suites tell you whether quality dropped.
+- Claude Sonnet 5.5 always uses adaptive thinking, and thinking tokens bill as output. The optional per-agent `effort` key (`low`, `medium`, `high`, `xhigh`, `max`) becomes Pydantic AI's `anthropic_effort`, or `openai_reasoning_effort` on OpenAI, and is ignored for other providers: `low` for extraction and tagging, `medium` for generation, verification and grading. Set it as each agent is built. Reasoning tokens bill as output on OpenAI too, and count toward `max_output_tokens`. OpenAI runs also send `openai_store=False`.
+- To switch to Anthropic-only mode, or back to Gemini, change two role lines. The eval suites tell you whether quality dropped.
 - If course materials include French, change `embedder` to a multilingual 768-dimension model (for example `intfloat/multilingual-e5-base`) and re-embed.
 
 ## 4. Running agents

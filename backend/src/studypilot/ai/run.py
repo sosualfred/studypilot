@@ -11,6 +11,7 @@ from pydantic_ai import Agent
 from pydantic_ai.exceptions import AgentRunError, ModelAPIError, UnexpectedModelBehavior, UserError
 from pydantic_ai.messages import UserContent
 from pydantic_ai.models.anthropic import AnthropicModelSettings
+from pydantic_ai.models.openai import OpenAIResponsesModelSettings
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.usage import RunUsage, UsageLimits
 
@@ -34,6 +35,13 @@ def _estimate_prompt_tokens(instruction_chars: int, prompt: str | Sequence[UserC
 
 
 def _model_settings(spec: AgentSpec, model: ModelSpec) -> ModelSettings:
+    if model.provider == ModelProvider.openai:
+        # Not stored as response state on OpenAI's side (30 days by default); every request
+        # sends its whole conversation anyway.
+        openai = OpenAIResponsesModelSettings(max_tokens=spec.max_output_tokens, openai_store=False)
+        if spec.effort:
+            openai["openai_reasoning_effort"] = spec.effort
+        return openai
     if model.provider != ModelProvider.anthropic:
         return ModelSettings(max_tokens=spec.max_output_tokens)
     settings = AnthropicModelSettings(

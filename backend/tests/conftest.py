@@ -20,6 +20,7 @@ os.environ.update(
 for _secret in (
     "ANTHROPIC_API_KEY",
     "GEMINI_API_KEY",
+    "OPENAI_API_KEY",
     "YOUTUBE_API_KEY",
     "BRAVE_SEARCH_API_KEY",
     "GOOGLE_OAUTH_CLIENT_SECRET",

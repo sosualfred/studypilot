@@ -22,7 +22,7 @@ v1 is single-user, but every table carries `user_id` so multi-user later is a po
 ## Stack (decided; ADRs in `docs/ARCHITECTURE.md`)
 
 - Backend: Python 3.12, FastAPI, SQLAlchemy 2 (async, asyncpg), Alembic, Pydantic v2, pydantic-settings
-- AI: Pydantic AI v2 (exact pin), pydantic-evals. Anthropic Claude does generation, vision extraction, grading, tutoring and web search, so the prepaid Anthropic credits cover most spend. Google Gemini Flash is used only as the cross-provider blind verifier and the second long-answer grader. Embeddings run locally (FastEmbed), so no embedding vendor is needed.
+- AI: Pydantic AI v2 (exact pin), pydantic-evals. Anthropic Claude does generation, vision extraction, grading, tutoring and web search, so the prepaid Anthropic credits cover most spend. OpenAI (`gpt-6.1-terra`) is used only as the cross-provider blind verifier and the second long-answer grader (ADR-009; Gemini Flash can take that role again in `models.yaml`). Embeddings run locally (FastEmbed), so no embedding vendor is needed.
 - Durable work: DBOS Transact (Python) on Postgres, fed by a transactional outbox
 - Database: PostgreSQL 17 with pgvector, full-text search, citext, pg_trgm
 - Ingestion: Docling, with a multimodal LLM fallback for scans, handwriting and math-heavy pages
