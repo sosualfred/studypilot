@@ -27,7 +27,7 @@ from studypilot.materials import notes
 from studypilot.materials.agents import note_writer
 from studypilot.materials.ai_schemas import NoteDraft
 from studypilot.materials.models import NoteDetail
-from studypilot.materials.service import retrieve
+from studypilot.materials.service import retrieve, topic_query
 from studypilot.materials.tagging import ChunkText
 
 CASES = Path(__file__).parent / "datasets" / "style" / "cases.yaml"
@@ -93,7 +93,7 @@ async def run() -> EvaluationReport[Inputs, Written, None]:
                     session,
                     user_id,
                     courses[inputs.course],
-                    notes.query(topic),
+                    topic_query(topic),
                     exclude_active_assignments=True,
                     limit=notes.PASSAGES[inputs.detail],
                 )

@@ -158,10 +158,11 @@ async def client(fake_google: FakeGoogle) -> AsyncIterator[httpx.AsyncClient]:
 @pytest.fixture(scope="session", autouse=True)
 def no_real_models() -> Iterator[None]:
     """Any drain may run consumers for what other tests left. Their model boundaries answer
-    "nothing found" here: no deadlines, no topic tags, and no page transcript (Docling's text
-    stays). Tests that need outputs swap in their own fake."""
+    "nothing found" here: no deadlines, no topic tags, no page transcript (Docling's text stays)
+    and no flashcards. Tests that need outputs swap in their own fake."""
     from studypilot.capture import consumers
     from studypilot.capture.ai_schemas import DeadlineExtraction
+    from studypilot.learning import consumers as learning
     from studypilot.materials import consumers as materials
     from studypilot.materials.ai_schemas import ChunkTagBatch
 
@@ -173,7 +174,11 @@ def no_real_models() -> Iterator[None]:
             raise RuntimeError("Test run: no model.")
         return ChunkTagBatch(chunks=[])
 
+    async def no_model(*_: object, **__: object) -> None:
+        raise RuntimeError("Test run: no model.")
+
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(consumers, "run_structured", nothing_found)
         patch.setattr(materials, "run_structured", no_tags)
+        patch.setattr(learning, "run_structured", no_model)
         yield

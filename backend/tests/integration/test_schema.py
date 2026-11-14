@@ -28,6 +28,7 @@ TABLES = {
     "chunks",  # M-05
     "chunk_topics",  # M-06
     "notes",  # M-08
+    "card_requests", "flashcards", "review_logs",  # M-09
 }  # fmt: skip
 
 pytestmark = pytest.mark.usefixtures("database_url")

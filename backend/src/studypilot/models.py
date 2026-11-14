@@ -10,6 +10,7 @@ from studypilot.calendar import models as calendar_models
 from studypilot.capture import models as capture_models
 from studypilot.courses import models as courses_models
 from studypilot.events import models as events_models
+from studypilot.learning import models as learning_models
 from studypilot.materials import models as materials_models
 
 __all__ = [
@@ -19,5 +20,6 @@ __all__ = [
     "capture_models",
     "courses_models",
     "events_models",
+    "learning_models",
     "materials_models",
 ]

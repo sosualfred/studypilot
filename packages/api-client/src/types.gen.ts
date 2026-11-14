@@ -369,6 +369,78 @@ export type CapturePage = {
 export type CaptureStatus = 'received' | 'extracting' | 'extracted' | 'failed';
 
 /**
+ * CardIn
+ */
+export type CardIn = {
+    /**
+     * Front Md
+     */
+    front_md: string;
+    /**
+     * Back Md
+     */
+    back_md: string;
+};
+
+/**
+ * CardPatch
+ *
+ * Omitted or null fields stay as they are.
+ */
+export type CardPatch = {
+    /**
+     * Front Md
+     */
+    front_md?: string | null;
+    /**
+     * Back Md
+     */
+    back_md?: string | null;
+    /**
+     * Suspended
+     */
+    suspended?: boolean | null;
+};
+
+/**
+ * CardRequestOut
+ */
+export type CardRequestOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Topic Id
+     */
+    topic_id: string;
+    status: CardRequestStatus;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * CardRequestStatus
+ */
+export type CardRequestStatus = 'making' | 'ready' | 'failed';
+
+/**
+ * CardState
+ */
+export type CardState = 'new' | 'learning' | 'review' | 'relearning';
+
+/**
+ * CardType
+ */
+export type CardType = 'qa' | 'cloze';
+
+/**
  * CheckedParagraph
  */
 export type CheckedParagraph = {
@@ -830,6 +902,28 @@ export type Decision = {
 };
 
 /**
+ * DueCardsOut
+ */
+export type DueCardsOut = {
+    /**
+     * Cards
+     */
+    cards: Array<FlashcardOut>;
+    /**
+     * Due Count
+     */
+    due_count: number;
+    /**
+     * Next Due At
+     */
+    next_due_at: string | null;
+    /**
+     * Citations
+     */
+    citations: Array<Citation>;
+};
+
+/**
  * EventFields
  *
  * Edits: omitted fields stay as they are.
@@ -892,6 +986,54 @@ export type Features = {
      * Multi User
      */
     multi_user: boolean;
+};
+
+/**
+ * FlashcardOut
+ */
+export type FlashcardOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Course Id
+     */
+    course_id: string;
+    /**
+     * Topic Id
+     */
+    topic_id: string | null;
+    card_type: CardType;
+    /**
+     * Front Md
+     */
+    front_md: string;
+    /**
+     * Back Md
+     */
+    back_md: string;
+    /**
+     * Chunk Ids
+     */
+    chunk_ids: Array<string>;
+    state: CardState;
+    /**
+     * Due At
+     */
+    due_at: string;
+    /**
+     * Last Review At
+     */
+    last_review_at: string | null;
+    /**
+     * Suspended
+     */
+    suspended: boolean;
+    /**
+     * Created At
+     */
+    created_at: string;
 };
 
 /**
@@ -1615,6 +1757,20 @@ export type ResultPatch = {
 export type ResultSource = 'manual' | 'graded_exam' | 'import';
 
 /**
+ * ReviewIn
+ */
+export type ReviewIn = {
+    /**
+     * Rating
+     */
+    rating: number;
+    /**
+     * Duration Ms
+     */
+    duration_ms?: number | null;
+};
+
+/**
  * RoundingRule
  */
 export type RoundingRule = 'none' | 'nearest_int' | 'half_up_1dp';
@@ -1900,6 +2056,21 @@ export type TargetNeed = {
      * Formula
      */
     formula: string | null;
+};
+
+/**
+ * TopicCardsOut
+ */
+export type TopicCardsOut = {
+    request: CardRequestOut | null;
+    /**
+     * Cards
+     */
+    cards: Array<FlashcardOut>;
+    /**
+     * Citations
+     */
+    citations: Array<Citation>;
 };
 
 /**
@@ -3855,6 +4026,220 @@ export type GetTopicNotesResponses = {
 };
 
 export type GetTopicNotesResponse = GetTopicNotesResponses[keyof GetTopicNotesResponses];
+
+export type GenerateCardsData = {
+    body?: never;
+    path: {
+        /**
+         * Topic Id
+         */
+        topic_id: string;
+    };
+    query?: never;
+    url: '/api/topics/{topic_id}/flashcards:generate';
+};
+
+export type GenerateCardsErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GenerateCardsError = GenerateCardsErrors[keyof GenerateCardsErrors];
+
+export type GenerateCardsResponses = {
+    /**
+     * Successful Response
+     */
+    202: CardRequestOut;
+};
+
+export type GenerateCardsResponse = GenerateCardsResponses[keyof GenerateCardsResponses];
+
+export type GetTopicCardsData = {
+    body?: never;
+    path: {
+        /**
+         * Topic Id
+         */
+        topic_id: string;
+    };
+    query?: never;
+    url: '/api/topics/{topic_id}/flashcards';
+};
+
+export type GetTopicCardsErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetTopicCardsError = GetTopicCardsErrors[keyof GetTopicCardsErrors];
+
+export type GetTopicCardsResponses = {
+    /**
+     * Successful Response
+     */
+    200: TopicCardsOut;
+};
+
+export type GetTopicCardsResponse = GetTopicCardsResponses[keyof GetTopicCardsResponses];
+
+export type AddCardData = {
+    body: CardIn;
+    path: {
+        /**
+         * Topic Id
+         */
+        topic_id: string;
+    };
+    query?: never;
+    url: '/api/topics/{topic_id}/flashcards';
+};
+
+export type AddCardErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type AddCardError = AddCardErrors[keyof AddCardErrors];
+
+export type AddCardResponses = {
+    /**
+     * Successful Response
+     */
+    201: FlashcardOut;
+};
+
+export type AddCardResponse = AddCardResponses[keyof AddCardResponses];
+
+export type GetDueCardsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Course Id
+         */
+        course_id?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/flashcards/due';
+};
+
+export type GetDueCardsErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetDueCardsError = GetDueCardsErrors[keyof GetDueCardsErrors];
+
+export type GetDueCardsResponses = {
+    /**
+     * Successful Response
+     */
+    200: DueCardsOut;
+};
+
+export type GetDueCardsResponse = GetDueCardsResponses[keyof GetDueCardsResponses];
+
+export type ReviewCardData = {
+    body: ReviewIn;
+    path: {
+        /**
+         * Card Id
+         */
+        card_id: string;
+    };
+    query?: never;
+    url: '/api/flashcards/{card_id}/review';
+};
+
+export type ReviewCardErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type ReviewCardError = ReviewCardErrors[keyof ReviewCardErrors];
+
+export type ReviewCardResponses = {
+    /**
+     * Successful Response
+     */
+    200: FlashcardOut;
+};
+
+export type ReviewCardResponse = ReviewCardResponses[keyof ReviewCardResponses];
+
+export type DeleteCardData = {
+    body?: never;
+    path: {
+        /**
+         * Card Id
+         */
+        card_id: string;
+    };
+    query?: never;
+    url: '/api/flashcards/{card_id}';
+};
+
+export type DeleteCardErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type DeleteCardError = DeleteCardErrors[keyof DeleteCardErrors];
+
+export type DeleteCardResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteCardResponse = DeleteCardResponses[keyof DeleteCardResponses];
+
+export type UpdateCardData = {
+    body: CardPatch;
+    path: {
+        /**
+         * Card Id
+         */
+        card_id: string;
+    };
+    query?: never;
+    url: '/api/flashcards/{card_id}';
+};
+
+export type UpdateCardErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type UpdateCardError = UpdateCardErrors[keyof UpdateCardErrors];
+
+export type UpdateCardResponses = {
+    /**
+     * Successful Response
+     */
+    200: FlashcardOut;
+};
+
+export type UpdateCardResponse = UpdateCardResponses[keyof UpdateCardResponses];
 
 export type GetUsageData = {
     body?: never;

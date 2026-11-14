@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { ArchiveCourseData, ArchiveCourseErrors, ArchiveCourseResponses, ArchiveMaterialData, ArchiveMaterialErrors, ArchiveMaterialResponses, CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, CancelAcademicEventData, CancelAcademicEventErrors, CancelAcademicEventResponses, ConfirmCaptureData, ConfirmCaptureErrors, ConfirmCaptureResponses, ConfirmOutlineData, ConfirmOutlineErrors, ConfirmOutlineResponses, CreateAcademicEventData, CreateAcademicEventErrors, CreateAcademicEventResponses, CreateCaptureData, CreateCaptureErrors, CreateCaptureResponses, CreateCourseData, CreateCourseErrors, CreateCourseResponses, CreateCreditData, CreateCreditErrors, CreateCreditResponses, CreateTopicsData, CreateTopicsErrors, CreateTopicsResponses, DeleteResultData, DeleteResultErrors, DeleteResultResponses, DeleteTopicData, DeleteTopicErrors, DeleteTopicResponses, FetchLinkData, FetchLinkErrors, FetchLinkResponses, GenerateNotesData, GenerateNotesErrors, GenerateNotesResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCaptureData, GetCaptureErrors, GetCaptureFileData, GetCaptureFileErrors, GetCaptureFileResponses, GetCapturePageData, GetCapturePageErrors, GetCapturePageResponses, GetCaptureResponses, GetCreditsData, GetCreditsErrors, GetCreditsResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetGradingSchemeData, GetGradingSchemeErrors, GetGradingSchemeResponses, GetMaterialData, GetMaterialErrors, GetMaterialFileData, GetMaterialFileErrors, GetMaterialFileResponses, GetMaterialResponses, GetMeData, GetMeErrors, GetMeResponses, GetOutlineData, GetOutlineErrors, GetOutlineResponses, GetProjectionData, GetProjectionErrors, GetProjectionResponses, GetSemesterOverviewData, GetSemesterOverviewErrors, GetSemesterOverviewResponses, GetTopicCoverageData, GetTopicCoverageErrors, GetTopicCoverageResponses, GetTopicNotesData, GetTopicNotesErrors, GetTopicNotesResponses, GetUsageData, GetUsageErrors, GetUsageResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, ListAcademicEventsData, ListAcademicEventsErrors, ListAcademicEventsResponses, ListCapturesData, ListCapturesErrors, ListCapturesResponses, ListCoursesData, ListCoursesErrors, ListCoursesResponses, ListMaterialsData, ListMaterialsErrors, ListMaterialsResponses, ListResultsData, ListResultsErrors, ListResultsResponses, ListTopicsData, ListTopicsErrors, ListTopicsResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, RecordResultData, RecordResultErrors, RecordResultResponses, RetryCaptureData, RetryCaptureErrors, RetryCaptureResponses, RetryMaterialData, RetryMaterialErrors, RetryMaterialResponses, SearchCourseData, SearchCourseErrors, SearchCourseResponses, SetGradingSchemeData, SetGradingSchemeErrors, SetGradingSchemeResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponses, SuggestTopicsData, SuggestTopicsErrors, SuggestTopicsResponses, UpdateAcademicEventData, UpdateAcademicEventErrors, UpdateAcademicEventResponses, UpdateCourseData, UpdateCourseErrors, UpdateCourseResponses, UpdateMaterialData, UpdateMaterialErrors, UpdateMaterialResponses, UpdateResultData, UpdateResultErrors, UpdateResultResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses, UpdateTopicData, UpdateTopicErrors, UpdateTopicResponses, UploadMaterialData, UploadMaterialErrors, UploadMaterialResponses, UploadOutlineData, UploadOutlineErrors, UploadOutlineResponses } from './types.gen';
+import type { AddCardData, AddCardErrors, AddCardResponses, ArchiveCourseData, ArchiveCourseErrors, ArchiveCourseResponses, ArchiveMaterialData, ArchiveMaterialErrors, ArchiveMaterialResponses, CalendarCallbackData, CalendarCallbackErrors, CalendarCallbackResponses, CalendarConnectData, CalendarConnectErrors, CalendarConnectResponses, CalendarDisconnectData, CalendarDisconnectErrors, CalendarDisconnectResponses, CancelAcademicEventData, CancelAcademicEventErrors, CancelAcademicEventResponses, ConfirmCaptureData, ConfirmCaptureErrors, ConfirmCaptureResponses, ConfirmOutlineData, ConfirmOutlineErrors, ConfirmOutlineResponses, CreateAcademicEventData, CreateAcademicEventErrors, CreateAcademicEventResponses, CreateCaptureData, CreateCaptureErrors, CreateCaptureResponses, CreateCourseData, CreateCourseErrors, CreateCourseResponses, CreateCreditData, CreateCreditErrors, CreateCreditResponses, CreateTopicsData, CreateTopicsErrors, CreateTopicsResponses, DeleteCardData, DeleteCardErrors, DeleteCardResponses, DeleteResultData, DeleteResultErrors, DeleteResultResponses, DeleteTopicData, DeleteTopicErrors, DeleteTopicResponses, FetchLinkData, FetchLinkErrors, FetchLinkResponses, GenerateCardsData, GenerateCardsErrors, GenerateCardsResponses, GenerateNotesData, GenerateNotesErrors, GenerateNotesResponses, GetCalendarStatusData, GetCalendarStatusErrors, GetCalendarStatusResponses, GetCaptureData, GetCaptureErrors, GetCaptureFileData, GetCaptureFileErrors, GetCaptureFileResponses, GetCapturePageData, GetCapturePageErrors, GetCapturePageResponses, GetCaptureResponses, GetCreditsData, GetCreditsErrors, GetCreditsResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetDueCardsData, GetDueCardsErrors, GetDueCardsResponses, GetGradingSchemeData, GetGradingSchemeErrors, GetGradingSchemeResponses, GetMaterialData, GetMaterialErrors, GetMaterialFileData, GetMaterialFileErrors, GetMaterialFileResponses, GetMaterialResponses, GetMeData, GetMeErrors, GetMeResponses, GetOutlineData, GetOutlineErrors, GetOutlineResponses, GetProjectionData, GetProjectionErrors, GetProjectionResponses, GetSemesterOverviewData, GetSemesterOverviewErrors, GetSemesterOverviewResponses, GetTopicCardsData, GetTopicCardsErrors, GetTopicCardsResponses, GetTopicCoverageData, GetTopicCoverageErrors, GetTopicCoverageResponses, GetTopicNotesData, GetTopicNotesErrors, GetTopicNotesResponses, GetUsageData, GetUsageErrors, GetUsageResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleCallbackResponses, GoogleLoginData, GoogleLoginErrors, GoogleLoginResponses, HealthData, HealthErrors, HealthResponses, ListAcademicEventsData, ListAcademicEventsErrors, ListAcademicEventsResponses, ListCapturesData, ListCapturesErrors, ListCapturesResponses, ListCoursesData, ListCoursesErrors, ListCoursesResponses, ListMaterialsData, ListMaterialsErrors, ListMaterialsResponses, ListResultsData, ListResultsErrors, ListResultsResponses, ListTopicsData, ListTopicsErrors, ListTopicsResponses, LogoutAllData, LogoutAllErrors, LogoutAllResponses, LogoutData, LogoutErrors, LogoutResponses, ReadSettingsData, ReadSettingsErrors, ReadSettingsResponses, ReadyData, ReadyErrors, ReadyResponses, RecordResultData, RecordResultErrors, RecordResultResponses, RetryCaptureData, RetryCaptureErrors, RetryCaptureResponses, RetryMaterialData, RetryMaterialErrors, RetryMaterialResponses, ReviewCardData, ReviewCardErrors, ReviewCardResponses, SearchCourseData, SearchCourseErrors, SearchCourseResponses, SetGradingSchemeData, SetGradingSchemeErrors, SetGradingSchemeResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponses, SuggestTopicsData, SuggestTopicsErrors, SuggestTopicsResponses, UpdateAcademicEventData, UpdateAcademicEventErrors, UpdateAcademicEventResponses, UpdateCardData, UpdateCardErrors, UpdateCardResponses, UpdateCourseData, UpdateCourseErrors, UpdateCourseResponses, UpdateMaterialData, UpdateMaterialErrors, UpdateMaterialResponses, UpdateResultData, UpdateResultErrors, UpdateResultResponses, UpdateSettingsData, UpdateSettingsErrors, UpdateSettingsResponses, UpdateTopicData, UpdateTopicErrors, UpdateTopicResponses, UploadMaterialData, UploadMaterialErrors, UploadMaterialResponses, UploadOutlineData, UploadOutlineErrors, UploadOutlineResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -496,6 +496,80 @@ export const generateNotes = <ThrowOnError extends boolean = false>(options: Opt
  * the passages they cite.
  */
 export const getTopicNotes = <ThrowOnError extends boolean = false>(options: Options<GetTopicNotesData, ThrowOnError>): RequestResult<GetTopicNotesResponses, GetTopicNotesErrors, ThrowOnError> => (options.client ?? client).get<GetTopicNotesResponses, GetTopicNotesErrors, ThrowOnError>({ url: '/api/topics/{topic_id}/notes', ...options });
+
+/**
+ * Generate Cards
+ *
+ * Make up to 10 cards on a topic from the passages of the course's materials tagged with it.
+ * Returns the request, `making`; CardsCreated or CardsFailed follows. 409 when no indexed
+ * material covers the topic yet.
+ */
+export const generateCards = <ThrowOnError extends boolean = false>(options: Options<GenerateCardsData, ThrowOnError>): RequestResult<GenerateCardsResponses, GenerateCardsErrors, ThrowOnError> => (options.client ?? client).post<GenerateCardsResponses, GenerateCardsErrors, ThrowOnError>({ url: '/api/topics/{topic_id}/flashcards:generate', ...options });
+
+/**
+ * Get Topic Cards
+ *
+ * The topic's cards with the passages they cite, and the newest request for more.
+ */
+export const getTopicCards = <ThrowOnError extends boolean = false>(options: Options<GetTopicCardsData, ThrowOnError>): RequestResult<GetTopicCardsResponses, GetTopicCardsErrors, ThrowOnError> => (options.client ?? client).get<GetTopicCardsResponses, GetTopicCardsErrors, ThrowOnError>({ url: '/api/topics/{topic_id}/flashcards', ...options });
+
+/**
+ * Add Card
+ *
+ * A card you write yourself, due now. Emits CardsCreated.
+ */
+export const addCard = <ThrowOnError extends boolean = false>(options: Options<AddCardData, ThrowOnError>): RequestResult<AddCardResponses, AddCardErrors, ThrowOnError> => (options.client ?? client).post<AddCardResponses, AddCardErrors, ThrowOnError>({
+    url: '/api/topics/{topic_id}/flashcards',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Due Cards
+ *
+ * Cards due now, the most overdue first, in every active course or in `course_id`, with
+ * how many are due and when the next one is. `limit=0` returns the counts only.
+ */
+export const getDueCards = <ThrowOnError extends boolean = false>(options?: Options<GetDueCardsData, ThrowOnError>): RequestResult<GetDueCardsResponses, GetDueCardsErrors, ThrowOnError> => (options?.client ?? client).get<GetDueCardsResponses, GetDueCardsErrors, ThrowOnError>({ url: '/api/flashcards/due', ...options });
+
+/**
+ * Review Card
+ *
+ * Rate a review Again 1, Hard 2, Good 3 or Easy 4. Emits CardReviewed and returns the card
+ * with its next due time.
+ */
+export const reviewCard = <ThrowOnError extends boolean = false>(options: Options<ReviewCardData, ThrowOnError>): RequestResult<ReviewCardResponses, ReviewCardErrors, ThrowOnError> => (options.client ?? client).post<ReviewCardResponses, ReviewCardErrors, ThrowOnError>({
+    url: '/api/flashcards/{card_id}/review',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete Card
+ *
+ * The card and its review history go.
+ */
+export const deleteCard = <ThrowOnError extends boolean = false>(options: Options<DeleteCardData, ThrowOnError>): RequestResult<DeleteCardResponses, DeleteCardErrors, ThrowOnError> => (options.client ?? client).delete<DeleteCardResponses, DeleteCardErrors, ThrowOnError>({ url: '/api/flashcards/{card_id}', ...options });
+
+/**
+ * Update Card
+ *
+ * Edit a side, or suspend the card so it leaves the due queue. The schedule stays.
+ */
+export const updateCard = <ThrowOnError extends boolean = false>(options: Options<UpdateCardData, ThrowOnError>): RequestResult<UpdateCardResponses, UpdateCardErrors, ThrowOnError> => (options.client ?? client).patch<UpdateCardResponses, UpdateCardErrors, ThrowOnError>({
+    url: '/api/flashcards/{card_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Get Usage

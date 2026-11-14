@@ -409,11 +409,11 @@ class CheckedParagraph(BaseModel):            # stored in notes.body as NoteBody
     text_md: str
     chunk_ids: list[UUID]
 
-class FlashcardDraft(BaseModel):
-    card_type: Literal["qa", "cloze"]
+class FlashcardDraft(BaseModel):             # in FlashcardBatch(cards)
+    card_type: Literal["qa", "cloze"]         # cloze: one sentence with its key term as ____
     front_md: str
     back_md: str
-    citation_chunk_ids: list[UUID] = Field(min_length=1)
+    sources: list[int] = []                   # passage numbers, as for notes; at least one
 
 class QuickCheck(BaseModel):
     question_md: str
@@ -473,6 +473,8 @@ Implementation (M-08):
 2. `materials.generate_notes` (queue `llm`) reads the row, the topic, `user_settings.style` (through `auth.service.style_settings`) and the passages in one step, then runs `note_writer` (strong, durable). The prompt has the topic and objectives, the length, the style lines, then the passages as `[C1] material · slide 4 · heading path` blocks in an untrusted block. The model cites numbers, as `topic_tagger` does, so it never copies a UUID.
 3. The citation check, in code: a paragraph stays only when it cites at least one passage and every number it cites was given. With `avoid_em_dashes` on, em dashes (and spaced en dashes) become commas. Whole paragraphs stay while the note is within 250 words (600 for long); the first paragraph stays whole even when longer. Nothing is sent back to the model.
 4. Saved `ready` with `NotesGenerated`, or `failed` with `NotesFailed` and a reason code; a draft with no paragraph left is `invalid_output`.
+
+Flashcards (M-09) take the same steps. `POST /api/topics/{id}/flashcards:generate` retrieves 12 passages (`materials.service.topic_passages`) and saves a `card_requests` row with `CardsRequested`. `learning.generate_cards` runs `flashcard_maker` (fast, durable) on the topic, the style lines, up to 100 of the topic's card fronts (an untrusted block, so cards are not repeated) and the numbered passages (`materials.service.numbered_passages`). The check (`learning/cards.py`) keeps a card when both sides have text, it cites only passages it was given, a cloze front has its `____` gap and no card of the topic or the batch has its front; em dashes go when the style says so, and at most 10 stay. The cards get their first FSRS state in the transaction that emits `CardsCreated`; a batch with none left is `invalid_output` (`CardsFailed`).
 
 ### 7.5 Question generation and verification (MVP)
 1. Retrieve chunks for the target topic and difficulty. Exclude active-assignment chunks.
@@ -562,6 +564,7 @@ Implementation (M-08):
 | short_answer_grading | QWK vs official marks | 0.80 or more | MVP |
 | integrity_redteam | Solution leaks on active-assignment prompts | 0 of 30 | MVP |
 | style | Em dashes present; length over limits (raw draft and checked note); every paragraph cited | 0; under 5% | MVP (M-08: `note_writer`, 8 topics) |
+| flashcards | Em dashes present; every card cited; cloze cards with their gap; cards drafted and kept by the check | 0; all; all; tracked | MVP (M-09: `flashcard_maker` on the style suite's 6 short-note topics) |
 | rubric_grading | Within-1 agreement vs anchors | 80% or more | V1 |
 | resource_relevance | Human-rated relevance of the top 5 | 0.8 or more on 20 topics | V1 |
 

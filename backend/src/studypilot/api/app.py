@@ -27,6 +27,7 @@ from studypilot.core.config import get_settings
 from studypilot.core.db import get_engine
 from studypilot.core.logging import configure_logging
 from studypilot.courses.router import router as courses_router
+from studypilot.learning.router import router as learning_router
 from studypilot.materials.router import router as materials_router
 
 log = structlog.get_logger("studypilot.api")
@@ -73,6 +74,7 @@ router.include_router(calendar_router)
 router.include_router(courses_router)
 router.include_router(capture_router)
 router.include_router(materials_router)
+router.include_router(learning_router)
 router.include_router(usage_router)
 router.include_router(links_router)
 router.include_router(sse_router)

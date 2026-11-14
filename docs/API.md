@@ -222,10 +222,15 @@ Response `200`: `{"confirmed": ["..."], "rejected": ["..."], "merged": [{"candid
 | Links | `POST /api/links:fetch` | `{url}`. The server fetches an https link (a Moodle file link, say) and returns the file as an attachment named in `Content-Disposition`, for an upload box to send like a dropped file (M-22). The name comes from `Content-Disposition`, else the link's last path segment, else its host, and gets an extension from the bytes or the content type when it has none. Up to 50 MB from a public address with 3 redirects, each re-checked (`AUTH_SECURITY.md` section 13). 422 (field `url`) for a link it cannot fetch, an error status or a sign-in page; 413 past 50 MB. Nothing is stored. No events |
 | Notes | `POST /api/topics/{id}/notes:generate` | Optional body `{detail: short or long}`, default `short` (250 words or fewer; `long` is "More detail", up to 600). Retrieves the topic's passages, then returns 202 with the request, `{id, topic_id, detail, status: writing, error_code, paragraphs: [], created_at}`, and emits `NotesRequested`; `NotesGenerated` or `NotesFailed` follows. 409 when no indexed material is tagged with the topic. Counts as an AI-triggering POST (M-08) |
 | | `GET /api/topics/{id}/notes` | `{notes, citations}`. `notes`, newest first: per detail, the newest request (`writing`, `ready` or `failed` with `error_code`) and the newest ready note, each ready one with `paragraphs: [{text_md, chunk_ids}]`. `citations`: every cited chunk, `{chunk_id, material_id, material_title, mime, page_no, slide_no, heading_path, bbox, text}`, for the citation viewer. 404 for another user's topic. No events |
-| Flashcards | `POST /api/topics/{id}/flashcards:generate` | 202, `CardsRequested` |
-| | `GET /api/flashcards/due?course_id=` | Due queue |
-| | `POST /api/flashcards/{id}/review` | `{rating: 1..4, duration_ms}`, `CardReviewed` |
-| | `PATCH /api/flashcards/{id}` | Edit or suspend |
+| Flashcards | `POST /api/topics/{id}/flashcards:generate` | No body. Retrieves the topic's passages as notes do (tagged with the topic, active assignments left out, 12), then returns 202 with the request, `{id, topic_id, status: making, error_code, created_at}`, and emits `CardsRequested`; `CardsCreated` (up to 10 cards, each citing passages) or `CardsFailed` follows. 409 when no indexed material is tagged with the topic. Counts as an AI-triggering POST (M-09) |
+| | `GET /api/topics/{id}/flashcards` | `{request, cards, citations}`: the newest request (`making`, `ready` or `failed` with `error_code`), the topic's cards oldest first, and every cited chunk as for notes. 404 for another user's topic. No events |
+| | `POST /api/topics/{id}/flashcards` | `{front_md, back_md}`, 1 to 2,000 characters each: a card the user writes, due now. 201, `CardsCreated` |
+| | `GET /api/flashcards/due?course_id=&limit=` | The due queue: unsuspended cards of active courses (or of `course_id`) with `due_at` up to now, most overdue first. `{cards, due_count, next_due_at, citations}`: `due_count` counts past `limit` (0 to 100, default 50, and 0 returns the counts only); `next_due_at` is when the next card falls due. 404 for another user's course. No events |
+| | `POST /api/flashcards/{id}/review` | `{rating: 1..4, duration_ms?}`: Again, Hard, Good, Easy, and the time from front to rating (0 to 3,600,000). FSRS runs in the same transaction, so the response is the card with its next `due_at`. `CardReviewed` |
+| | `PATCH /api/flashcards/{id}` | `{front_md?, back_md?, suspended?}`; omitted or null fields stay, and so does the schedule. A suspended card leaves the due queue. No events |
+| | `DELETE /api/flashcards/{id}` | 204. The card and its review logs go; its events stay, and replay skips them. No events |
+
+A card is `{id, course_id, topic_id, card_type: qa or cloze, front_md, back_md, chunk_ids, state: new, learning, review or relearning, due_at, last_review_at, suspended, created_at}`. `topic_id` is null once its topic is deleted. A card of an archived course is a 404.
 | Tests | `POST /api/tests` | `{course_id, mode, topic_ids?, formats?, difficulty_mix?, n_items}`, 202, `TestRequested` |
 | | `GET /api/tests/{id}` | Items without keys |
 | | `POST /api/tests/{id}/start`, `POST /api/tests/{id}/submit` | |
@@ -407,7 +412,8 @@ Invalidation map (`web/src/lib/sse.ts`):
 | MaterialIndexed, MaterialFailed | `['courses', course_id, 'materials']`; MaterialIndexed also `['courses', course_id, 'topic-coverage']` |
 | ChunksTagged | `['courses', course_id, 'topic-coverage']` |
 | NotesGenerated, NotesFailed | `['topics', aggregate_id, 'notes']` (the aggregate is the topic) |
-| CardsCreated, CardReviewed | `['flashcards', 'due']` |
+| CardsCreated, CardsFailed | `['topics', aggregate_id, 'flashcards']` (the aggregate is the topic); CardsCreated also `['flashcards', 'due']` |
+| CardReviewed | `['flashcards', 'due']`, `['topics', topic_id, 'flashcards']` |
 | QuestionReady, TestAssembled | `['tests', aggregate_id]` |
 | QuestionQuarantined | `['courses', course_id, 'quarantine']` |
 | ResponseGraded, GradeConfirmed | `['attempts', aggregate_id]`, `['courses', course_id, 'mistakes']` |

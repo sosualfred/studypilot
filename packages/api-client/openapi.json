@@ -2615,6 +2615,352 @@
         }
       }
     },
+    "/api/topics/{topic_id}/flashcards:generate": {
+      "post": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Generate Cards",
+        "description": "Make up to 10 cards on a topic from the passages of the course's materials tagged with it.\nReturns the request, `making`; CardsCreated or CardsFailed follows. 409 when no indexed\nmaterial covers the topic yet.",
+        "operationId": "generate_cards",
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Topic Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardRequestOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/topics/{topic_id}/flashcards": {
+      "get": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Get Topic Cards",
+        "description": "The topic's cards with the passages they cite, and the newest request for more.",
+        "operationId": "get_topic_cards",
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Topic Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicCardsOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Add Card",
+        "description": "A card you write yourself, due now. Emits CardsCreated.",
+        "operationId": "add_card",
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Topic Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlashcardOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flashcards/due": {
+      "get": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Get Due Cards",
+        "description": "Cards due now, the most overdue first, in every active course or in `course_id`, with\nhow many are due and when the next one is. `limit=0` returns the counts only.",
+        "operationId": "get_due_cards",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 0,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DueCardsOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flashcards/{card_id}/review": {
+      "post": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Review Card",
+        "description": "Rate a review Again 1, Hard 2, Good 3 or Easy 4. Emits CardReviewed and returns the card\nwith its next due time.",
+        "operationId": "review_card",
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Card Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlashcardOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flashcards/{card_id}": {
+      "patch": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Update Card",
+        "description": "Edit a side, or suspend the card so it leaves the due queue. The schedule stays.",
+        "operationId": "update_card",
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Card Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlashcardOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Delete Card",
+        "description": "The card and its review history go.",
+        "operationId": "delete_card",
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Card Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/usage": {
       "get": {
         "tags": [
@@ -3682,6 +4028,147 @@
         ],
         "title": "CaptureStatus"
       },
+      "CardIn": {
+        "properties": {
+          "front_md": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Front Md"
+          },
+          "back_md": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Back Md"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "front_md",
+          "back_md"
+        ],
+        "title": "CardIn"
+      },
+      "CardPatch": {
+        "properties": {
+          "front_md": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Front Md"
+          },
+          "back_md": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Back Md"
+          },
+          "suspended": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspended"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CardPatch",
+        "description": "Omitted or null fields stay as they are."
+      },
+      "CardRequestOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "topic_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Topic Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CardRequestStatus"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "topic_id",
+          "status",
+          "error_code",
+          "created_at"
+        ],
+        "title": "CardRequestOut"
+      },
+      "CardRequestStatus": {
+        "type": "string",
+        "enum": [
+          "making",
+          "ready",
+          "failed"
+        ],
+        "title": "CardRequestStatus"
+      },
+      "CardState": {
+        "type": "string",
+        "enum": [
+          "new",
+          "learning",
+          "review",
+          "relearning"
+        ],
+        "title": "CardState"
+      },
+      "CardType": {
+        "type": "string",
+        "enum": [
+          "qa",
+          "cloze"
+        ],
+        "title": "CardType"
+      },
       "CheckedParagraph": {
         "properties": {
           "text_md": {
@@ -4572,6 +5059,48 @@
         ],
         "title": "Decision"
       },
+      "DueCardsOut": {
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/FlashcardOut"
+            },
+            "type": "array",
+            "title": "Cards"
+          },
+          "due_count": {
+            "type": "integer",
+            "title": "Due Count"
+          },
+          "next_due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Due At"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "type": "array",
+            "title": "Citations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cards",
+          "due_count",
+          "next_due_at",
+          "citations"
+        ],
+        "title": "DueCardsOut"
+      },
       "EventFields": {
         "properties": {
           "course_id": {
@@ -4738,6 +5267,96 @@
           "multi_user"
         ],
         "title": "Features"
+      },
+      "FlashcardOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Course Id"
+          },
+          "topic_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic Id"
+          },
+          "card_type": {
+            "$ref": "#/components/schemas/CardType"
+          },
+          "front_md": {
+            "type": "string",
+            "title": "Front Md"
+          },
+          "back_md": {
+            "type": "string",
+            "title": "Back Md"
+          },
+          "chunk_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Chunk Ids"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CardState"
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Due At"
+          },
+          "last_review_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Review At"
+          },
+          "suspended": {
+            "type": "boolean",
+            "title": "Suspended"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "course_id",
+          "topic_id",
+          "card_type",
+          "front_md",
+          "back_md",
+          "chunk_ids",
+          "state",
+          "due_at",
+          "last_review_at",
+          "suspended",
+          "created_at"
+        ],
+        "title": "FlashcardOut"
       },
       "GradingSchemeIn": {
         "properties": {
@@ -6144,6 +6763,35 @@
         ],
         "title": "ResultSource"
       },
+      "ReviewIn": {
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Rating"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3600000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rating"
+        ],
+        "title": "ReviewIn"
+      },
       "RoundingRule": {
         "type": "string",
         "enum": [
@@ -6723,6 +7371,41 @@
         ],
         "title": "TargetNeed",
         "description": "The average needed on one component for the target, the rest at the assumed averages."
+      },
+      "TopicCardsOut": {
+        "properties": {
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardRequestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/FlashcardOut"
+            },
+            "type": "array",
+            "title": "Cards"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "type": "array",
+            "title": "Citations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request",
+          "cards",
+          "citations"
+        ],
+        "title": "TopicCardsOut"
       },
       "TopicChunkCount": {
         "properties": {

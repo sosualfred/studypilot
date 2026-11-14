@@ -144,6 +144,13 @@ Golden case: `d = 20`, `m = 0.45`, format mix 60% MCQ and 40% long answer, `F = 
 - Persist with `Card.to_dict()` and `Card.from_dict()`. Check the method names against the installed version.
 - Rating buttons map to Again 1, Hard 2, Good 3, Easy 4.
 - `CardReviewed` is the source event. The FSRS projection replays review logs in order to rebuild `fsrs_state` and `due_at`.
+- Implementation (M-09, `learning/fsrs.py`, py-fsrs 6.3.2):
+  - Fuzz is off: py-fsrs fuzzes with an unseeded `random()`, and a replay must rebuild the same due dates. Cards made together and rated alike fall due together.
+  - Learning steps stay at py-fsrs's defaults (1 and 10 minutes; relearning 10 minutes).
+  - A new card is due when it is made: `Card(card_id=<the card's UUID as an int>, due=created_at)`. Replay rebuilds that first state from the row.
+  - The review time is the server's clock when the rating arrives. `CardReviewed` carries the `desired_retention` it was scheduled with.
+  - The projection runs inline: the review endpoint applies the review in the transaction that writes `CardReviewed` (`EVENTS.md` section 6).
+- Golden case (`tests/unit/test_fsrs.py`): a new card made 2026-11-02 15:00 UTC, rated Good, Good, Good, Again, Good, Easy, each when due, falls due at 15:10, Nov 4 15:10, Nov 15 15:10, Nov 15 15:20, Nov 17 15:20 and Nov 25 15:20. Two Easy ratings give 14 days at retention 0.95, 66 at 0.90 and the 365-day cap at 0.80.
 - Parameter optimization (V2) runs once there are at least 400 reviews.
 
 ## 8. AcademicEvent fingerprint, dedupe and change detection

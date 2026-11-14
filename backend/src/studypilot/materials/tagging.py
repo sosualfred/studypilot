@@ -70,6 +70,15 @@ def location(c: ChunkText) -> str:
     return " · ".join(filter(None, [c.material, where, " > ".join(c.heading_path)]))
 
 
+def passage_block(passages: Sequence[ChunkText]) -> str:
+    """Passages as numbered data for a prompt, `[C1] material · slide 4 · heading path` then the
+    text, so a model cites them by number."""
+    body = "\n\n".join(
+        f"[C{i}] {location(c)}\n{c.text[:CHUNK_CHARS]}" for i, c in enumerate(passages, start=1)
+    )
+    return untrusted("course_material", body)
+
+
 def topic_list(topics: Sequence[TopicBrief]) -> str:
     lines: list[str] = []
     for i, t in enumerate(topics, start=1):

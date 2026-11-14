@@ -2,12 +2,14 @@
 
 from uuid import UUID
 
+from studypilot.ai.guardrails import plain_dashes
 from studypilot.auth.schemas import StyleSettings
 from studypilot.core.ids import new_id
 from studypilot.courses.service import TopicBrief
 from studypilot.materials.ai_schemas import NoteDraft, NoteParagraph
 from studypilot.materials.models import NoteDetail
-from studypilot.materials.notes import checked, note_prompt, plain_dashes, query, words
+from studypilot.materials.notes import checked, note_prompt, words
+from studypilot.materials.service import topic_query as query
 from studypilot.materials.tagging import ChunkText
 
 TOPIC = TopicBrief(

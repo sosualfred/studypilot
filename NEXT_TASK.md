@@ -1,58 +1,50 @@
-# Next task: M-09 Flashcards and FSRS (6 h)
+# Next task: M-09 part 2, the flashcard UI
 
-Hand-off written 2026-11-13, after M-08. Every finished task overwrites this file. Read it first, then the M-09 section of `docs/IMPLEMENTATION_PLAN.md`.
+Hand-off written 2026-11-13, after M-09 part 1 (the backend). Every finished task overwrites this file. Read it first, then the M-09 notes in `docs/IMPLEMENTATION_PLAN.md`. Tick M-09 once part 2 is done.
 
 ## Where things stand
 
-- Branch `phase-0`. M-08 (topic notes, the citation viewer, the `style` eval) is the last commit.
-- The last session ran `just dev` from its own shell and stopped it at the end. Alfred starts his own.
-- Dev data changes in M-08:
-  - Migration `0011` (`notes`) is applied to the dev database.
-  - Four notes exist: SOEN 6431 "Course overview" (short and long), one more SOEN 6431 topic, and SOEN 6441 "Functional Programming and Lambdas".
-  - Page 3 of the SOEN 6431 outline was rendered on demand and stored next to the ingestion pages.
+- Branch `phase-0`. The last commit is M-09 part 1: cards, FSRS, the review endpoint, replay, the `flashcards` eval.
+- Alfred's own `just dev` was running. Its API reloaded with the new routes; its worker still runs the old code, so it has no `learning.generate_cards` consumer until it restarts. Ask Alfred to restart `just dev` (killing his processes is blocked).
+- The dev database is migrated to `0012` (`card_requests`, `flashcards`, `review_logs`). No cards exist yet.
 
-## Skipped because they wait on Alfred
+## Decided with Alfred (2026-11-13)
+
+- Cards are made and browsed per topic on the course page, in a Flashcards fold under the Notes fold.
+- One `/review` page reviews everything due, with a course filter. A nav tab shows the due count. The course page links to `/review` for its own due cards.
+- Online only: no offline queue until M-19 (its plan entry has the carry-over).
+- FSRS runs inside the review request, so the response already has the next `due_at`.
+
+## Part 2 scope
+
+- Topic fold (`web/src/features/...`, next to `TopicNotes` in `features/courses/topics-section.tsx`):
+  - Make cards: `generateCards`, then a making state. SSE `CardsCreated` and `CardsFailed` refresh it; poll every 5 s as notes do.
+  - The topic's cards (`getTopicCards`), each with its source chips (`CitationDialog` from `features/materials/topic-notes.tsx`, export it), edit, suspend and delete.
+  - Add a card by hand (`addCard`).
+  - A failure with its reason and Try again. A 409 means no material covers the topic.
+- `/review` (new route, nav item with the due count from `getDueCards` with `limit=0`):
+  - Two taps per card: Show answer, then Again, Hard, Good or Easy.
+  - Keyboard: Space or Enter shows the answer, 1 to 4 rate.
+  - `duration_ms` from front shown to rating, capped.
+  - Hold the queue fetched at the start of a session in state, so SSE refetches do not reshuffle it. When it runs out, refetch, and show "All caught up" with `next_due_at`.
+  - The card back shows its sources.
+  - `?course=<id>` filters by course.
+- SSE map (`web/src/lib/sse.ts`, `API.md` 6): `CardsCreated` to `getTopicCards` and `getDueCards`, `CardsFailed` to `getTopicCards`, `CardReviewed` to `getDueCards` and `getTopicCards`.
+- Tests: vitest for the fold and the review page (2 taps, keys, the caught-up state, an SSE refresh).
+- Check in Chrome on SOEN 6431: make cards from a topic, review them on `/review` and at 390 px (`chrome-phone-width-checks` memory). Dev data is dummy.
+
+## Interfaces
+
+- Generated client ops: `generateCards`, `getTopicCards`, `addCard`, `getDueCards`, `reviewCard`, `updateCard`, `deleteCard`.
+- `FlashcardOut`: `{id, course_id, topic_id, card_type (qa or cloze), front_md, back_md, chunk_ids, state (new, learning, review, relearning), due_at, last_review_at, suspended, created_at}`.
+- `TopicCardsOut`: `{request: {id, topic_id, status (making, ready, failed), error_code, created_at} | null, cards, citations}`.
+- `DueCardsOut`: `{cards, due_count, next_due_at, citations}`.
+- Error codes on `CardsFailed`: `budget_exhausted`, `model_unavailable`, `invalid_output`, `error`.
+
+## Still blocked on Alfred
 
 | Task | Waiting on |
 |---|---|
-| P0-16 Extraction eval baseline | 10 real deadline sources in `backend/evals/data/deadline_extraction/` with their expected events. The Anthropic key is already in `.env`. |
+| P0-16 Extraction eval baseline | 10 real deadline sources in `backend/evals/data/deadline_extraction/` with their expected events |
 | P0-17 Deploy to Dokploy | Domain and DNS, two R2 buckets with tokens, an `age` key pair, the Dokploy app and its environment (`infra/README.md`) |
-| M-05 Ingestion (last check) | One 400-page file run end to end with nothing else running. That is a heavy job on the 8 GB Mac, so ask first, or run it on the VPS. |
-
-## M-09 in short
-
-- Scope: `flashcard_maker`, cards CRUD, the py-fsrs scheduler, `CardReviewed` with a review log, the FSRS projection with replay, the review UI (2 taps), keyboard shortcuts and an offline-capable queue.
-- Acceptance: the due queue matches py-fsrs for a scripted review sequence, and replay rebuilds identical state.
-- It is big. Split it like M-05 and M-06: part 1 backend (cards, scheduler, projection, replay), part 2 the review UI.
-
-Read first
-- `ALGORITHMS.md` 7 (FSRS: `Scheduler` with `desired_retention` from settings, maximum interval 365 days, `Card.to_dict()` and `from_dict()`, ratings Again 1 to Easy 4, replay from review logs).
-- `DATA_MODEL.md` 7 (`flashcards`, `review_logs`) and the `projection_checkpoints` table at the end.
-- `EVENTS.md`: `CardsRequested`, `CardsCreated` (initial FSRS state in the same transaction), `CardReviewed`, and section 6 (ordering, replay). Section 6 says the projection tasks must close the out-of-order commit gap, for example with a per-user `pg_advisory_xact_lock` in `emit`. M-09 builds the first event projection, so that lands here.
-- `API.md` 4 (Flashcards rows) and 6 (`CardsCreated` and `CardReviewed` refresh `['flashcards', 'due']`).
-- `AI.md` 5 and 6 (`flashcard_maker`, fast role, `FlashcardDraft`), `PRD.md` MAT-9.
-
-What M-09 builds on
-- py-fsrs is in the stack (`ARCHITECTURE.md`: 6.x) but not installed. Add `fsrs` with an exact pin, then check `Scheduler`, `Card` and `ReviewLog` against the installed version.
-- `backend/src/studypilot/learning/` is empty. `config/models.yaml` already registers `flashcard_maker` (role `fast`, feature `cards`, 3,000 output tokens).
-- M-08's notes pipeline is the pattern for card generation (`materials/notes.py`):
-  - Retrieval runs at request time in the API process: `notes.query(topic)`, then `materials.service.retrieve(..., topic_ids=[topic], exclude_active_assignments=True)`. The worker never loads the embedder.
-  - The request is a row with the retrieved chunk IDs, plus a `...Requested` event. The workflow reads the passages with `tagging.chunk_texts` and builds the prompt from step outputs, so a replay builds the same prompt.
-  - The model cites passages by number (`[C3]`), and code maps them to chunk IDs. `notes.checked` drops paragraphs that cite a number the prompt did not give.
-  - Style: `auth.service.style_settings`. Topic: `courses.service.topic_brief`.
-- Cards live in `learning`, which reads `materials` and `courses` only through their `service.py` (rule 12). Expose what it needs there, such as a passages reader, rather than importing `materials.notes` or `materials.tagging`.
-- The citation viewer is `CitationDialog` in `web/src/features/materials/topic-notes.tsx`. Export it if card backs show their sources.
-- `just replay` already points at `studypilot.worker.replay`, which does not exist yet. The `projections` queue is partitioned by user, for ordered consumers.
-- Web: there is no `/review` route yet. `ARCHITECTURE.md` 10 lists it.
-
-Open choices to settle with Alfred
-- Where cards are made and reviewed: per topic on the course page (like notes), plus one `/review` page for everything due?
-- What "offline-capable queue" means before M-19 (PWA): reviews kept in `localStorage` and sent when back online, or wait for the service worker.
-
-First steps
-1. Read the sections above and the M-08 notes in the plan.
-2. Add `fsrs`, then write the scheduler wrapper and the projection's apply function as pure code, tests first: a scripted review sequence must give the same due dates as py-fsrs.
-3. Migration for `flashcards`, `review_logs` and `projection_checkpoints` (the schema test wants `user_id` on every table except `users`).
-4. The per-user advisory lock in `emit`, then the `learning.fsrs` projection consumer and `worker/replay.py`, with a test that replay equals live state.
-5. `flashcard_maker`, its prompt and `learning.generate_cards`, then the endpoints and `just gen-client`.
-6. The review UI, then check it in Chrome on SOEN 6431. Dev data is dummy, so generate freely.
+| M-05 Ingestion (last check) | One 400-page file run end to end with nothing else running (heavy on the 8 GB Mac: ask first, or run it on the VPS) |

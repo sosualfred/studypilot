@@ -10,11 +10,12 @@ from typing import Any
 
 from pydantic_evals.reporting import EvaluationReport, EvaluationReportAdapter
 
-from evals import deadline_extraction, outline_extraction, retrieval, style
+from evals import deadline_extraction, flashcards, outline_extraction, retrieval, style
 
 REPORTS = Path(__file__).parent / "reports"  # git-ignored: outputs quote private material
 SUITES: dict[str, Callable[[], Awaitable[EvaluationReport[Any, Any, Any]]]] = {
     "deadline_extraction": deadline_extraction.run,
+    "flashcards": flashcards.run,
     "outline_extraction": outline_extraction.run,
     "retrieval": retrieval.run,
     "style": style.run,

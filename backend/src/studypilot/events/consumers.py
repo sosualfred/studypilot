@@ -18,6 +18,7 @@ from studypilot.core.db import transaction
 from studypilot.events.envelope import EventEnvelope
 from studypilot.events.models import EventRow
 from studypilot.events.registry import registry
+from studypilot.events.replay import envelope
 
 type ConsumerFn = Callable[[str], Coroutine[Any, Any, None]]
 
@@ -111,21 +112,7 @@ async def load_event(event_id: str) -> EventEnvelope:
         row = await session.get(EventRow, UUID(event_id))
     if row is None:
         raise LookupError(f"event {event_id} not found")
-    version, payload = registry.load(row.type, row.schema_version, row.payload)
-    return EventEnvelope(
-        event_id=row.event_id,
-        global_seq=row.global_seq,
-        type=row.type,
-        schema_version=version,
-        user_id=row.user_id,
-        aggregate_type=row.aggregate_type,
-        aggregate_id=row.aggregate_id,
-        occurred_at=row.occurred_at,
-        causation_id=row.causation_id,
-        correlation_id=row.correlation_id,
-        actor=row.actor,
-        payload=payload,
-    )
+    return envelope(row)
 
 
 async def register_queues() -> None:

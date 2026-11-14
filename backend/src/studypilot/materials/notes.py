@@ -3,7 +3,6 @@ process, which already loads the query embedder for search. note_writer then run
 (consumers.py) and cites the passages by number ([C3]); code maps the numbers back to chunk IDs,
 so a note only ever cites a passage it was given."""
 
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
@@ -11,9 +10,9 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from studypilot.ai.guardrails import plain_dashes
 from studypilot.auth import service as auth
 from studypilot.auth.schemas import StyleSettings
-from studypilot.capture.inputs import untrusted
 from studypilot.core.db import transaction
 from studypilot.core.errors import Conflict, NotFound
 from studypilot.courses import service as courses
@@ -22,8 +21,8 @@ from studypilot.events import emit, new_event
 from studypilot.materials import service, tagging
 from studypilot.materials.ai_schemas import CheckedParagraph, NoteBody, NoteDraft
 from studypilot.materials.events import NotesFailed, NotesGenerated, NotesRequested
-from studypilot.materials.models import Chunk, Material, Note, NoteDetail, NoteStatus
-from studypilot.materials.schemas import Citation, NoteOut, TopicNotesOut
+from studypilot.materials.models import Note, NoteDetail, NoteStatus
+from studypilot.materials.schemas import NoteOut, TopicNotesOut
 from studypilot.materials.tagging import ChunkText
 
 WORDS = {NoteDetail.short: 250, NoteDetail.long: 600}  # PRD MAT-7: 250 or fewer by default
@@ -36,7 +35,6 @@ LENGTH = {
         "examples."
     ),
 }
-DASH = re.compile(r"\s*\u2014\s*|\s+\u2013\s+")  # an em dash, or a spaced en dash used as one
 
 
 # Prompt and output (pure)
@@ -44,16 +42,6 @@ DASH = re.compile(r"\s*\u2014\s*|\s+\u2013\s+")  # an em dash, or a spaced en da
 
 def words(text: str) -> int:
     return len(text.split())
-
-
-def plain_dashes(text: str) -> str:
-    """Em dashes as commas (`user_settings.style.avoid_em_dashes`, AI.md 10)."""
-    return DASH.sub(", ", text)
-
-
-def query(topic: TopicBrief) -> str:
-    """What retrieval looks for: the topic's name, description and objectives."""
-    return "\n".join([topic.name, *filter(None, [topic.description]), *topic.objectives])
 
 
 def note_prompt(
@@ -71,11 +59,7 @@ def note_prompt(
     ]
     if any(rules):
         lines += ["", "Style", *filter(None, rules)]
-    body = "\n\n".join(
-        f"[C{i}] {tagging.location(c)}\n{c.text[: tagging.CHUNK_CHARS]}"
-        for i, c in enumerate(passages, start=1)
-    )
-    return "\n".join(lines) + "\n\n" + untrusted("course_material", body)
+    return "\n".join(lines) + "\n\n" + tagging.passage_block(passages)
 
 
 def checked(
@@ -123,16 +107,7 @@ async def request_notes(
     passages tagged with the topic, active assignments left out. 404 for a topic that is not the
     user's; 409 when none of the course's indexed materials covers it."""
     async with db.begin():
-        course_id, topic = await courses.topic_brief(db, user_id, topic_id)
-        hits = await service.retrieve(
-            db,
-            user_id,
-            course_id,
-            query(topic),
-            topic_ids=[topic_id],
-            exclude_active_assignments=True,
-            limit=PASSAGES[detail],
-        )
+        course_id, _, hits = await service.topic_passages(db, user_id, topic_id, PASSAGES[detail])
         if not hits:
             raise Conflict("Notes are written from your materials, and none covers this topic yet.")
         row = Note(
@@ -168,25 +143,8 @@ async def topic_notes(db: AsyncSession, user_id: UUID, topic_id: UUID) -> TopicN
         shown += mine[:1] + ([ready] if ready and ready is not mine[0] else [])
     shown.sort(key=lambda r: (r.created_at, r.id), reverse=True)
     cited = {c for r in shown if r.body for p in r.body.paragraphs for c in p.chunk_ids}
-    found = await db.execute(
-        select(
-            Chunk.id.label("chunk_id"),
-            Chunk.material_id,
-            Material.title.label("material_title"),
-            Material.mime,
-            Chunk.page_no,
-            Chunk.slide_no,
-            Chunk.heading_path,
-            Chunk.bbox,
-            Chunk.text,
-        )
-        .join(Material, Material.id == Chunk.material_id)
-        .where(Chunk.user_id == user_id, Chunk.id.in_(cited))
-        .order_by(Material.created_at, Chunk.ordinal)
-    )
     return TopicNotesOut(
-        notes=[note_out(r) for r in shown],
-        citations=[Citation.model_validate(dict(r)) for r in found.mappings()],
+        notes=[note_out(r) for r in shown], citations=await service.citations(db, user_id, cited)
     )
 
 

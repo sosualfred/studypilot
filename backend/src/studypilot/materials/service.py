@@ -4,7 +4,7 @@ consumers.py."""
 
 import asyncio
 from collections import Counter
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
@@ -31,6 +31,7 @@ from studypilot.core.errors import (
 from studypilot.core.ids import new_id
 from studypilot.core.time import utc_now
 from studypilot.courses import service as courses
+from studypilot.courses.service import TopicBrief
 from studypilot.events import emit, new_event
 from studypilot.materials import tagging
 from studypilot.materials.agents import topic_proposer
@@ -46,6 +47,7 @@ from studypilot.materials.models import (
     MaterialStatus,
 )
 from studypilot.materials.schemas import (
+    Citation,
     MaterialPatch,
     SearchHit,
     TopicChunkCount,
@@ -370,6 +372,11 @@ def per_page(hits: list[SearchHit], limit: int) -> list[SearchHit]:
     return kept
 
 
+def topic_query(topic: TopicBrief) -> str:
+    """What retrieval looks for on a topic: its name, description and objectives."""
+    return "\n".join([topic.name, *filter(None, [topic.description]), *topic.objectives])
+
+
 async def retrieve(
     db: AsyncSession,
     user_id: UUID,
@@ -429,3 +436,49 @@ async def retrieve(
     found = {row["chunk_id"]: row for row in rows.mappings()}
     hits = [SearchHit.model_validate({**found[i], "score": score}) for i, score in fused]
     return per_page(hits, limit)
+
+
+async def topic_passages(
+    db: AsyncSession, user_id: UUID, topic_id: UUID, limit: int
+) -> tuple[UUID, TopicBrief, list[SearchHit]]:
+    """A topic's passages to generate from (notes, flashcards): chunks tagged with the topic,
+    active assignments left out, best first; with the topic and its course. 404 for a topic that
+    is not the user's."""
+    course_id, topic = await courses.topic_brief(db, user_id, topic_id)
+    hits = await retrieve(
+        db,
+        user_id,
+        course_id,
+        topic_query(topic),
+        topic_ids=[topic_id],
+        exclude_active_assignments=True,
+        limit=limit,
+    )
+    return course_id, topic, hits
+
+
+async def numbered_passages(user_id: UUID, chunk_ids: Sequence[UUID]) -> str:
+    """The chunks as numbered data for a prompt, [C1] first. Chunks never change, so a replay
+    builds the same prompt; one removed since is blank, which keeps the numbering."""
+    return tagging.passage_block(await tagging.chunk_texts(user_id, chunk_ids))
+
+
+async def citations(db: AsyncSession, user_id: UUID, chunk_ids: Collection[UUID]) -> list[Citation]:
+    """What the citation viewer shows for each chunk, in reading order."""
+    found = await db.execute(
+        select(
+            Chunk.id.label("chunk_id"),
+            Chunk.material_id,
+            Material.title.label("material_title"),
+            Material.mime,
+            Chunk.page_no,
+            Chunk.slide_no,
+            Chunk.heading_path,
+            Chunk.bbox,
+            Chunk.text,
+        )
+        .join(Material, Material.id == Chunk.material_id)
+        .where(Chunk.user_id == user_id, Chunk.id.in_(chunk_ids))
+        .order_by(Material.created_at, Chunk.ordinal)
+    )
+    return [Citation.model_validate(dict(r)) for r in found.mappings()]

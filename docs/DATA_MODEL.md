@@ -494,29 +494,42 @@ test_blueprints -- V1
 ## 7. Learning (module `learning`)
 
 ```sql
+card_requests -- MVP (M-09): one row per "Make cards" request
+  id uuid pk
+  user_id uuid fk users
+  course_id uuid fk courses on delete cascade
+  topic_id uuid fk topics on delete cascade
+  status text not null check (status in ('making','ready','failed'))
+  count int not null                                          -- cards asked for (10)
+  chunk_ids uuid[] not null                                   -- passages retrieved, best first
+  error_code text                                             -- once failed
+  created_at, updated_at
+  index (topic_id, created_at)
+
 flashcards -- MVP
   id uuid pk
   user_id uuid fk users
   course_id uuid fk courses on delete cascade
-  topic_id uuid null fk topics
+  topic_id uuid null fk topics on delete set null             -- a deleted topic leaves its cards
   card_type text not null check (card_type in ('qa','cloze'))
   front_md text not null, back_md text not null
-  citations jsonb not null                                    -- [SourceRef]
-  fsrs_state jsonb not null                                   -- py-fsrs Card.to_dict()
+  chunk_ids uuid[] not null                                   -- cited passages; none for a written card
+  fsrs_state jsonb not null                                   -- py-fsrs Card.to_dict() (CardDict)
   due_at timestamptz not null
   suspended boolean not null default false
-  created_at, updated_at
-  index (user_id, due_at)                                     -- where not suspended
+  created_at, updated_at                                      -- created_at is the first state's due time
+  index (user_id, due_at) where not suspended
+  index (topic_id, created_at)
 
 review_logs -- MVP
-  id uuid pk
+  event_id uuid pk                                            -- the CardReviewed event, so replay rebuilds the same rows
   user_id uuid fk users
   flashcard_id uuid fk flashcards on delete cascade
   rating smallint not null check (rating between 1 and 4)     -- Again, Hard, Good, Easy
   reviewed_at timestamptz not null
   duration_ms int
-  fsrs_log jsonb not null
-  event_id uuid not null unique                               -- CardReviewed event id
+  fsrs_log jsonb not null                                     -- py-fsrs ReviewLog.to_dict()
+  index (user_id, reviewed_at), index (flashcard_id)
 
 mastery -- MVP projection
   user_id uuid fk users
@@ -728,7 +741,7 @@ events -- Ph0
   index (aggregate_type, aggregate_id, global_seq)
   index (type, global_seq)
 
-projection_checkpoints -- MVP
+projection_checkpoints -- MVP (M-13, mastery; the FSRS projection runs inline and needs none)
   name text not null
   user_id uuid not null
   last_global_seq bigint not null

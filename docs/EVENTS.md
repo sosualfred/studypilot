@@ -102,13 +102,15 @@ Queues (see `ARCHITECTURE.md` section 8): `dispatch` (partition `user_id`), `def
 Ordering
 - Only consumers marked `ordered=True` get per-user order. `route_event` runs one at a time per user, because the `dispatch` queue is partitioned by `user_id`. It enqueues ordered children with priority `global_seq` on a queue with partition concurrency 1, so they run in `global_seq` order. Projections and calendar sync are ordered per user.
 - Exception: out-of-order commits (section 2). When two transactions emit for the same user at once, the lower `global_seq` can commit, and so be routed, after the higher one.
-- Projection handlers also compare `global_seq` with `projection_checkpoints` and skip events at or below the checkpoint. A late lower-numbered event from an out-of-order commit would be skipped, and live state would then differ from replay. The projection tasks (M-01, M-13 and the FSRS projection) must close this, for example by taking a per-user `pg_advisory_xact_lock` in `emit` so per-user commit order equals `global_seq` order.
+- Projection handlers also compare `global_seq` with `projection_checkpoints` and skip events at or below the checkpoint. A late lower-numbered event from an out-of-order commit would be skipped, and live state would then differ from replay. The mastery projection (M-13) must close this, for example by taking a per-user `pg_advisory_xact_lock` in `emit` so per-user commit order equals `global_seq` order.
+- The FSRS projection has no such gap (M-09). It runs inline: `POST /api/flashcards/{id}/review` locks the card's row, then writes `CardReviewed`, the review log and the card's new schedule in one transaction. One card's reviews therefore commit in `global_seq` order, and cards do not affect each other.
 
 Debounce
 - `MasteryChanged` can fire many times in a quiz. The planning consumer enqueues `replan_check` with deduplication ID `replan:{user_id}:{10-minute window start}` and a delay until the window ends. One check runs per window.
 
 Replay
 - `just replay projection=<name> user=<id>` truncates that user's projection rows, resets the checkpoint and reapplies events in `global_seq` order using the same pure apply functions as the live consumer.
+- `fsrs` (M-09, `learning.service.replay_fsrs`): with the user's cards locked, it deletes their review logs, resets each card to its first state (due at `created_at`), then applies every `CardReviewed` in order. Each event carries the `desired_retention` it was reviewed with, so a later settings change does not alter the replay. A deleted card's events are skipped. `events.history(db, user_id, types)` reads the log, upcast.
 - A test asserts replay equals live state for the mastery and FSRS projections.
 
 ## 7. Versioning and upcasting
@@ -205,9 +207,10 @@ Phase is when the event first exists. Consumers listed as "UI" only drive SSE in
 
 | Event | Producer | Consumers | Key payload | Phase |
 |---|---|---|---|---|
-| CardsRequested | learning API | learning.generate_cards | request_id, course_id, topic_id, count | MVP |
-| CardsCreated | learning workflow (initial FSRS state is written in the same transaction) | UI | card_ids, topic_id | MVP |
-| CardReviewed | learning API | learning.fsrs, UI | card_id, rating, reviewed_at, duration_ms | MVP |
+| CardsRequested | learning API | learning.generate_cards (queue `llm`) | request_id (the `card_requests` row, `making`), course_id, topic_id, count; aggregate `topic` | MVP |
+| CardsCreated | learning workflow, or the API for a card the user writes (the first FSRS state is written in the same transaction) | UI | card_ids, topic_id, course_id, request_id (null for a written card); aggregate `topic` | MVP |
+| CardsFailed | learning workflow | UI | request_id, topic_id, course_id, reason_code (`budget_exhausted`, `model_unavailable`, `invalid_output`, `error`); aggregate `topic` | MVP |
+| CardReviewed | learning API (the FSRS projection is applied in the same transaction, section 6) | UI | card_id, course_id, rating, reviewed_at, duration_ms, desired_retention (the setting when reviewed, for replay); aggregate `flashcard` | MVP |
 | MasteryChanged | learning.mastery | planning.schedule_replan_check (debounced), resources.auto_discover (V1, capped), UI | course_id, topic_id, rating_before, rating_after, n_evidence, cause_event_id | MVP |
 
 ### Planning and calendar

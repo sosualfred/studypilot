@@ -2,6 +2,7 @@
 (AUTH_SECURITY.md 4 and 8). Tokens are AES-GCM encrypted with AAD bound to the row."""
 
 from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -31,6 +32,7 @@ from studypilot.events import Actor, emit, new_event
 
 log = structlog.get_logger("studypilot.auth")
 EXPIRY_MARGIN = timedelta(seconds=60)
+DEFAULT_RETENTION = Decimal("0.90")  # user_settings.desired_retention default
 
 
 async def user_timezone(db: AsyncSession, user_id: UUID) -> str:
@@ -41,6 +43,12 @@ async def style_settings(db: AsyncSession, user_id: UUID) -> StyleSettings:
     """How generated text is written for the user (`user_settings.style`)."""
     row = await db.get(UserSettings, user_id)
     return row.style if row else StyleSettings()
+
+
+async def desired_retention(db: AsyncSession, user_id: UUID) -> Decimal:
+    """The recall rate FSRS schedules reviews for (`user_settings.desired_retention`)."""
+    row = await db.get(UserSettings, user_id)
+    return row.desired_retention if row else DEFAULT_RETENTION
 
 
 async def calendar_credential(db: AsyncSession, user_id: UUID) -> OAuthCredential | None:

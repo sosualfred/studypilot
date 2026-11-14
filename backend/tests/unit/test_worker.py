@@ -27,3 +27,13 @@ def test_the_first_signal_stops_with_a_deadline_and_the_second_exits(
     assert timers[0][0] == worker.SHUTDOWN_GRACE_SECONDS < 10
     worker.on_stop_signal(stop)
     assert exits == [1]
+
+
+def test_replay_needs_a_known_projection_and_a_user_id(capsys: pytest.CaptureFixture[str]) -> None:
+    from studypilot.core.ids import new_id
+    from studypilot.worker import replay
+
+    assert replay.main(["projection=mastery", f"user={new_id()}"]) == 2  # not built yet (M-13)
+    assert replay.main(["projection=fsrs", "user=me"]) == 2
+    assert replay.main([]) == 2
+    assert "usage: just replay projection={fsrs} user=<user id>" in capsys.readouterr().err

@@ -130,7 +130,7 @@ Each domain module has the same file layout: `models.py`, `schemas.py`, `service
 | `capture` | captures, academic_events, ics_feeds | CaptureReceived, DeadlineCaptured, CaptureFailed, DeadlineConfirmed, DeadlineChanged, DeadlineCancelled, IcsFeedAdded, IcsFeedSynced | CaptureReceived, IcsFeedAdded, OutlineConfirmed |
 | `materials` | materials, chunks, chunk_topics, notes | MaterialUploaded, MaterialIndexed, MaterialFailed, AssignmentSubmitted, ChunksTagged, NotesRequested, NotesGenerated, NotesFailed | MaterialUploaded, TopicsUpdated, NotesRequested |
 | `practice` | questions, question_topics, tests, test_items, attempts, attempt_hints, grades, disputes, rubrics, rubric_anchors, test_blueprints | TestRequested, TestAssembled, QuestionReady, QuestionQuarantined, QuestionFlagged, AttemptSubmitted, HintUsed, ResponseGraded, GradeConfirmed, DisputeOpened, DisputeResolved, BlueprintDraftRequested, BlueprintCreated, RubricAnchorAdded | TestRequested, AttemptSubmitted, DisputeOpened, BlueprintDraftRequested, ConventionNoteAdded |
-| `learning` | flashcards, review_logs, mastery | CardsRequested, CardsCreated, CardReviewed, MasteryChanged | CardsRequested, ResponseGraded, GradeConfirmed, ResultRecorded, CardReviewed |
+| `learning` | card_requests, flashcards, review_logs, mastery | CardsRequested, CardsCreated, CardsFailed, CardReviewed, MasteryChanged | CardsRequested, ResponseGraded, GradeConfirmed, ResultRecorded (CardReviewed is applied inline, section 9) |
 | `planning` | plans, study_sessions, practice_cadences, milestones, focus_sessions | PlanRequested, PlanProposed, PlanApproved, SessionCompleted, SessionMissed, PracticeCadenceSet, PracticeSessionScheduled, MilestonesCreated, FocusSessionCompleted | PlanRequested, DeadlineConfirmed, DeadlineChanged, DeadlineCancelled, MasteryChanged, SessionCompleted, SessionMissed, SessionMoved, SessionCancelled, PracticeCadenceSet, FocusSessionCompleted |
 | `calendar` | calendar_links | SessionMoved, SessionCancelled | CalendarConnected, CalendarDisconnected, DeadlineConfirmed, DeadlineChanged, DeadlineCancelled, PlanApproved, PracticeSessionScheduled, MilestonesCreated |
 | `resources` | resources, resource_recommendations, trusted_domains | ResourceDiscoveryRequested, ResourceRecommended, ResourceSaved, ResourceRated | ResourceDiscoveryRequested, MasteryChanged (V1, capped auto-discovery) |
@@ -228,11 +228,13 @@ Details, envelope and the full event catalog: `EVENTS.md`.
 | Projection | Table | Source events | Rebuild |
 |---|---|---|---|
 | Topic mastery | `mastery` | ResponseGraded, GradeConfirmed, ResultRecorded | `just replay projection=mastery` |
-| Flashcard schedule | `flashcards.fsrs_state`, `due_at` | CardReviewed, CardsCreated | `just replay projection=fsrs` |
+| Flashcard schedule | `flashcards.fsrs_state`, `due_at` | CardReviewed (applied inline), CardsCreated | `just replay projection=fsrs` |
 | Adherence and time audit | query over `study_sessions`, `focus_sessions` | SessionCompleted, SessionMissed, FocusSessionCompleted | query only |
 | Semester overview, dashboard | queries | none | query only |
 
 Projection consumers are idempotent and ordered per user (`projections` queue, partition `user_id`). `projection_checkpoints` stores the last applied `global_seq` per projection and user.
+
+The flashcard schedule is the exception (M-09, Alfred's choice): the review endpoint applies FSRS in the transaction that writes `CardReviewed`, so the due queue is current when the request returns and no consumer or checkpoint is needed. Replay applies the same function to the events.
 
 ## 10. Frontend architecture
 

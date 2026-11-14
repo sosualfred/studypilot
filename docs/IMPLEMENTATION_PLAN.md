@@ -1265,6 +1265,23 @@ Scope: `flashcard_maker`, cards CRUD, the py-fsrs scheduler, `CardReviewed` with
 
 Acceptance: the due queue matches py-fsrs for a scripted review sequence, and replay rebuilds identical state.
 
+Notes
+- Decided with Alfred on 2026-11-13:
+  - Cards are made and browsed per topic on the course page, under Notes. One `/review` page reviews everything due, with a course filter, and a nav tab shows the due count.
+  - Reviews need a connection until M-19. The offline review queue moved to M-19, with the service worker.
+  - The FSRS projection runs inline in the review request, not in a `learning.fsrs` consumer, so the due queue is current when the request returns. The per-user advisory lock and `projection_checkpoints` wait for M-13 (mastery), which needs them (`EVENTS.md` 6, `ARCHITECTURE.md` 9).
+- Part 1, backend:
+  - `fsrs==6.3.2`, exact pin (6.3.3 came out the same day). `learning/fsrs.py` wraps it: `Card.to_dict()` and `from_dict()` match the docs, retention comes with each review, the cap is 365 days, and fuzz is off because py-fsrs fuzzes with an unseeded `random()`, which replay could not repeat (`ponytail:` note). Pydantic's UTC datetimes are converted to `timezone.utc`, which `review_card` insists on.
+  - Migration `0012`: `card_requests`, `flashcards`, `review_logs`. Deviations from `DATA_MODEL.md`, which now matches: `chunk_ids uuid[]` instead of `citations jsonb`; `topic_id` is set null when the topic goes; `review_logs` is keyed by its `CardReviewed` event ID, so replay rebuilds the same rows; and `card_requests` holds each "Make cards" request with its passages, status and error, as `notes` does.
+  - Generation follows the notes pattern (`learning/cards.py`, `AI.md` 7.4): 12 passages at request time, `learning.generate_cards` on the `llm` queue, `flashcard_maker` (Haiku, durable) citing passages by number, then the card check. Up to 100 of the topic's card fronts go in the prompt, so "Make more" does not repeat them. New event `CardsFailed`.
+  - `CardReviewed` carries `desired_retention`, so a replay after a settings change schedules each review as it was made.
+  - Endpoints (`API.md` 4): generate, list a topic's cards, add a card by hand (201, `CardsCreated`), the due queue with `due_count`, `next_due_at` and `limit=0` for counts, review, edit or suspend, delete. A card of an archived course is a 404.
+  - Replay: `just replay projection=fsrs user=<id>` (`worker/replay.py`) calls `learning.service.replay_fsrs`, which reads the log with the new `events.history()`. `load_event` and replay share `events.replay.envelope()`.
+  - Shared reads moved into `materials.service`, and notes use them too: `topic_passages`, `topic_query`, `numbered_passages` and `citations`. `plain_dashes` moved to `ai/guardrails.py`. New reads: `auth.service.desired_retention`.
+  - Tests: `tests/unit/test_fsrs.py` (the golden sequence, the review log, retention and the cap, a hypothesis replay property), `test_cards.py`, `test_eval_flashcards.py`, the replay CLI in `test_worker.py`, and `tests/integration/test_flashcards.py`: generation and its check, failures, the due queue against py-fsrs for a scripted sequence, replay equal to live state across a retention change and a deleted card, CRUD, CSRF and scoping. 373 backend tests pass.
+  - Eval `flashcards` (`evals/flashcards.py`, `AI.md` 13) on the style suite's 6 short-note topics: no em dash, every card cited, every cloze with its gap, and at most 10 cards in 6 of 6. 54 cards drafted, all kept; 7.6 s per batch. Report: `backend/evals/reports/flashcards/20261114T033717Z.json`.
+  - The dev database is migrated to `0012`.
+
 ### M-10 Question generation and verification (10 h)
 - [ ] Done
 
@@ -1350,6 +1367,8 @@ Acceptance: a trace for a generation run shows the agent, prompt version and cos
 - [ ] Done
 
 Scope: vite-plugin-pwa, an installable manifest, and offline caching of the flashcard due queue and today's plan.
+
+Carry-over (2026-11-13, from M-09): the offline review queue. M-09's review page needs a connection (Alfred's choice). Offline reviews need `POST /api/flashcards/{id}/review` to take the client's `reviewed_at` (not after now, not before the card's last review) and a resend guard, so a review sent twice applies once.
 
 Acceptance: installs on Android Chrome. Reviews work offline and sync when back online.
 

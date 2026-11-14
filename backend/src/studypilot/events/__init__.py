@@ -8,6 +8,7 @@ from studypilot.events.consumers import consumer, load_event
 from studypilot.events.envelope import Actor, EventEnvelope
 from studypilot.events.outbox import emit, new_event
 from studypilot.events.registry import event_payload, upcaster
+from studypilot.events.replay import history
 
 __all__ = [
     "Actor",
@@ -15,6 +16,7 @@ __all__ = [
     "consumer",
     "emit",
     "event_payload",
+    "history",
     "load_event",
     "new_event",
     "upcaster",
