@@ -30,6 +30,7 @@ TABLES = {
     "notes",  # M-08
     "card_requests", "flashcards", "review_logs",  # M-09
     "questions", "question_topics", "question_requests",  # M-10
+    "course_notes",  # M-25
 }  # fmt: skip
 
 pytestmark = pytest.mark.usefixtures("database_url")

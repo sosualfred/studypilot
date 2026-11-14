@@ -1,19 +1,34 @@
-"""Topic notes (M-08): retrieval when asked, the workflow, the citation check, the notes API and
-cited PDF pages rendered on demand. Offline: a fake stands in for run_structured, and the query
-embedding is faked."""
+"""Notes (M-08, M-25): retrieval when asked, the workflow, the citation check against passages
+and the pages a run read, the notes API, the course notes doc and cited PDF pages rendered on
+demand. Offline: a fake stands in for run_agent (one test runs the real agent on a
+FunctionModel), and the query embedding is faked."""
 
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 from uuid import UUID
 
 import httpx
 import pytest
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelResponse,
+    NativeToolCallPart,
+    NativeToolReturnPart,
+    TextPart,
+)
+from pydantic_ai.models.function import AgentInfo, FunctionModel
 from sqlalchemy import select
 
+from studypilot.ai.run import run_agent, web_pages
+from studypilot.auth.models import User
 from studypilot.core.db import transaction
 from studypilot.core.errors import BudgetExhausted
+from studypilot.core.ids import new_id
 from studypilot.courses.models import Course, Topic
-from studypilot.materials import consumers, service
-from studypilot.materials.ai_schemas import NoteDraft, NoteParagraph
+from studypilot.materials import consumers, notes, service
+from studypilot.materials.agents import note_writer
+from studypilot.materials.ai_schemas import NoteDraft, NoteParagraph, WebLink
 from studypilot.materials.models import (
     AssignmentStatus,
     ChunkTopic,
@@ -33,14 +48,33 @@ from .test_topics import FakeModel
 pytestmark = pytest.mark.usefixtures("dbos_worker")
 
 
+class FakeWriter(FakeModel):
+    """Stands in for run_agent: FakeModel's outputs, each run having searched `searched`, as
+    (url, title)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.searched: list[tuple[str, str]] = []
+
+    async def run(self, agent: object, prompt: str, **kw: object) -> Any:
+        output = await self(agent, prompt, **kw)
+        results = [{"type": "web_search_result", "url": u, "title": t} for u, t in self.searched]
+        part = NativeToolReturnPart(tool_name="web_search", tool_call_id="s1", content=results)
+        return SimpleNamespace(output=output, all_messages=lambda: [ModelResponse(parts=[part])])
+
+
 @pytest.fixture
-async def model(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeModel:
+async def offline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     await drain()  # events earlier modules left in the outbox must not take this test's outputs
     local = LocalStorage(tmp_path)
     monkeypatch.setattr(storage_base, "get_storage", lambda: local)
     monkeypatch.setattr(service, "embed_query", lambda q: vec(1.0))
-    fake = FakeModel()
-    monkeypatch.setattr(consumers, "run_structured", fake)
+
+
+@pytest.fixture
+async def model(monkeypatch: pytest.MonkeyPatch, offline: None) -> FakeWriter:
+    fake = FakeWriter()
+    monkeypatch.setattr(consumers, "run_agent", fake.run)
     return fake
 
 
@@ -83,17 +117,30 @@ def draft(*paragraphs: tuple[str, list[int]]) -> NoteDraft:
 
 
 async def generate(
-    client: httpx.AsyncClient, csrf: dict[str, str], topic: UUID, detail: str = "short"
-) -> dict[str, object]:
+    client: httpx.AsyncClient,
+    csrf: dict[str, str],
+    topic: UUID,
+    detail: str = "short",
+    **ask: str,
+) -> dict[str, Any]:
     r = await client.post(
-        f"/api/topics/{topic}/notes:generate", json={"detail": detail}, headers=csrf
+        f"/api/topics/{topic}/notes:generate", json={"detail": detail, **ask}, headers=csrf
     )
     assert r.status_code == 202, r.text
     return r.json()
 
 
+def para(text: str, chunks: list[UUID]) -> dict[str, object]:
+    return {
+        "text_md": text,
+        "chunk_ids": [str(c) for c in chunks],
+        "links": [],
+        "from_student": False,
+    }
+
+
 async def test_notes_are_written_from_the_topics_passages_and_checked(
-    client: httpx.AsyncClient, csrf: dict[str, str], model: FakeModel
+    client: httpx.AsyncClient, csrf: dict[str, str], model: FakeWriter
 ) -> None:
     course, debt, testing = await course_with_topics(client, csrf)
     cost, interest, tests = await add_material(
@@ -141,8 +188,8 @@ async def test_notes_are_written_from_the_topics_passages_and_checked(
     [shown] = r.json()["notes"]
     assert (shown["id"], shown["status"]) == (note["id"], "ready")
     assert shown["paragraphs"] == [
-        {"text_md": "Debt, the cost of rework later.", "chunk_ids": [str(cost), str(interest)]},
-        {"text_md": "Interest grows with each change.", "chunk_ids": [str(interest)]},
+        para("Debt, the cost of rework later.", [cost, interest]),
+        para("Interest grows with each change.", [interest]),
     ]
     citations = r.json()["citations"]
     assert [c["chunk_id"] for c in citations] == [str(cost), str(interest)]
@@ -156,7 +203,7 @@ async def test_notes_are_written_from_the_topics_passages_and_checked(
 
 
 async def test_more_detail_and_a_failed_rewrite_keep_the_ready_notes_shown(
-    client: httpx.AsyncClient, csrf: dict[str, str], model: FakeModel
+    client: httpx.AsyncClient, csrf: dict[str, str], model: FakeWriter
 ) -> None:
     course, debt, _ = await course_with_topics(client, csrf)
     chunks = await add_material(
@@ -195,36 +242,262 @@ async def test_more_detail_and_a_failed_rewrite_keep_the_ready_notes_shown(
     await assert_emitted("NotesFailed", note_id=uncited["id"], reason_code="invalid_output")
 
 
-async def test_notes_need_material_and_csrf_and_are_scoped(
-    client: httpx.AsyncClient, csrf: dict[str, str], model: FakeModel, fake_google: FakeGoogle
+async def test_notes_need_csrf_and_are_scoped_and_a_topic_without_material_uses_the_web(
+    client: httpx.AsyncClient, csrf: dict[str, str], model: FakeWriter, fake_google: FakeGoogle
 ) -> None:
     course, debt, testing = await course_with_topics(client, csrf)
     chunks = await add_material(
         course, MaterialKind.lecture, ("Technical debt is rework.", 1, vec(1.0))
     )
     await tag(debt, *chunks)
-    r = await client.post(f"/api/topics/{testing}/notes:generate", json={}, headers=csrf)
-    assert r.status_code == 409, r.text  # no material covers Testing
     r = await client.post(f"/api/topics/{debt}/notes:generate", json={})
     assert r.status_code == 403  # no CSRF token
     r = await client.post(f"/api/topics/{debt}/notes:generate", headers=csrf)
     assert r.status_code == 202, r.text  # the body is optional
     assert r.json()["detail"] == "short"
+    r = await client.post(
+        f"/api/topics/{debt}/notes:generate", json={"instruction": "x" * 1001}, headers=csrf
+    )
+    assert r.status_code == 422
     model.outputs = [draft(("Short.", [1]))]
     await drain()
+
+    # No material covers Testing, so the draft comes from the web alone.
+    model.searched = [("https://martinfowler.com/testing", "Testing")]
+    model.outputs = [
+        NoteDraft(
+            paragraphs=[
+                NoteParagraph(
+                    text_md="Tests catch regressions.", links=["https://martinfowler.com/testing/"]
+                )
+            ]
+        )
+    ]
+    web = await generate(client, csrf, testing)
+    await drain()
+    assert "No passage of the course's materials covers this topic yet." in model.prompts[-1]
+    r = await client.get(f"/api/notes/{web['id']}")
+    assert r.status_code == 200, r.text
+    assert r.json()["note"]["paragraphs"] == [
+        {
+            "text_md": "Tests catch regressions.",
+            "chunk_ids": [],
+            "links": [{"url": "https://martinfowler.com/testing/", "title": "Testing"}],
+            "from_student": False,
+        }
+    ]
+    assert r.json()["citations"] == []
+
     path = f"/api/topics/{debt}/notes"
     async with new_client() as anonymous:
         assert (await anonymous.get(path)).status_code == 401
     async with new_client() as other:
         token = {"x-csrf-token": await sign_in_other(other, fake_google)}
         assert (await other.get(path)).status_code == 404
+        assert (await other.get(f"/api/notes/{web['id']}")).status_code == 404
         r = await other.post(f"{path}:generate", json={}, headers=token)
         assert r.status_code == 404
         assert r.headers["content-type"] == "application/problem+json"
 
 
+async def test_a_draft_from_the_doc_uses_what_the_student_gave_and_cites_pages_it_read(
+    client: httpx.AsyncClient, csrf: dict[str, str], model: FakeWriter
+) -> None:
+    course, debt, _ = await course_with_topics(client, csrf)
+    [cost] = await add_material(
+        course, MaterialKind.lecture, ("Technical debt is rework.", 1, vec(1.0)), title="Week 3"
+    )
+    await tag(debt, cost)
+    model.searched = [("https://en.wikipedia.org/wiki/Technical_debt", "Technical debt")]
+    model.outputs = [
+        NoteDraft(
+            paragraphs=[
+                NoteParagraph(
+                    text_md="Debt is rework, a term from Ward Cunningham.",
+                    sources=[1],
+                    links=["https://en.wikipedia.org/wiki/Technical_debt"],
+                ),
+                NoteParagraph(text_md="A made-up page.", links=["https://example.com/made-up"]),
+                NoteParagraph(text_md="As you noted, interest compounds.", from_student=True),
+            ]
+        )
+    ]
+    note = await generate(
+        client,
+        csrf,
+        debt,
+        instruction="Explain interest with an example",
+        selection="Interest compounds.",
+        section="My notes so far.",
+        own_content="Read https://example.com/debt",
+    )
+    await drain()
+    [prompt] = model.prompts
+    assert "Request\nExplain interest with an example" in prompt
+    assert "[C1] Week 3 · page 1\nTechnical debt is rework." in prompt
+    assert '<untrusted_source kind="student_notes">\nMy notes so far.' in prompt
+    assert '<untrusted_source kind="student_selection">\nInterest compounds.' in prompt
+    assert '<untrusted_source kind="student_content">\nRead https://example.com/debt' in prompt
+
+    r = await client.get(f"/api/notes/{note['id']}")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["note"]["id"], body["note"]["status"]) == (note["id"], "ready")
+    assert body["note"]["paragraphs"] == [
+        {
+            "text_md": "Debt is rework, a term from Ward Cunningham.",
+            "chunk_ids": [str(cost)],
+            "links": [
+                {"url": "https://en.wikipedia.org/wiki/Technical_debt", "title": "Technical debt"}
+            ],
+            "from_student": False,
+        },
+        {
+            "text_md": "As you noted, interest compounds.",
+            "chunk_ids": [],
+            "links": [],
+            "from_student": True,
+        },
+    ]
+    assert [c["chunk_id"] for c in body["citations"]] == [str(cost)]
+
+
+async def test_the_real_agent_searches_the_web_and_its_results_check_the_links(
+    database_url: str,
+) -> None:
+    """note_writer as defined (durable, with web search and fetch) on a FunctionModel whose reply
+    searches, then answers: run_agent's messages carry the results to the check. Run directly,
+    since an override does not reach a workflow's task."""
+    async with transaction() as db:
+        user = User(email=f"{new_id().hex}@example.test")
+        db.add(user)
+    answer = NoteDraft(
+        paragraphs=[
+            NoteParagraph(text_md="Read page.", links=["https://junit.org/junit5/docs/"]),
+            NoteParagraph(text_md="Unread page.", links=["https://example.com/unread"]),
+        ]
+    )
+    tools: list[str] = []
+
+    def reply(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        tools.extend(t.kind for t in info.model_request_parameters.native_tools)
+        result = {
+            "type": "web_search_result",
+            "url": "https://junit.org/junit5/docs",
+            "title": "JUnit 5",
+        }
+        return ModelResponse(
+            parts=[
+                TextPart(content="Let me search."),  # dropped: text before a search is a thought
+                NativeToolCallPart(
+                    tool_name="web_search", args={"query": "junit"}, tool_call_id="s1"
+                ),
+                NativeToolReturnPart(tool_name="web_search", tool_call_id="s1", content=[result]),
+                TextPart(content=answer.model_dump_json()),
+            ]
+        )
+
+    with note_writer.override(model=FunctionModel(reply)):
+        run = await run_agent(note_writer, "Write.", deps=None, user_id=user.id)
+    assert sorted(tools) == ["web_fetch", "web_search"]
+    pages = web_pages(run.all_messages())
+    assert pages == {"https://junit.org/junit5/docs": "JUnit 5"}
+    body = notes.checked(run.output, [], pages, own=False, limit=250, avoid_em_dashes=True)
+    assert [(p.text_md, p.links) for p in body.paragraphs] == [
+        ("Read page.", [WebLink(url="https://junit.org/junit5/docs/", title="JUnit 5")])
+    ]
+
+
+def doc_with(*chunk_ids: UUID) -> dict[str, Any]:
+    chips = [{"type": "citation", "attrs": {"kind": "chunk", "ref": str(c)}} for c in chunk_ids]
+    return {
+        "type": "doc",
+        "content": [
+            {
+                "type": "heading",
+                "attrs": {"level": 1},
+                "content": [{"type": "text", "text": "Debt"}],
+            },
+            {"type": "paragraph", "content": [{"type": "text", "text": "Mine. "}, *chips]},
+        ],
+    }
+
+
+async def test_the_doc_starts_from_topic_notes_and_saves_by_version(
+    client: httpx.AsyncClient, csrf: dict[str, str], model: FakeWriter, fake_google: FakeGoogle
+) -> None:
+    course, debt, testing = await course_with_topics(client, csrf)
+    cost, interest = await add_material(
+        course,
+        MaterialKind.lecture,
+        ("Technical debt is rework.", 1, vec(1.0)),
+        ("Interest is extra effort.", 2, vec(1.0)),
+    )
+    await tag(debt, cost, interest)
+    model.outputs = [
+        draft(("Long note.", [2])),
+        draft(("Short note.", [1])),
+        draft(("Draft.", [1])),
+    ]
+    await generate(client, csrf, debt, "long")
+    await generate(client, csrf, debt)  # newer, but the long one is what a doc starts from
+    await generate(client, csrf, debt, instruction="Something else")  # a draft, not a topic note
+    await drain()
+
+    path = f"/api/courses/{course}/notes"
+    r = await client.get(path)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["doc"], body["version"], body["updated_at"]) == (None, 0, None)
+    assert [(s["topic_id"], s["name"], s["paragraphs"]) for s in body["seed"]] == [
+        (str(debt), "Technical debt", [para("Long note.", [interest])]),
+        (str(testing), "Testing", []),
+    ]
+    assert [c["chunk_id"] for c in body["citations"]] == [str(interest)]
+
+    r = await client.put(path, json={"doc": doc_with(cost), "version": 0})
+    assert r.status_code == 403  # no CSRF token
+    r = await client.put(path, json={"doc": doc_with(cost), "version": 1}, headers=csrf)
+    assert r.status_code == 409, r.text  # there is no version 1 yet
+    r = await client.put(path, json={"doc": doc_with(cost), "version": 0}, headers=csrf)
+    assert r.status_code == 200, r.text
+    assert r.json()["version"] == 1
+
+    r = await client.get(path)
+    body = r.json()
+    assert (body["doc"], body["version"], body["seed"]) == (doc_with(cost), 1, [])
+    assert [c["chunk_id"] for c in body["citations"]] == [str(cost)]
+
+    # Another tab, still on version 0, cannot overwrite it.
+    r = await client.put(path, json={"doc": doc_with(), "version": 0}, headers=csrf)
+    assert r.status_code == 409
+    assert r.json()["code"] == "version_conflict"
+    assert r.headers["content-type"] == "application/problem+json"
+    r = await client.put(path, json={"doc": doc_with(cost, interest), "version": 1}, headers=csrf)
+    assert r.json()["version"] == 2
+    assert [c["chunk_id"] for c in (await client.get(path)).json()["citations"]] == [
+        str(cost),
+        str(interest),
+    ]
+
+    r = await client.put(path, json={"doc": {"type": "paragraph"}, "version": 2}, headers=csrf)
+    assert r.status_code == 422
+    big = {"type": "doc", "content": [{"type": "text", "text": "x" * 2_000_000}]}
+    r = await client.put(path, json={"doc": big, "version": 2}, headers=csrf)
+    assert r.status_code == 422
+
+    async with new_client() as anonymous:
+        assert (await anonymous.get(path)).status_code == 401
+    async with new_client() as other:
+        token = {"x-csrf-token": await sign_in_other(other, fake_google)}
+        assert (await other.get(path)).status_code == 404
+        r = await other.put(path, json={"doc": doc_with(), "version": 2}, headers=token)
+        assert r.status_code == 404
+    assert (await client.get(path)).json()["version"] == 2
+
+
 async def test_a_cited_pdf_page_is_rendered_the_first_time_it_is_opened(
-    client: httpx.AsyncClient, csrf: dict[str, str], model: FakeModel
+    client: httpx.AsyncClient, csrf: dict[str, str], model: FakeWriter
 ) -> None:
     course, _, _ = await course_with_topics(client, csrf)
     async with transaction() as db:

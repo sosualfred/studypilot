@@ -2516,7 +2516,7 @@
           "materials"
         ],
         "summary": "Generate Notes",
-        "description": "Write notes on a topic from the passages of the course's materials tagged with it: 250\nwords or fewer, or with `detail: long` (\"More detail\") up to 600. Returns the request,\n`writing`; NotesGenerated or NotesFailed follows. 409 when no indexed material covers the\ntopic yet.",
+        "description": "Draft notes on a topic: from the passages of the course's materials tagged with it, then\nwhat the student gave (`instruction`, `selection`, `section`, `own_content`), then web\nsearch. 250 words or fewer, or with `detail: long` (\"More detail\") up to 600. Returns the\nrequest, `writing`; NotesGenerated or NotesFailed follows.",
         "operationId": "generate_notes",
         "parameters": [
           {
@@ -2598,6 +2598,146 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TopicNotesOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notes/{note_id}": {
+      "get": {
+        "tags": [
+          "materials"
+        ],
+        "summary": "Get Note",
+        "description": "A draft (`writing`, `ready` or `failed` with `error_code`) with the passages it cites.",
+        "operationId": "get_note",
+        "parameters": [
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Note Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteWithCitationsOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses/{course_id}/notes": {
+      "get": {
+        "tags": [
+          "materials"
+        ],
+        "summary": "Get Course Notes",
+        "description": "The course's notes doc with the passages its chips cite. Before the first save, `doc` is\nnull, `version` 0, and `seed` has each topic with its newest ready topic note.",
+        "operationId": "get_course_notes",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseNotesOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "materials"
+        ],
+        "summary": "Put Course Notes",
+        "description": "Save the whole doc. `version` is the one the edits started from (0 for a new doc); 409\n`version_conflict` when the doc has changed since. 422 for a doc over 2 MB.",
+        "operationId": "put_course_notes",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseNotesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseNotesSaved"
                 }
               }
             }
@@ -4287,6 +4427,19 @@
             },
             "type": "array",
             "title": "Chunk Ids"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/WebLink"
+            },
+            "type": "array",
+            "title": "Links",
+            "default": []
+          },
+          "from_student": {
+            "type": "boolean",
+            "title": "From Student",
+            "default": false
           }
         },
         "type": "object",
@@ -4294,7 +4447,8 @@
           "text_md",
           "chunk_ids"
         ],
-        "title": "CheckedParagraph"
+        "title": "CheckedParagraph",
+        "description": "At least one source: passages, web pages the run read, or the student's own content."
       },
       "ChunkKind": {
         "type": "string",
@@ -4773,6 +4927,101 @@
           "term"
         ],
         "title": "CourseIn"
+      },
+      "CourseNotesIn": {
+        "properties": {
+          "doc": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Doc"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "doc",
+          "version"
+        ],
+        "title": "CourseNotesIn"
+      },
+      "CourseNotesOut": {
+        "properties": {
+          "doc": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "seed": {
+            "items": {
+              "$ref": "#/components/schemas/NoteSeed"
+            },
+            "type": "array",
+            "title": "Seed"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "type": "array",
+            "title": "Citations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "doc",
+          "version",
+          "updated_at",
+          "seed",
+          "citations"
+        ],
+        "title": "CourseNotesOut"
+      },
+      "CourseNotesSaved": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "updated_at"
+        ],
+        "title": "CourseNotesSaved"
       },
       "CourseOut": {
         "properties": {
@@ -5900,6 +6149,46 @@
         ],
         "title": "NoteOut"
       },
+      "NoteSeed": {
+        "properties": {
+          "topic_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Topic Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "paragraphs": {
+            "items": {
+              "$ref": "#/components/schemas/CheckedParagraph"
+            },
+            "type": "array",
+            "title": "Paragraphs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "topic_id",
+          "name",
+          "week",
+          "paragraphs"
+        ],
+        "title": "NoteSeed",
+        "description": "A topic's section for a new doc: its heading and its newest ready note's paragraphs."
+      },
       "NoteStatus": {
         "type": "string",
         "enum": [
@@ -5909,8 +6198,76 @@
         ],
         "title": "NoteStatus"
       },
+      "NoteWithCitationsOut": {
+        "properties": {
+          "note": {
+            "$ref": "#/components/schemas/NoteOut"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "type": "array",
+            "title": "Citations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "note",
+          "citations"
+        ],
+        "title": "NoteWithCitationsOut"
+      },
       "NotesRequest": {
         "properties": {
+          "instruction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          },
+          "own_content": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Content"
+          },
           "detail": {
             "$ref": "#/components/schemas/NoteDetail",
             "default": "short"
@@ -5918,7 +6275,8 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "title": "NotesRequest"
+        "title": "NotesRequest",
+        "description": "A draft request: the length, and from the notes doc what the student asked and gave."
       },
       "OutlineConfirmIn": {
         "properties": {
@@ -8268,6 +8626,24 @@
           "timezone"
         ],
         "title": "UserOut"
+      },
+      "WebLink": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "title"
+        ],
+        "title": "WebLink"
       }
     }
   }

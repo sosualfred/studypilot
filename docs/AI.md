@@ -77,7 +77,7 @@ agents:                                 # per-agent settings; role decides the m
   page_transcriber:     {role: vision,   feature: ingest,       no_downgrade: true, max_output_tokens: 4000}
   topic_tagger:         {role: fast,     feature: ingest,       effort: low, max_output_tokens: 2000}
   topic_proposer:       {role: fast,     feature: ingest,       effort: low, max_output_tokens: 4000}
-  note_writer:          {role: strong,   feature: notes,        max_output_tokens: 3000}
+  note_writer:          {role: strong,   feature: notes,        web_search: {max_uses: 3}, web_fetch: {max_uses: 2, max_content_tokens: 8000}, max_output_tokens: 4000}
   flashcard_maker:      {role: fast,     feature: cards,        max_output_tokens: 3000}
   question_generator:   {role: strong,   feature: generation,   no_downgrade: true, effort: medium, max_output_tokens: 6000}
   blind_solver:         {role: verifier, feature: verification, effort: medium, max_output_tokens: 4000}
@@ -183,7 +183,7 @@ DBOS steps called outside a workflow run as plain functions, so the API process 
 | page_transcriber | materials | vision | One page image | PageTranscription | none | MVP |
 | topic_proposer | materials | fast | Heading tree of uploaded materials | TopicProposal | none | MVP |
 | topic_tagger | materials | fast | Up to 20 chunks plus the topic list | ChunkTagBatch | none | MVP |
-| note_writer | materials | strong | Topic, retrieved chunks, ConventionNotes, style | NoteDraft | none | MVP |
+| note_writer | materials | strong | Topic, retrieved chunks, the student's request and content (M-25), ConventionNotes, style | NoteDraft | Anthropic web search (3) and fetch (2), M-25 | MVP |
 | flashcard_maker | learning | fast | Topic and chunks | FlashcardBatch | none | MVP |
 | question_generator | practice | strong | Topic(s), format, difficulty, chunks, ConventionNotes, avoid list, do-not-reuse examples | QuestionDraft | none | MVP |
 | blind_solver | practice | verifier | Item without key, cited chunks | BlindSolution | none | MVP |
@@ -479,6 +479,12 @@ Implementation (M-08):
 2. `materials.generate_notes` (queue `llm`) reads the row, the topic, `user_settings.style` (through `auth.service.style_settings`) and the passages in one step, then runs `note_writer` (strong, durable). The prompt has the topic and objectives, the length, the style lines, then the passages as `[C1] material · slide 4 · heading path` blocks in an untrusted block. The model cites numbers, as `topic_tagger` does, so it never copies a UUID.
 3. The citation check, in code: a paragraph stays only when it cites at least one passage and every number it cites was given. With `avoid_em_dashes` on, em dashes (and spaced en dashes) become commas. Whole paragraphs stay while the note is within 250 words (600 for long); the first paragraph stays whole even when longer. Nothing is sent back to the model.
 4. Saved `ready` with `NotesGenerated`, or `failed` with `NotesFailed` and a reason code; a draft with no paragraph left is `invalid_output`.
+
+Course notes doc (M-25): drafts are written into each course's notes doc (`course_notes`), which the student edits. The steps above stay, with these changes:
+- The request can carry what the student gave from the doc (`notes.ask`): an instruction, the text they selected, the topic's section so far and pasted content (text or links). The instruction joins the retrieval query. A topic no material covers is no longer a 409: the draft comes from the web and the student's content.
+- `note_writer` v2 has Anthropic's web search (3 per run) and web fetch (2 per run, 8,000 tokens a page) as native tools, attached in `define_agent` from the agent's `web_search` and `web_fetch` entries. They run inside the model request, so the durable agent journals them with it and a replay never searches again. The prompt orders the sources: course passages first (their terms and notation win where the web differs), then the student's content, then the web. The request comes before the data, and the passages and each piece of the student's content are untrusted blocks. Search results are data too.
+- `ai.run.run_agent` returns the whole run, and `web_pages` reads the URLs and titles the run's searches and fetches returned. The check keeps a paragraph when it cites something and everything it cites was given or read: passage numbers, links to pages in `web_pages` (matched without a fragment or a trailing slash), and `from_student` when the student gave content. A made-up URL drops the paragraph.
+- A draft never changes the doc. The web app shows it as a suggestion to insert, with chips for its passages and pages.
 
 Flashcards (M-09) take the same steps. `POST /api/topics/{id}/flashcards:generate` retrieves 12 passages (`materials.service.topic_passages`) and saves a `card_requests` row with `CardsRequested`. `learning.generate_cards` runs `flashcard_maker` (fast, durable) on the topic, the style lines, up to 100 of the topic's card fronts (an untrusted block, so cards are not repeated) and the numbered passages (`materials.service.numbered_passages`). The check (`learning/cards.py`) keeps a card when both sides have text, it cites only passages it was given, a cloze front has its `____` gap and no card of the topic or the batch has its front; em dashes go when the style says so, and at most 10 stay. The cards get their first FSRS state in the transaction that emits `CardsCreated`; a batch with none left is `invalid_output` (`CardsFailed`).
 

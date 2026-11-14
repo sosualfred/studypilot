@@ -1363,6 +1363,47 @@ Progress (the pipeline, its API and the eval are done; the gold run waits for Al
   - Put past midterms with official answers in `backend/evals/data/question_pipeline/gold.yaml`, in the cases' format, and run `just evals question_pipeline`. The target is a `key_correctness` of 0.98 or more.
   - Once the OpenAI account has credit, set `verifier` and `grader_b` back to `gpt-6.1-terra` and run the suite again.
 
+### M-25 Course notes as an editable doc (10 h)
+- [ ] Done
+
+Added 2026-11-14 at Alfred's request: each course's notes become one doc that he edits like a Google Doc. The AI drafts into it from the course's materials, the web and content Alfred gives it. Decided with Alfred: one doc per course with a section per topic, the Tiptap editor (ADR-016), and web research on every draft with the course's materials first. Read: `PRD.md` MAT-7, `AI.md` 7.4, `ARCHITECTURE.md` ADR-013 and ADR-016.
+
+Scope:
+- Part 1, backend:
+  - A `course_notes` doc per course (Tiptap JSON), autosaved with a version so a stale save cannot overwrite a newer one, and seeded from the topics' existing notes.
+  - Drafts: `note_writer` v2 with Anthropic web search and fetch, the student's request, the text they selected, and their own content (pasted text or links).
+  - The citation check, extended to web pages.
+- Part 2, web:
+  - The doc page (`/courses/$id/notes`): Tiptap with headings, lists, math, code, tables, links and citation chips, plus autosave.
+  - An AI panel that drafts into a suggestion the student inserts.
+  - The course page links to the doc, and the topic Notes folds go.
+
+Acceptance:
+- The doc saves as you type. A save on a stale version gets 409 `version_conflict` and does not overwrite the doc.
+- A draft never changes the doc by itself. It is a suggestion the student inserts or discards.
+- Each kept paragraph cites a passage it was given, the student's own content, or a URL its run searched or fetched. A made-up URL drops the paragraph.
+- Course passages come first: the prompt lists them first and keeps the course's terms where the web differs.
+- A new doc opens with each topic's newest ready note under the topic's heading.
+- No em dashes when the style setting is on, and the 250 and 600 word caps still apply.
+
+Notes
+- Part 1, backend:
+  - Migration `0015` adds `course_notes` (one doc per course: Tiptap's JSON and a `version`) and `notes.ask` (`NoteAsk`, what the student gave a draft).
+  - `GET /api/courses/{id}/notes` and `PUT` with the version the edits started from. A stale version gets 409 `version_conflict` (new `VersionConflict`). A body that is not a Tiptap `doc`, or is over 2 MB, gets 422. Until the first save, `seed` lists each topic with its newest ready topic note, the long one if any. Drafts made from the doc are left out of the seed.
+  - `POST /api/topics/{id}/notes:generate` takes `instruction`, `selection`, `section` and `own_content`, and the instruction joins the retrieval query. A topic no material covers is no longer a 409: it is drafted from the web and the student's content. `GET /api/notes/{id}` returns one request with its citations.
+  - `note_writer` v2 (the v1 file renamed) has Anthropic's web search (3) and fetch (2, 8,000 tokens a page) as native tools. `define_agent` attaches them from the registry's `web_search` and the new `web_fetch` entries, and `max_output_tokens` goes from 3000 to 4000. The request comes before the data blocks, which stay last (`AI.md` 9).
+  - `ai.run.run_agent` and `run_agent_unmetered` return the whole run, and `web_pages` reads the URLs and titles that searches and fetches returned. The check keeps a link only to a page the run read, matched without a fragment or a trailing slash (`ponytail:` note), and keeps `from_student` only when the student gave content.
+- Tests:
+  - Unit: links, `from_student`, the prompt's order, blank asks, the doc's chips, `web_pages`.
+  - Integration: the seed, versions, 409, 422, CSRF and scoping; a draft with the ask; a topic with no material; and the real agent on a FunctionModel that searches.
+  - An `override()` does not reach a workflow's task, so the real-agent test calls `run_agent` directly.
+- Eval `style` on v2:
+  - Every paragraph cited in 8 of 8, with links checked against the pages read.
+  - No em dash in 8 of 8 raw and checked drafts. Checked notes within the limit in 8 of 8.
+  - Raw drafts within the limit in 5 of 8 (it was 7 of 8). The three over were 253, 266 and 619 words, cut to 187, 192 and 547.
+  - 2 of 8 drafts searched (9 and 10 pages read). Kept paragraphs citing the course: 34; citing the web: 3. 9.3 s per draft on average (5.8 s before).
+  - Report: `backend/evals/reports/style/20261114T153144Z.json`.
+
 ### M-11 Tests, attempts and the hint ladder (8 h)
 - [ ] Done
 

@@ -60,7 +60,7 @@ Pin exact versions in `uv.lock` and `pnpm-lock.yaml`. Renovate opens weekly upda
 | Calendar feeds | icalendar (V1) | |
 | Logs and traces | structlog, OpenTelemetry SDK, OTLP exporter | Langfuse Cloud first |
 | Frontend | React 19, Vite, TypeScript 5 strict, TanStack Router + Query, Tailwind v4, shadcn/ui | |
-| Frontend extras | react-hook-form + zod, react-markdown + remark-math + rehype-katex + Shiki, Recharts (shadcn charts), Mermaid (V1), vite-plugin-pwa | |
+| Frontend extras | react-hook-form + zod, react-markdown + remark-math + rehype-katex + Shiki, Tiptap (the notes doc, ADR-016), Recharts (shadcn charts), Mermaid (V1), vite-plugin-pwa | |
 | AI streaming UI | AI SDK v6 (`@ai-sdk/react` `useChat`) against Pydantic AI's `VercelAIAdapter` with `sdk_version=6` | Enables tool approval in the UI |
 | API client | @hey-api/openapi-ts (TanStack Query plugin) | Generated into `packages/api-client` |
 | Runtime | Node LTS, pnpm | |
@@ -326,3 +326,5 @@ Amended 2026-11-14 (M-10): the second provider is OpenAI's `gpt-6.1-terra`, beca
 **ADR-014 Opaque server-side sessions instead of JWTs for the web app.** Revocation is instant and nothing sensitive sits in the browser. The extension also uses opaque, hashed bearer tokens. Revisit only if a stateless edge service needs to verify tokens.
 
 **ADR-015 No browser extension.** Alfred dropped the Chrome extension on 2026-11-12. Capture happens in the web app (photo, screenshot, PDF or pasted text) and through ICS feeds. This supersedes ADR-010 and the extension parts of ADR-006 and ADR-014: the session cookie is the only API credential, so there are no PKCE-issued tokens, `/api/ext/*` routes or CORS allowlist. Rejected: the WXT extension planned as V1-01 and V1-02. Revisit if copying pages into the capture page becomes a daily chore.
+
+**ADR-016 Tiptap for the course notes doc.** Alfred wants each course's notes to be one doc he edits like a Google Doc, with AI drafts inserted into it (M-25, 2026-11-14). Tiptap is MIT-licensed, built on ProseMirror, and has React bindings and extensions for math with KaTeX, which the app already uses. The doc is stored as Tiptap's JSON, so custom nodes such as citation chips round-trip without a Markdown dialect, and drafts arrive as Markdown that Tiptap's Markdown extension parses on insert. Notes drafts use Claude's web search too (ADR-013's tool, on the open web), with the course's passages listed first. Rejected: a Markdown text box with a preview (no new dependency, but not a Google Docs feel), BlockNote (built on Tiptap, with weaker math support) and Lexical (no math extension). Revisit for live collaboration between users, which would need Yjs.

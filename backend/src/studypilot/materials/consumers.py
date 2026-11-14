@@ -7,7 +7,7 @@ from uuid import UUID
 import structlog
 from dbos import DBOS
 
-from studypilot.ai.run import failure_detail, failure_reason, run_structured
+from studypilot.ai.run import failure_detail, failure_reason, run_agent, run_structured, web_pages
 from studypilot.capture.inputs import model_image
 from studypilot.courses.events import TopicsUpdated
 from studypilot.events import consumer, load_event
@@ -189,8 +189,8 @@ async def claim_notes(event_id: str) -> NotesJob | None:
 
 
 @DBOS.step()  # DBOS records step outputs, not inputs, so passing the draft costs nothing
-async def save_notes(job: NotesJob, draft: NoteDraft) -> int:
-    return await notes.save(job, draft)
+async def save_notes(job: NotesJob, draft: NoteDraft, pages: dict[str, str]) -> int:
+    return await notes.save(job, draft, pages)
 
 
 @DBOS.step()
@@ -201,15 +201,17 @@ async def fail_notes(job: NotesJob, reason: str) -> None:
 @consumer("NotesRequested", name="materials.generate_notes", queue="llm")
 @DBOS.workflow()
 async def generate_notes(event_id: str) -> None:
-    """note_writer on the passages retrieved for the request, then the citation check. A failed
+    """note_writer on the passages retrieved for the request and what the student gave it, with
+    web search, then the citation check against the passages and the pages the run read. A failed
     run marks the request failed, and the user can ask again."""
     job = await claim_notes(event_id)
     if job is None:
         return
     try:
-        prompt = notes.note_prompt(job.topic, job.detail, job.style, job.passages)
-        draft = await run_structured(note_writer, prompt, deps=None, user_id=job.user_id)
-        kept = await save_notes(job, draft)
+        prompt = notes.note_prompt(job.topic, job.detail, job.style, job.passages, job.ask)
+        run = await run_agent(note_writer, prompt, deps=None, user_id=job.user_id)
+        draft, pages = run.output, web_pages(run.all_messages())
+        kept = await save_notes(job, draft, pages)
     except Exception as e:  # DBOS cancellation is a BaseException and passes through
         log.warning(
             "notes_failed",
@@ -218,4 +220,10 @@ async def generate_notes(event_id: str) -> None:
             detail=failure_detail(e),
         )
         return await fail_notes(job, failure_reason(e))
-    log.info("notes_written", note_id=str(job.note_id), drafted=len(draft.paragraphs), kept=kept)
+    log.info(
+        "notes_written",
+        note_id=str(job.note_id),
+        drafted=len(draft.paragraphs),
+        kept=kept,
+        pages_read=len(pages),
+    )

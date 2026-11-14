@@ -61,7 +61,7 @@ agents:                                 # per-agent settings; role decides the m
   page_transcriber:     {role: vision,   feature: ingest,       no_downgrade: true, max_output_tokens: 4000}
   topic_tagger:         {role: fast,     feature: ingest,       effort: low, max_output_tokens: 2000}
   topic_proposer:       {role: fast,     feature: ingest,       effort: low, max_output_tokens: 4000}
-  note_writer:          {role: strong,   feature: notes,        max_output_tokens: 3000}
+  note_writer:          {role: strong,   feature: notes,        web_search: {max_uses: 3}, web_fetch: {max_uses: 2, max_content_tokens: 8000}, max_output_tokens: 4000}
   flashcard_maker:      {role: fast,     feature: cards,        max_output_tokens: 3000}
   # Thinking and reasoning tokens bill as output and count toward these caps.
   question_generator:   {role: strong,   feature: generation,   no_downgrade: true, effort: medium, max_output_tokens: 6000}

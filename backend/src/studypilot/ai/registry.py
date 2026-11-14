@@ -69,6 +69,11 @@ class WebSearchLimit(_Strict):
     max_uses: int
 
 
+class WebFetchLimit(_Strict):
+    max_uses: int
+    max_content_tokens: int  # per fetched page
+
+
 class AgentSpec(_Strict):
     role: str
     feature: str
@@ -79,6 +84,7 @@ class AgentSpec(_Strict):
     # Anthropic's effort, or OpenAI's reasoning effort; other providers ignore it.
     effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
     web_search: WebSearchLimit | None = None
+    web_fetch: WebFetchLimit | None = None
 
 
 class WebSearchPrice(_Strict):

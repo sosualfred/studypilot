@@ -204,7 +204,7 @@ Phase labels: `Ph0` = Phase 0 slice, `MVP`, `V1`, `V2`. Acceptance criteria are 
 | MAT-4 | Chunk by heading or slide (300 to 800 tokens, code blocks kept whole) and tag topics | MVP | At least 90% of chunks tagged; untagged chunks listed |
 | MAT-5 | Hybrid retrieval (vectors plus full text, reciprocal rank fusion) | MVP | recall@8 at least 0.9 on a 50-question labeled set |
 | MAT-6 | Material kinds: lecture, notes, assignment (active or submitted), past exam, worked example, outline, reading | MVP | Used by the novelty gate and integrity mode |
-| MAT-7 | Topic notes with inline citations, plus "more detail" | MVP | Default 250 words or fewer; every claim-bearing paragraph cites a chunk that opens the PDF at that page |
+| MAT-7 | One notes doc per course, edited like a Google Doc, with a section per topic. AI drafts from the course's materials first, then the student's own content (selection, pasted text, links), then web research, inserted only when the student chooses (M-25) | MVP | Default 250 words or fewer per draft, "more detail" up to 600; every kept paragraph cites a chunk that opens the PDF at that page, a web page the run read, or the student's content; a stale save never overwrites the doc |
 | MAT-8 | Exam cheat sheet that respects allowed-aid rules | V1 | One printable page |
 | MAT-9 | Flashcards with FSRS scheduling and a review queue | MVP | Due queue matches py-fsrs; a review takes 2 taps or fewer |
 | MAT-10 | Anki export (.apkg or CSV) | V1 | Imports into Anki with tags |

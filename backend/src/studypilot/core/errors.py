@@ -59,6 +59,10 @@ class HintSequence(Conflict):
     code, title = "hint_sequence", "Hint out of sequence"
 
 
+class VersionConflict(Conflict):
+    code, title = "version_conflict", "Changed elsewhere"
+
+
 class CalendarNotConnected(Conflict):
     code, title = "calendar_not_connected", "Calendar not connected"
 

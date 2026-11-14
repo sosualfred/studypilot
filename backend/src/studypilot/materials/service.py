@@ -439,17 +439,17 @@ async def retrieve(
 
 
 async def topic_passages(
-    db: AsyncSession, user_id: UUID, topic_id: UUID, limit: int
+    db: AsyncSession, user_id: UUID, topic_id: UUID, limit: int, *, also: str | None = None
 ) -> tuple[UUID, TopicBrief, list[SearchHit]]:
     """A topic's passages to generate from (notes, flashcards): chunks tagged with the topic,
-    active assignments left out, best first; with the topic and its course. 404 for a topic that
-    is not the user's."""
+    active assignments left out, best first; with the topic and its course. `also` adds to the
+    query, such as what the student asked a draft for. 404 for a topic that is not the user's."""
     course_id, topic = await courses.topic_brief(db, user_id, topic_id)
     hits = await retrieve(
         db,
         user_id,
         course_id,
-        topic_query(topic),
+        "\n".join(filter(None, [topic_query(topic), also])),
         topic_ids=[topic_id],
         exclude_active_assignments=True,
         limit=limit,

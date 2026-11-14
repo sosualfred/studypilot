@@ -1,5 +1,5 @@
-"""Materials routes (API.md 4): materials, topic suggestions, topic coverage, search and topic
-notes."""
+"""Materials routes (API.md 4): materials, topic suggestions, topic coverage, search, topic
+notes and drafts, and the course notes doc."""
 
 from enum import StrEnum
 from typing import Annotated
@@ -14,12 +14,17 @@ from studypilot.core import ratelimit
 from studypilot.core.errors import FieldError, NotFound, ValidationFailed
 from studypilot.core.uploads import capped_request
 from studypilot.materials import notes, service
+from studypilot.materials.ai_schemas import NoteAsk
 from studypilot.materials.models import AssignmentStatus, MaterialKind
 from studypilot.materials.schemas import (
+    CourseNotesIn,
+    CourseNotesOut,
+    CourseNotesSaved,
     MaterialOut,
     MaterialPatch,
     NoteOut,
     NotesRequest,
+    NoteWithCitationsOut,
     SearchHit,
     TopicCoverageOut,
     TopicNotesOut,
@@ -180,13 +185,14 @@ async def search_course(
 async def generate_notes(
     auth: CurrentUser, topic_id: UUID, db: DB, body: NotesRequest | None = None
 ) -> NoteOut:
-    """Write notes on a topic from the passages of the course's materials tagged with it: 250
-    words or fewer, or with `detail: long` ("More detail") up to 600. Returns the request,
-    `writing`; NotesGenerated or NotesFailed follows. 409 when no indexed material covers the
-    topic yet."""
+    """Draft notes on a topic: from the passages of the course's materials tagged with it, then
+    what the student gave (`instruction`, `selection`, `section`, `own_content`), then web
+    search. 250 words or fewer, or with `detail: long` ("More detail") up to 600. Returns the
+    request, `writing`; NotesGenerated or NotesFailed follows."""
     ratelimit.hit(ratelimit.AI, "ai", str(auth.user.id))
-    detail = (body or NotesRequest()).detail
-    return notes.note_out(await notes.request_notes(db, auth.user.id, topic_id, detail))
+    body = body or NotesRequest()
+    ask = NoteAsk.model_validate(body.model_dump(exclude={"detail"}))
+    return notes.note_out(await notes.request_notes(db, auth.user.id, topic_id, body.detail, ask))
 
 
 @router.get("/topics/{topic_id}/notes")
@@ -195,3 +201,26 @@ async def get_topic_notes(auth: CurrentUser, topic_id: UUID, db: DB) -> TopicNot
     the passages they cite."""
     async with db.begin():
         return await notes.topic_notes(db, auth.user.id, topic_id)
+
+
+@router.get("/notes/{note_id}")
+async def get_note(auth: CurrentUser, note_id: UUID, db: DB) -> NoteWithCitationsOut:
+    """A draft (`writing`, `ready` or `failed` with `error_code`) with the passages it cites."""
+    async with db.begin():
+        return await notes.get_note(db, auth.user.id, note_id)
+
+
+@router.get("/courses/{course_id}/notes")
+async def get_course_notes(auth: CurrentUser, course_id: UUID, db: DB) -> CourseNotesOut:
+    """The course's notes doc with the passages its chips cite. Before the first save, `doc` is
+    null, `version` 0, and `seed` has each topic with its newest ready topic note."""
+    return await notes.course_notes(db, auth.user.id, course_id)
+
+
+@router.put("/courses/{course_id}/notes")
+async def put_course_notes(
+    auth: CurrentUser, course_id: UUID, db: DB, body: CourseNotesIn
+) -> CourseNotesSaved:
+    """Save the whole doc. `version` is the one the edits started from (0 for a new doc); 409
+    `version_conflict` when the doc has changed since. 422 for a doc over 2 MB."""
+    return await notes.save_course_notes(db, auth.user.id, course_id, body)

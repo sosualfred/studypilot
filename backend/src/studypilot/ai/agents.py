@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from pydantic_ai import Agent, PromptedOutput
+from pydantic_ai.capabilities import AbstractCapability, WebFetch, WebSearch
 from pydantic_ai.durable_exec.dbos import DBOSDurability
 
 from studypilot.ai.prompts import load_prompt
@@ -41,6 +42,16 @@ def define_agent[DepsT, OutputT](
     if loaded.agent != name:
         raise ValueError(f"agent {name!r} has a prompt file for {loaded.agent!r}")
     _, model = registry.model(spec.role)
+    # Web search and fetch run on the provider's side, inside a model request, so a durable
+    # agent journals them with it and a replay never searches again.
+    capabilities: list[AbstractCapability[DepsT]] = [DBOSDurability()] if durable else []
+    if spec.web_search:
+        capabilities.append(WebSearch(max_uses=spec.web_search.max_uses))
+    if spec.web_fetch:
+        fetch = spec.web_fetch
+        capabilities.append(
+            WebFetch(max_uses=fetch.max_uses, max_content_tokens=fetch.max_content_tokens)
+        )
     agent = Agent(
         model.pydantic_ai_id,
         name=name,
@@ -52,7 +63,7 @@ def define_agent[DepsT, OutputT](
         instructions=loaded.text,
         retries={"output": 2},
         defer_model_check=True,  # providers read API keys at run time
-        capabilities=[DBOSDurability()] if durable else None,
+        capabilities=capabilities or None,
     )
     _defined[name] = AgentInfo(spec, loaded.version, len(loaded.text))
     return agent

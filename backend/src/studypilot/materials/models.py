@@ -1,9 +1,10 @@
 """Materials (DATA_MODEL.md 5): uploaded course files, their chunks (M-05), the topics each
-chunk covers (M-06) and topic notes (M-08)."""
+chunk covers (M-06), topic notes (M-08) and each course's notes doc (M-25)."""
 
 import uuid
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 from pgvector.sqlalchemy import Vector  # pyright: ignore[reportMissingTypeStubs]
 from sqlalchemy import REAL, CheckConstraint, Computed, ForeignKey, Index, UniqueConstraint
@@ -21,7 +22,7 @@ from studypilot.core.db import (
     UserId,
     enum_check,
 )
-from studypilot.materials.ai_schemas import NoteBody
+from studypilot.materials.ai_schemas import NoteAsk, NoteBody
 
 
 class MaterialKind(StrEnum):
@@ -179,5 +180,22 @@ class Note(Base):
     chunk_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)))
     body: Mapped[NoteBody | None] = mapped_column(PydanticJSON(NoteBody))  # once ready
     error_code: Mapped[str | None]  # once failed: budget_exhausted, model_unavailable, ...
+    ask: Mapped[NoteAsk | None] = mapped_column(PydanticJSON(NoteAsk))  # M-25: from the doc
+    created_at: Mapped[CreatedAt]
+    updated_at: Mapped[UpdatedAt]
+
+
+class CourseNotes(Base):
+    """A course's notes doc (M-25): Tiptap's JSON, which the student edits and drafts insert
+    into. `version` goes up with each save, so a stale save is refused, not applied."""
+
+    __tablename__ = "course_notes"
+    __table_args__ = (UniqueConstraint("user_id", "course_id"),)
+
+    id: Mapped[PK]
+    user_id: Mapped[UserId]
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
+    doc: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    version: Mapped[int]
     created_at: Mapped[CreatedAt]
     updated_at: Mapped[UpdatedAt]

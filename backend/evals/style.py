@@ -1,7 +1,9 @@
 """style (AI.md 13): note_writer on topics of the retrieval corpus's courses, scored on what the
 user's style asks for (no em dashes, the length limit) and on citations. The raw draft is scored
 as well as the checked note: code removes em dashes and cuts at the limit, so the raw scores show
-how often it has to.
+how often it has to. Since v2 it searches the web too (M-25): a link counts as cited only when the
+run read that page, and the counts of kept paragraphs citing the course and the web show whether
+the course still comes first.
 
 Passages come from the retrieval suite's corpus (evals/data/retrieval/corpus.jsonl), loaded into
 a throwaway pgvector Postgres the same way, and retrieved for the topic as the app retrieves them.
@@ -18,7 +20,7 @@ from pydantic_evals.reporting import EvaluationReport
 from testcontainers.community.postgres import PostgresContainer
 
 from evals import retrieval
-from studypilot.ai.run import run_unmetered
+from studypilot.ai.run import run_agent_unmetered, web_pages
 from studypilot.auth.schemas import StyleSettings
 from studypilot.core.db import transaction
 from studypilot.core.ids import new_id
@@ -44,14 +46,20 @@ class Inputs(BaseModel):
 class Written(BaseModel):
     draft: NoteDraft
     passages: int  # how many the prompt gave
+    pages: dict[str, str] = {}  # the pages its searches and fetches returned
 
 
 def score(detail: NoteDetail, written: Written) -> dict[str, bool | int]:
     limit = notes.WORDS[detail]
     raw = [p.text_md for p in written.draft.paragraphs]
     ids = [new_id() for _ in range(written.passages)]
-    cited = notes.checked(written.draft, ids, limit=10**6, avoid_em_dashes=False).paragraphs
-    kept = notes.checked(written.draft, ids, limit=limit, avoid_em_dashes=True).paragraphs
+    pages = written.pages
+    cited = notes.checked(
+        written.draft, ids, pages, own=False, limit=10**6, avoid_em_dashes=False
+    ).paragraphs
+    kept = notes.checked(
+        written.draft, ids, pages, own=False, limit=limit, avoid_em_dashes=True
+    ).paragraphs
     kept_words = sum(notes.words(p.text_md) for p in kept)
     return {
         "raw_no_em_dash": not any("—" in t for t in raw),
@@ -61,6 +69,9 @@ def score(detail: NoteDetail, written: Written) -> dict[str, bool | int]:
         "within_limit": kept_words <= limit,
         "words": sum(notes.words(t) for t in raw),
         "kept_words": kept_words,
+        "pages_read": len(pages),
+        "citing_course": sum(bool(p.chunk_ids) for p in kept),
+        "citing_web": sum(bool(p.links) for p in kept),
     }
 
 
@@ -102,7 +113,8 @@ async def run() -> EvaluationReport[Inputs, Written, None]:
                 for h in hits
             ]
             prompt = notes.note_prompt(topic, inputs.detail, StyleSettings(), passages)
-            draft = await run_unmetered(note_writer, prompt, deps=None)
-            return Written(draft=draft, passages=len(passages))
+            run = await run_agent_unmetered(note_writer, prompt, deps=None)
+            pages = web_pages(run.all_messages())
+            return Written(draft=run.output, passages=len(passages), pages=pages)
 
         return await suite.evaluate(write, max_concurrency=3)

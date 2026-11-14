@@ -3,13 +3,14 @@
 import time
 from collections.abc import Sequence
 from dataclasses import replace
+from typing import Any, cast
 from uuid import UUID
 
 from dbos import DBOS
 from opentelemetry import trace
-from pydantic_ai import Agent
+from pydantic_ai import Agent, AgentRunResult
 from pydantic_ai.exceptions import AgentRunError, ModelAPIError, UnexpectedModelBehavior, UserError
-from pydantic_ai.messages import UserContent
+from pydantic_ai.messages import ModelMessage, ModelResponse, NativeToolReturnPart, UserContent
 from pydantic_ai.models.anthropic import AnthropicModelSettings
 from pydantic_ai.models.openai import OpenAIResponsesModelSettings
 from pydantic_ai.settings import ModelSettings
@@ -71,6 +72,17 @@ async def run_structured[DepsT, OutputT](
     """Pick the model (role, then the budget downgrade), check budgets, run with hard limits and
     record the run in `ai_runs`. Inside a DBOS workflow the check and the record are steps and
     the model calls are journaled, so a replay never pays twice."""
+    return (await run_agent(agent, prompt, deps=deps, user_id=user_id)).output
+
+
+async def run_agent[DepsT, OutputT](
+    agent: Agent[DepsT, OutputT],
+    prompt: str | Sequence[UserContent],
+    *,
+    deps: DepsT,
+    user_id: UUID,
+) -> AgentRunResult[OutputT]:
+    """`run_structured`, returning the whole run: for checks on what it read (`web_pages`)."""
     info = agent_info(agent)
     spec, name = info.spec, str(agent.name)
     registry = get_registry()
@@ -104,7 +116,7 @@ async def run_structured[DepsT, OutputT](
             usage_limits=_limits(spec),
             model_settings=_model_settings(spec, model),
         )
-        return result.output
+        return result
     except UnexpectedModelBehavior as e:  # output validation retries used up, among others
         status, error_code = RunStatus.validation_failed, type(e).__name__
         raise
@@ -132,16 +144,59 @@ async def run_unmetered[DepsT, OutputT](
 ) -> OutputT:
     """The role's model with the production settings and limits, but no budget check and no
     `ai_runs` row. Only for `just evals`, which runs on the developer's keys with no user."""
+    return (await run_agent_unmetered(agent, prompt, deps=deps)).output
+
+
+async def run_agent_unmetered[DepsT, OutputT](
+    agent: Agent[DepsT, OutputT], prompt: str | Sequence[UserContent], *, deps: DepsT
+) -> AgentRunResult[OutputT]:
+    """`run_unmetered`, returning the whole run (`web_pages`)."""
     spec = agent_info(agent).spec
     _, model = get_registry().model(spec.role)
-    result = await agent.run(
+    return await agent.run(
         prompt,
         deps=deps,
         model=model.pydantic_ai_id,
         usage_limits=_limits(spec),
         model_settings=_model_settings(spec, model),
     )
-    return result.output
+
+
+def page_key(url: str) -> str:
+    """How a cited link is matched to a page the run read."""
+    # ponytail: exact URLs but for a fragment or a trailing slash; normalize further (scheme,
+    # host case, tracking parameters) if real citations are dropped for a near miss.
+    return url.strip().split("#", 1)[0].rstrip("/")
+
+
+def _page(item: object) -> tuple[str, str] | None:
+    """(URL, title) of a search result or a fetched page (Anthropic's shapes)."""
+    if not isinstance(item, dict):
+        return None
+    found = cast(dict[str, Any], item)
+    url, doc = found.get("url"), found.get("content")
+    if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+        return None
+    title = found.get("title") or (
+        cast(dict[str, Any], doc).get("title") if isinstance(doc, dict) else None
+    )
+    return url, str(title or url)
+
+
+def web_pages(messages: Sequence[ModelMessage]) -> dict[str, str]:
+    """The pages a run's web searches and fetches returned, `page_key` to title: the only links
+    a draft may cite."""
+    pages: dict[str, str] = {}
+    for message in messages:
+        if not isinstance(message, ModelResponse):
+            continue
+        for part in message.parts:
+            if isinstance(part, NativeToolReturnPart):
+                content: object = part.content  # a search's results, or a fetched page
+                for item in cast(list[object], content) if isinstance(content, list) else [content]:
+                    if page := _page(item):
+                        pages.setdefault(page_key(page[0]), page[1])
+    return pages
 
 
 def failure_reason(error: Exception) -> str:

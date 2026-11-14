@@ -442,6 +442,8 @@ export type CardType = 'qa' | 'cloze';
 
 /**
  * CheckedParagraph
+ *
+ * At least one source: passages, web pages the run read, or the student's own content.
  */
 export type CheckedParagraph = {
     /**
@@ -452,6 +454,14 @@ export type CheckedParagraph = {
      * Chunk Ids
      */
     chunk_ids: Array<string>;
+    /**
+     * Links
+     */
+    links?: Array<WebLink>;
+    /**
+     * From Student
+     */
+    from_student?: boolean;
 };
 
 /**
@@ -708,6 +718,64 @@ export type CourseIn = {
      * Target Letter
      */
     target_letter?: string | null;
+};
+
+/**
+ * CourseNotesIn
+ */
+export type CourseNotesIn = {
+    /**
+     * Doc
+     */
+    doc: {
+        [key: string]: unknown;
+    };
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * CourseNotesOut
+ */
+export type CourseNotesOut = {
+    /**
+     * Doc
+     */
+    doc: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Updated At
+     */
+    updated_at: string | null;
+    /**
+     * Seed
+     */
+    seed: Array<NoteSeed>;
+    /**
+     * Citations
+     */
+    citations: Array<Citation>;
+};
+
+/**
+ * CourseNotesSaved
+ */
+export type CourseNotesSaved = {
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Updated At
+     */
+    updated_at: string;
 };
 
 /**
@@ -1276,14 +1344,67 @@ export type NoteOut = {
 };
 
 /**
+ * NoteSeed
+ *
+ * A topic's section for a new doc: its heading and its newest ready note's paragraphs.
+ */
+export type NoteSeed = {
+    /**
+     * Topic Id
+     */
+    topic_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Week
+     */
+    week: number | null;
+    /**
+     * Paragraphs
+     */
+    paragraphs: Array<CheckedParagraph>;
+};
+
+/**
  * NoteStatus
  */
 export type NoteStatus = 'writing' | 'ready' | 'failed';
 
 /**
+ * NoteWithCitationsOut
+ */
+export type NoteWithCitationsOut = {
+    note: NoteOut;
+    /**
+     * Citations
+     */
+    citations: Array<Citation>;
+};
+
+/**
  * NotesRequest
+ *
+ * A draft request: the length, and from the notes doc what the student asked and gave.
  */
 export type NotesRequest = {
+    /**
+     * Instruction
+     */
+    instruction?: string | null;
+    /**
+     * Selection
+     */
+    selection?: string | null;
+    /**
+     * Section
+     */
+    section?: string | null;
+    /**
+     * Own Content
+     */
+    own_content?: string | null;
     detail?: NoteDetail;
 };
 
@@ -2457,6 +2578,20 @@ export type UserOut = {
      * Timezone
      */
     timezone: string;
+};
+
+/**
+ * WebLink
+ */
+export type WebLink = {
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Title
+     */
+    title: string;
 };
 
 export type HealthData = {
@@ -4146,6 +4281,96 @@ export type GetTopicNotesResponses = {
 };
 
 export type GetTopicNotesResponse = GetTopicNotesResponses[keyof GetTopicNotesResponses];
+
+export type GetNoteData = {
+    body?: never;
+    path: {
+        /**
+         * Note Id
+         */
+        note_id: string;
+    };
+    query?: never;
+    url: '/api/notes/{note_id}';
+};
+
+export type GetNoteErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetNoteError = GetNoteErrors[keyof GetNoteErrors];
+
+export type GetNoteResponses = {
+    /**
+     * Successful Response
+     */
+    200: NoteWithCitationsOut;
+};
+
+export type GetNoteResponse = GetNoteResponses[keyof GetNoteResponses];
+
+export type GetCourseNotesData = {
+    body?: never;
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/courses/{course_id}/notes';
+};
+
+export type GetCourseNotesErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type GetCourseNotesError = GetCourseNotesErrors[keyof GetCourseNotesErrors];
+
+export type GetCourseNotesResponses = {
+    /**
+     * Successful Response
+     */
+    200: CourseNotesOut;
+};
+
+export type GetCourseNotesResponse = GetCourseNotesResponses[keyof GetCourseNotesResponses];
+
+export type PutCourseNotesData = {
+    body: CourseNotesIn;
+    path: {
+        /**
+         * Course Id
+         */
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/courses/{course_id}/notes';
+};
+
+export type PutCourseNotesErrors = {
+    /**
+     * RFC 9457 problem details
+     */
+    default: Problem;
+};
+
+export type PutCourseNotesError = PutCourseNotesErrors[keyof PutCourseNotesErrors];
+
+export type PutCourseNotesResponses = {
+    /**
+     * Successful Response
+     */
+    200: CourseNotesSaved;
+};
+
+export type PutCourseNotesResponse = PutCourseNotesResponses[keyof PutCourseNotesResponses];
 
 export type GenerateCardsData = {
     body?: never;

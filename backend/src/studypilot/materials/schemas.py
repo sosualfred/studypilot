@@ -1,13 +1,14 @@
-"""Materials API models (API.md 4): materials, topic suggestions, topic coverage, search and
-topic notes."""
+"""Materials API models (API.md 4): materials, topic suggestions, topic coverage, search,
+topic notes and the course notes doc."""
 
+import json
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from studypilot.materials.ai_schemas import CheckedParagraph, ProposedTopic
+from studypilot.materials.ai_schemas import CheckedParagraph, NoteAsk, ProposedTopic
 from studypilot.materials.models import (
     AssignmentStatus,
     ChunkKind,
@@ -89,7 +90,9 @@ class SearchHit(BaseModel):
     score: float  # reciprocal rank fusion, for ordering only
 
 
-class NotesRequest(BaseModel):
+class NotesRequest(NoteAsk):
+    """A draft request: the length, and from the notes doc what the student asked and gave."""
+
     model_config = ConfigDict(extra="forbid")
 
     detail: NoteDetail = NoteDetail.short  # long: "More detail"
@@ -123,3 +126,49 @@ class Citation(BaseModel):
 class TopicNotesOut(BaseModel):
     notes: list[NoteOut]  # newest first: per detail, the newest request and the newest ready note
     citations: list[Citation]  # every passage those notes cite
+
+
+class NoteWithCitationsOut(BaseModel):
+    note: NoteOut
+    citations: list[Citation]  # every passage it cites
+
+
+class NoteSeed(BaseModel):
+    """A topic's section for a new doc: its heading and its newest ready note's paragraphs."""
+
+    topic_id: UUID
+    name: str
+    week: int | None
+    paragraphs: list[CheckedParagraph]
+
+
+class CourseNotesOut(BaseModel):
+    doc: dict[str, Any] | None  # Tiptap's JSON; null until the first save
+    version: int  # 0 until the first save
+    updated_at: datetime | None
+    seed: list[NoteSeed]  # while there is no doc: each topic in order, to start one from
+    citations: list[Citation]  # every passage the doc or the seed cites
+
+
+DOC_MAX_CHARS = 2_000_000  # about 300,000 words of notes as Tiptap's JSON
+
+
+class CourseNotesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    doc: dict[str, Any]
+    version: int = Field(ge=0)  # the version the edits started from; 0 for a new doc
+
+    @field_validator("doc")
+    @classmethod
+    def _a_doc(cls, doc: dict[str, Any]) -> dict[str, Any]:
+        if doc.get("type") != "doc":
+            raise ValueError("Expected a Tiptap document.")
+        if len(json.dumps(doc)) > DOC_MAX_CHARS:
+            raise ValueError("The notes are over 2 MB. Split them or remove large tables.")
+        return doc
+
+
+class CourseNotesSaved(BaseModel):
+    version: int
+    updated_at: datetime

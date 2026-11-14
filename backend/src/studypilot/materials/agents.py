@@ -28,7 +28,7 @@ note_writer = define_agent(
     "note_writer",
     output_type=NoteDraft,
     deps_type=type(None),
-    prompt="materials/prompts/note_writer.v1.md",
+    prompt="materials/prompts/note_writer.v2.md",
     durable=True,
 )
 
